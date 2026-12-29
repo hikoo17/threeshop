@@ -48,6 +48,14 @@ class ShopeeLogisticsService
         'LOGISTICS_RETURN_INITIATED' => ['normalized' => 'returned', 'label' => 'Returned', 'tone' => 'warning'],
         'LOGISTICS_RETURNING' => ['normalized' => 'returned', 'label' => 'Returned', 'tone' => 'warning'],
         'LOGISTICS_RETURNED' => ['normalized' => 'returned', 'label' => 'Returned', 'tone' => 'warning'],
+
+        // Status paket TikTok Shop Open API (fulfillment/202309)
+        'TO_FULFILL' => ['normalized' => 'awaiting_shipment', 'label' => 'Awaiting Shipment', 'tone' => 'neutral'],
+        'PROCESSING' => ['normalized' => 'awaiting_shipment', 'label' => 'Awaiting Shipment', 'tone' => 'neutral'],
+        'FULFILLING' => ['normalized' => 'in_transit', 'label' => 'In Transit', 'tone' => 'info'],
+        'DELIVERED' => ['normalized' => 'delivered', 'label' => 'Delivered', 'tone' => 'success'],
+        'COMPLETED' => ['normalized' => 'delivered', 'label' => 'Delivered', 'tone' => 'success'],
+        'CANCELLED' => ['normalized' => 'returned', 'label' => 'Returned', 'tone' => 'warning'],
     ];
 
     /**

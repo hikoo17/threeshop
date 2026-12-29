@@ -25,6 +25,14 @@ class OrderStatus
         'CANCELLED' => ['label' => 'Dibatalkan', 'group' => 'cancelled', 'tone' => 'danger', 'description' => 'Pesanan dibatalkan.'],
         'TO_RETURN' => ['label' => 'Return / Refund', 'group' => 'return', 'tone' => 'danger', 'description' => 'Pesanan dalam proses pengembalian dana/barang.'],
         'COMPLETED' => ['label' => 'Selesai', 'group' => 'completed', 'tone' => 'success', 'description' => 'Pesanan selesai.'],
+
+        // Status TikTok Shop Open API (order/202309)
+        'ON_HOLD' => ['label' => 'Ditahan', 'group' => 'pending', 'tone' => 'warning', 'description' => 'Pesanan diterima dan menunggu diproses penjual.'],
+        'AWAITING_SHIPMENT' => ['label' => 'Menunggu pengiriman', 'group' => 'pending', 'tone' => 'info', 'description' => 'Sudah dibayar dan siap dikirim penjual.'],
+        'PARTIALLY_SHIPPING' => ['label' => 'Sebagian dikirim', 'group' => 'shipping', 'tone' => 'info', 'description' => 'Sebagian item pesanan sudah dikirim.'],
+        'AWAITING_COLLECTION' => ['label' => 'Menunggu penjemputan', 'group' => 'shipping', 'tone' => 'info', 'description' => 'Pengiriman diatur, paket menunggu dijemput kurir.'],
+        'IN_TRANSIT' => ['label' => 'Dalam perjalanan', 'group' => 'shipping', 'tone' => 'info', 'description' => 'Paket sudah diambil kurir dan dalam perjalanan.'],
+        'DELIVERED' => ['label' => 'Terkirim', 'group' => 'shipping', 'tone' => 'info', 'description' => 'Paket sudah diterima pembeli.'],
     ];
 
     /**
@@ -72,6 +80,12 @@ class OrderStatus
         'CANCELLED',
         'TO_RETURN',
         'COMPLETED',
+        'ON_HOLD',
+        'AWAITING_SHIPMENT',
+        'PARTIALLY_SHIPPING',
+        'AWAITING_COLLECTION',
+        'IN_TRANSIT',
+        'DELIVERED',
     ];
 
     public static function isKnown(string $status): bool
@@ -104,7 +118,7 @@ class OrderStatus
      *
      * @var list<string>
      */
-    public const SHIPPING_STATUSES = ['SHIPPED', 'TO_CONFIRM_RECEIVE', 'COMPLETED', 'TO_RETURN'];
+    public const SHIPPING_STATUSES = ['SHIPPED', 'TO_CONFIRM_RECEIVE', 'COMPLETED', 'TO_RETURN', 'PARTIALLY_SHIPPING', 'AWAITING_COLLECTION', 'IN_TRANSIT', 'DELIVERED'];
 
     /**
      * @return array<string, string>

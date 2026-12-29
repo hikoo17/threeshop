@@ -26,7 +26,7 @@ class ProductController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $shopIds = $this->context->commerceShopIds($request);
+        $shopIds = $this->context->productShopIds($request);
         $selectedShop = $this->context->selectedShop($request);
 
         $filters = [
@@ -88,7 +88,7 @@ class ProductController extends Controller
             'counts' => $counts,
             'shopIds' => $shopIds,
             'selectedShop' => $selectedShop,
-            'contextShops' => $this->context->commerceShops($request),
+            'contextShops' => $this->context->productShops($request),
             'lowStockThreshold' => app(\App\Services\Shopee\ShopeeInventoryService::class)->threshold($user->id),
             'filtered' => $filters['q'] !== '' || $filters['status'] !== '',
         ]);
@@ -231,7 +231,7 @@ class ProductController extends Controller
     }
 
     /**
-     * Toko Shopee nyata milik user yang bisa dipakai untuk produk.
+     * Toko nyata milik user yang bisa dipakai untuk produk.
      *
      * @return Collection<int, Shop>
      */
@@ -241,7 +241,6 @@ class ProductController extends Controller
             ->ownedBy($userId)
             ->where('status', '!=', Shop::STATUS_DISCONNECTED)
             ->where('is_mock', false)
-            ->whereHas('marketplace', fn (Builder $q) => $q->where('code', 'shopee'))
             ->with('marketplace:id,code,name')
             ->orderBy('name')
             ->get();
@@ -251,7 +250,7 @@ class ProductController extends Controller
     {
         return Product::query()
             ->ownedBy($userId)
-            ->whereHas('shop', fn (Builder $q) => $q->where('user_id', $userId)->where('is_mock', false)->whereHas('marketplace', fn (Builder $m) => $m->where('code', 'shopee')))
+            ->whereHas('shop', fn (Builder $q) => $q->where('user_id', $userId)->where('is_mock', false))
             ->when($withDetails, fn (Builder $q) => $q->with([
                 'shop.marketplace',
                 'variations' => fn ($v) => $v->orderByRaw("CASE WHEN external_model_id = '0' THEN 0 ELSE 1 END")->orderBy('id'),

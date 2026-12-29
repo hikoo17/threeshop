@@ -55,12 +55,7 @@
     >
         @if ($shopIds === [])
             <x-ui.alert tone="warning">
-                @if ($selectedShop)
-                    Toko <span class="font-semibold">{{ $selectedShop->name }}</span> {{ $selectedShop->is_mock ? 'adalah toko simulasi' : 'bukan toko Shopee' }}. Halaman ini hanya menampilkan stok dari toko Shopee nyata.
-                    <a href="{{ route('inventory.index', ['shop' => 'all']) }}" class="font-semibold underline">Tampilkan semua toko Shopee</a>.
-                @else
-                    Belum ada toko Shopee nyata yang terhubung. <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan akun Shopee</a> untuk mulai mengelola stok.
-                @endif
+                Belum ada toko nyata yang terhubung. <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan akun Shopee atau TikTok Shop</a> untuk mulai mengelola stok.
             </x-ui.alert>
         @endif
 

@@ -50,7 +50,7 @@
                     <i data-lucide="warehouse" class="h-4 w-4" aria-hidden="true"></i>
                     Lihat di Inventory
                 </a>
-                @if ($product->isLocal())
+                @if ($product->isLocal() && $product->shop?->marketplace?->code === 'shopee')
                     <form method="POST" action="{{ route('products.publish', $product->id) }}" class="inline">
                         @csrf
                         <button type="submit" class="btn btn-secondary btn-sm">
@@ -244,7 +244,7 @@
                         </div>
                         <div class="flex items-center justify-between gap-3">
                             <dt class="text-ink-500">Sumber</dt>
-                            <dd class="font-medium text-ink-800">{{ $product->isLocal() ? 'Ditambahkan manual' : 'Dari toko Shopee' }}</dd>
+                            <dd class="font-medium text-ink-800">{{ $product->isLocal() ? 'Ditambahkan manual' : 'Dari toko '.($product->shop?->marketplace?->name ?? 'Shopee') }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3">
                             <dt class="text-ink-500">Jumlah Variasi</dt>

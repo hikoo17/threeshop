@@ -22,7 +22,7 @@ class InventoryController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $shopIds = $this->context->commerceShopIds($request);
+        $shopIds = $this->context->productShopIds($request);
         $threshold = $this->inventory->threshold($user->id);
 
         $filters = [
@@ -50,7 +50,7 @@ class InventoryController extends Controller
             'indicatorLabels' => ShopeeInventoryService::INDICATOR_LABELS,
             'shopIds' => $shopIds,
             'selectedShop' => $this->context->selectedShop($request),
-            'contextShops' => $this->context->commerceShops($request),
+            'contextShops' => $this->context->productShops($request),
             'filtered' => $filters['q'] !== '' || $filters['indicator'] !== '' || $filters['sort'] !== 'stock_asc',
         ]);
     }
@@ -65,8 +65,7 @@ class InventoryController extends Controller
                 ->where('user_id', $userId)
                 ->whereHas('shop', fn (Builder $s) => $s
                     ->where('user_id', $userId)
-                    ->where('is_mock', false)
-                    ->whereHas('marketplace', fn (Builder $m) => $m->where('code', 'shopee'))))
+                    ->where('is_mock', false)))
             ->firstOrFail();
 
         $validated = $request->validated();

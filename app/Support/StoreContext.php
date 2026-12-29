@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\Marketplace;
 use App\Models\Shop;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -125,18 +124,71 @@ class StoreContext
             return [];
         }
 
-        $selectedId = $this->selectedShopId($request);
-
-        return Shop::query()
+        $ids = Shop::query()
             ->ownedBy($userId)
             ->where('status', '!=', Shop::STATUS_DISCONNECTED)
             ->where('is_mock', false)
-            ->whereHas('marketplace', fn ($query) => $query->where('code', Marketplace::CODE_SHOPEE))
-            ->when($selectedId !== null, fn ($query) => $query->whereKey($selectedId))
             ->orderBy('name')
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
+
+        $selectedId = $this->selectedShopId($request);
+
+        // Toko simulasi yang dipilih tidak punya data commerce; tampilkan
+        // semua toko nyata (Shopee & TikTok Shop).
+        if ($selectedId !== null && in_array($selectedId, $ids, true)) {
+            return [$selectedId];
+        }
+
+        return $ids;
+    }
+
+    /**
+     * ID toko yang dipakai untuk modul katalog produk & inventory: semua toko
+     * nyata (Shopee maupun TikTok Shop), dibatasi ke toko terpilih bila toko
+     * yang dipilih termasuk di dalamnya.
+     *
+     * @return list<int>
+     */
+    public function productShopIds(Request $request): array
+    {
+        $userId = $request->user()?->id;
+
+        if (! $userId) {
+            return [];
+        }
+
+        $ids = Shop::query()
+            ->ownedBy($userId)
+            ->where('status', '!=', Shop::STATUS_DISCONNECTED)
+            ->where('is_mock', false)
+            ->orderBy('name')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $selectedId = $this->selectedShopId($request);
+
+        if ($selectedId !== null && in_array($selectedId, $ids, true)) {
+            return [$selectedId];
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @return Collection<int, Shop>
+     */
+    public function productShops(Request $request): Collection
+    {
+        $ids = $this->productShopIds($request);
+
+        if ($ids === []) {
+            return collect();
+        }
+
+        return Shop::query()->whereIn('id', $ids)->with('marketplace')->orderBy('name')->get();
     }
 
     /**

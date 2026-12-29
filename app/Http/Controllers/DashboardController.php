@@ -133,7 +133,6 @@ class DashboardController extends Controller
 
         $activeIds = $context->activeShops($user->id)->pluck('id')->all();
         $excludedMock = Shop::query()->ownedBy($user->id)->where('status', '!=', Shop::STATUS_DISCONNECTED)->where('is_mock', true)->whereIn('id', $activeIds)->count();
-        $excludedOther = Shop::query()->ownedBy($user->id)->where('status', '!=', Shop::STATUS_DISCONNECTED)->where('is_mock', false)->where('marketplace_id', '!=', $marketplaces->get('shopee')?->id)->count();
 
         $commerceLastSync = $shopIds !== []
             ? Shop::query()->whereIn('id', $shopIds)->max('last_synced_at')
@@ -161,7 +160,6 @@ class DashboardController extends Controller
             'commerceShopIds' => $shopIds,
             'lowStockThreshold' => $lowStockThreshold,
             'excludedMock' => $excludedMock,
-            'excludedOther' => $excludedOther,
             'commerceLastSync' => $commerceLastSync ? Carbon::parse($commerceLastSync) : null,
         ]);
     }

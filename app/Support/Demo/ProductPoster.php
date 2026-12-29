@@ -20,8 +20,21 @@ class ProductPoster
             throw new RuntimeException('Ekstensi PHP GD diperlukan untuk membuat gambar produk demo.');
         }
 
+        $useJpeg = function_exists('imagejpeg');
+        $usePng = function_exists('imagepng');
+
+        if (! $useJpeg && ! $usePng) {
+            throw new RuntimeException('GD tidak mendukung format JPEG maupun PNG untuk membuat poster produk.');
+        }
+
         $dir = storage_path('app/simulation/posters');
         $path = $outputPath ?? $dir.'/'.$slug.'.jpg';
+
+        // Bila GD tanpa dukungan JPEG, simpan sebagai PNG agar ekstensi cocok.
+        if (! $useJpeg && strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'jpg') {
+            $path = preg_replace('/\.jpg$/i', '.png', $path) ?? $path;
+        }
+
         @mkdir(dirname($path), 0775, true);
 
         $w = 800;
@@ -56,18 +69,23 @@ class ProductPoster
 
         // Badge atas
         self::roundedRect($img, 44, 44, 270, 98, 27, $accent);
-        imagettftext($img, 21, 0, 70, 80, $dark, self::font(true), 'TUTAX DEMO');
+        self::text($img, 21, 70, 80, $dark, 'TUTAX DEMO', true);
 
         // Judul produk (maks 2 baris)
-        $titleLines = self::wrap($title, self::font(true), 33, 712);
+        $titleLines = self::wrap($title, 33, 712);
         $titleY = 716 - ((count($titleLines) - 1) * 42);
         foreach ($titleLines as $i => $line) {
-            imagettftext($img, 33, 0, 44, $titleY + ($i * 42), $white, self::font(true), $line);
+            self::text($img, 33, 44, $titleY + ($i * 42), $white, $line, true);
         }
 
-        imagettftext($img, 19, 0, 44, 770, $muted, self::font(false), $subtitle);
+        self::text($img, 19, 44, 770, $muted, $subtitle, false);
 
-        imagejpeg($img, $path, 90);
+        if ($useJpeg) {
+            imagejpeg($img, $path, 90);
+        } else {
+            imagepng($img, $path, 6);
+        }
+
         imagedestroy($img);
 
         return $path;
@@ -157,10 +175,84 @@ class ProductPoster
         }
     }
 
+    private static function ttfAvailable(): bool
+    {
+        return function_exists('imagettftext') && function_exists('imagettfbbox');
+    }
+
+    private static function text($img, int $fontSize, int $x, int $baseline, int $color, string $text, bool $bold): void
+    {
+        $text = trim($text);
+
+        if ($text === '') {
+            return;
+        }
+
+        if (self::ttfAvailable()) {
+            imagettftext($img, $fontSize, 0, $x, $baseline, $color, self::font($bold), $text);
+
+            return;
+        }
+
+        // Fallback tanpa FreeType: gambar font bitmap bawaan GD lalu perbesar.
+        if (preg_match('/[^\x20-\x7E]/', $text)) {
+            $text = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text) ?: preg_replace('/[^\x20-\x7E]/', '', $text) ?? '';
+            $text = trim($text);
+
+            if ($text === '') {
+                return;
+            }
+        }
+
+        $font = $bold ? 5 : 4;
+        $scale = max(1, (int) round($fontSize / 16));
+        $charW = imagefontwidth($font);
+        $charH = imagefontheight($font);
+
+        $tmp = imagecreatetruecolor($charW * strlen($text), $charH);
+        $black = imagecolorallocate($tmp, 0, 0, 0);
+        $white = imagecolorallocate($tmp, 255, 255, 255);
+        imagefilledrectangle($tmp, 0, 0, imagesx($tmp), imagesy($tmp), $black);
+        imagestring($tmp, $font, 0, 0, $text, $white);
+
+        $top = max(0, $baseline - ($charH * $scale));
+
+        for ($py = 0; $py < $charH; $py++) {
+            for ($px = 0; $px < imagesx($tmp); $px++) {
+                if (imagecolorat($tmp, $px, $py) !== 0) {
+                    imagefilledrectangle(
+                        $img,
+                        $x + ($px * $scale),
+                        $top + ($py * $scale),
+                        $x + ($px * $scale) + $scale - 1,
+                        $top + ($py * $scale) + $scale - 1,
+                        $color,
+                    );
+                }
+            }
+        }
+
+        imagedestroy($tmp);
+    }
+
+    private static function textWidth(string $text, int $fontSize, bool $bold): int
+    {
+        if (self::ttfAvailable()) {
+            $box = imagettfbbox($fontSize, 0, self::font($bold), $text);
+
+            return abs(($box[2] ?? 0) - ($box[0] ?? 0));
+        }
+
+        $font = $bold ? 5 : 4;
+        $scale = max(1, (int) round($fontSize / 16));
+
+        return strlen($text) * imagefontwidth($font) * $scale;
+    }
+
     /**
      * @return list<string>
      */
-    private static function wrap(string $text, string $font, float $size, int $maxWidth): array
+    private static function wrap(string $text, int $fontSize, int $maxWidth): array
     {
         $words = preg_split('/\s+/', trim($text)) ?: [];
         $lines = [];
@@ -168,10 +260,8 @@ class ProductPoster
 
         foreach ($words as $word) {
             $candidate = trim($current.' '.$word);
-            $box = imagettfbbox($size, 0, $font, $candidate);
-            $width = abs(($box[2] ?? 0) - ($box[0] ?? 0));
 
-            if ($width > $maxWidth && $current !== '') {
+            if (self::textWidth($candidate, $fontSize, true) > $maxWidth && $current !== '') {
                 $lines[] = $current;
                 $current = $word;
             } else {

@@ -218,7 +218,7 @@ class ShopeeSimulationService
 
             $slug = strtolower((string) $def['external_item_id']);
             $poster = ProductPoster::make($slug, (string) $def['name'], 'Data simulasi lokal • Tutax', $def['palette'], (string) $def['shape'], public_path('demo/posters/'.$slug.'.jpg'));
-            $imageUrl = '/demo/posters/'.$slug.'.jpg';
+            $imageUrl = '/demo/posters/'.basename($poster);
 
             $variants = $def['variants'];
             $realVariants = array_values(array_filter($variants, fn (array $variant) => (string) $variant['model_id'] !== '0'));

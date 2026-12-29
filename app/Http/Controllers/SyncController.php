@@ -27,16 +27,16 @@ class SyncController extends Controller
                 ->ownedBy($user->id)
                 ->where('status', '!=', Shop::STATUS_DISCONNECTED)
                 ->where('is_mock', false)
-                ->whereHas('marketplace', fn ($q) => $q->where('code', 'shopee'))
+                ->whereHas('marketplace', fn ($q) => $q->whereIn('code', ['shopee', 'tiktok']))
                 ->count();
 
             if ($eligible === 0) {
-                return back()->with('warning', 'Belum ada toko Shopee nyata yang dapat disinkronkan. Toko simulasi tidak memakai data nyata.');
+                return back()->with('warning', 'Belum ada toko nyata yang dapat disinkronkan. Toko simulasi tidak memakai data nyata.');
             }
 
             SyncAllShopsJob::dispatch();
 
-            return back()->with('success', 'Sinkronisasi data untuk '.$eligible.' toko Shopee nyata telah dijadwalkan. Hasil muncul setelah queue worker selesai memproses.');
+            return back()->with('success', 'Sinkronisasi data untuk '.$eligible.' toko nyata (Shopee & TikTok Shop) telah dijadwalkan. Hasil muncul setelah queue worker selesai memproses.');
         }
 
         if (! ctype_digit($shopId)) {
@@ -50,6 +50,12 @@ class SyncController extends Controller
 
         if (! $shop) {
             return back()->with('error', 'Toko tidak ditemukan.');
+        }
+
+        if (! $shop->is_mock && $shop->marketplace?->code === 'tiktok') {
+            \App\Jobs\SyncTikTokDataJob::dispatch($shop->id, $user->id);
+
+            return back()->with('success', 'Sinkronisasi data toko TikTok Shop "'.$shop->name.'" telah dijadwalkan. Muat ulang halaman beberapa saat lagi untuk melihat hasilnya.');
         }
 
         if (! $shop->supportsCommerceSync()) {

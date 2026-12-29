@@ -16,8 +16,6 @@
     $rangeQuery = ['range' => $range->key] + ($range->key === 'custom' ? ['from' => $range->fromDate(), 'to' => $range->toDate()] : []);
     $ordersLink = fn (array $params = []) => route('orders.index', array_merge($rangeQuery, $params));
     $hasCommerceShops = count($commerceShopIds) > 0;
-    $selectedUnsupported = $selectedShop && (! $selectedShop->is_mock && $selectedShop->marketplace?->code !== 'shopee');
-    $selectedIsMock = $selectedShop && $selectedShop->is_mock;
     $productsLink = fn (array $params = []) => route('products.index', $params);
 
     $orderTiles = [
@@ -70,19 +68,17 @@
                                 &middot; {{ $selectedShop->marketplace?->name }}
                             @endif
                         @else
-                            Menampilkan data <span class="font-semibold text-white">semua toko Shopee nyata</span> milik Anda.
+                            Menampilkan data <span class="font-semibold text-white">semua toko nyata</span> milik Anda.
                         @endif
                         &middot; Diperbarui:
                         <span class="font-semibold text-white">{{ $commerceLastSync ? $commerceLastSync->locale('id')->diffForHumans() : 'belum pernah' }}</span>.
                     </p>
-                    @if ($excludedMock > 0 || $excludedOther > 0)
+                    @if ($excludedMock > 0)
                         <p class="mt-3 inline-flex items-start gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs leading-relaxed text-forest-100/75">
                             <i data-lucide="flask-conical" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-300" aria-hidden="true"></i>
                             <span>
-                                @if ($excludedMock > 0)<span class="font-semibold text-white">{{ $excludedMock }} toko simulasi</span>@endif
-                                @if ($excludedMock > 0 && $excludedOther > 0) dan @endif
-                                @if ($excludedOther > 0)<span class="font-semibold text-white">{{ $excludedOther }} toko non-Shopee</span>@endif
-                                tidak dihitung pada statistik penjualan. Data di halaman ini berasal dari toko Shopee nyata.
+                                <span class="font-semibold text-white">{{ $excludedMock }} toko simulasi</span>
+                                tidak dihitung pada statistik penjualan. Data di halaman ini berasal dari toko nyata.
                             </span>
                         </p>
                     @endif
@@ -107,14 +103,12 @@
         {{-- Peringatan konteks toko --}}
         @if (! $hasCommerceShops)
             <x-ui.alert tone="warning">
-                @if ($selectedIsMock)
-                    Toko yang dipilih adalah <span class="font-semibold">toko simulasi</span>. Dashboard hanya menampilkan data dari toko Shopee nyata. Pilih <span class="font-semibold">Semua Toko</span> atau toko Shopee nyata pada pilihan toko di atas.
-                @elseif ($selectedUnsupported)
-                    Toko yang dipilih berasal dari <span class="font-semibold">{{ $selectedShop->marketplace?->name }}</span>. Data pesanan, produk, dan stok saat ini baru tersedia untuk Shopee. Pilih toko Shopee nyata atau Semua Toko.
-                @else
-                    Belum ada toko Shopee nyata yang terhubung. Hubungkan akun Shopee Anda agar dashboard terisi data pesanan, produk, dan penjualan.
-                    <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan Toko Shopee</a>.
-                @endif
+                Belum ada toko Shopee nyata yang terhubung. Hubungkan akun Shopee Anda agar dashboard terisi data pesanan, produk, dan penjualan.
+                <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan Toko Shopee</a>.
+            </x-ui.alert>
+        @elseif ($selectedShop && ! in_array($selectedShop->id, $commerceShopIds, true))
+            <x-ui.alert tone="info">
+                Toko <span class="font-semibold">{{ $selectedShop->name }}</span> adalah toko simulasi. Dashboard menampilkan data dari semua toko nyata.
             </x-ui.alert>
         @endif
 

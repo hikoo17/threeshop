@@ -40,6 +40,18 @@ class SyncAllShopsJob implements ShouldQueue
                 }
             });
 
+        Shop::query()
+            ->where('status', '!=', Shop::STATUS_DISCONNECTED)
+            ->where('is_mock', false)
+            ->whereHas('marketplace', fn ($query) => $query->where('code', Marketplace::CODE_TIKTOK))
+            ->orderBy('id')
+            ->chunkById(50, function ($shops) use (&$dispatched) {
+                foreach ($shops as $shop) {
+                    SyncTikTokDataJob::dispatch($shop->id);
+                    $dispatched++;
+                }
+            });
+
         return $dispatched;
     }
 }

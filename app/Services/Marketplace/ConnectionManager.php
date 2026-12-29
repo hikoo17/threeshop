@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Marketplace\Data\AuthorizationResult;
 use App\Services\Marketplace\Data\ShopData;
 use App\Services\Marketplace\Data\TokenSet;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -91,7 +92,7 @@ class ConnectionManager
      * @param  array<string, mixed>  $callbackParams
      * @return array{connection: MarketplaceConnection, shops: Collection<int, Shop>, is_mock: bool}
      */
-    public function complete(string $marketplaceCode, string $rawState, array $callbackParams): array
+    public function complete(string $marketplaceCode, string $rawState, array $callbackParams, ?User $fallbackUser = null): array
     {
         $marketplace = Marketplace::query()->where('code', $marketplaceCode)->first();
 
@@ -108,27 +109,38 @@ class ConnectionManager
         try {
             $state = $this->states->consume($rawState, $marketplace);
         } catch (MarketplaceApiException $e) {
-            if ($stateRow) {
-                $this->logger->log(
-                    $stateRow->user_id,
-                    $marketplace,
-                    'oauth.callback',
-                    SyncLog::STATUS_ERROR,
-                    'Callback OAuth ditolak: state tidak valid, sudah dipakai, atau kedaluwarsa.',
-                    ['reason' => 'invalid_state'],
-                    errorCode: 'invalid_state',
-                );
+            // Beberapa kanal otorisasi (mis. tombol "Authorize app" pada test
+            // account TikTok Shop Partner Center) tidak membawa state buatan
+            // aplikasi, sehingga sesi login user dipakai sebagai identitas.
+            if ($fallbackUser === null) {
+                if ($stateRow) {
+                    $this->logger->log(
+                        $stateRow->user_id,
+                        $marketplace,
+                        'oauth.callback',
+                        SyncLog::STATUS_ERROR,
+                        'Callback OAuth ditolak: state tidak valid, sudah dipakai, atau kedaluwarsa.',
+                        ['reason' => 'invalid_state'],
+                        errorCode: 'invalid_state',
+                    );
+                }
+
+                Log::warning('marketplace.oauth.state_rejected', [
+                    'marketplace' => $marketplace->code,
+                    'reason' => 'invalid_state',
+                ]);
+
+                throw $e;
             }
 
-            Log::warning('marketplace.oauth.state_rejected', [
-                'marketplace' => $marketplace->code,
-                'reason' => 'invalid_state',
+            $state = new OAuthState([
+                'user_id' => $fallbackUser->id,
+                'marketplace_id' => $marketplace->id,
+                'payload' => ['mode' => 'live'],
             ]);
-
-            throw $e;
         }
 
-        $user = $state->user;
+        $user = $fallbackUser ?? $state->user;
         $isMock = $state->isMock();
 
         try {
@@ -208,6 +220,8 @@ class ConnectionManager
             Log::error('marketplace.oauth.persist_failed', [
                 'marketplace' => $marketplace->code,
                 'exception' => $e::class,
+                'db_error' => $e instanceof QueryException ? ($e->errorInfo[2] ?? $e->getMessage()) : null,
+                'db_sql' => $e instanceof QueryException ? $e->getSql() : null,
             ]);
 
             throw $wrapped;
@@ -229,6 +243,8 @@ class ConnectionManager
             [
                 'mode' => $isMock ? 'mock' : 'live',
                 'shop_count' => $shops->count(),
+                'account_id' => $connection->external_account_id,
+                'shop_ids' => $shops->pluck('external_shop_id')->all(),
             ],
             connection: $connection,
         );
@@ -239,6 +255,12 @@ class ConnectionManager
         if (! $isMock && $marketplace->code === Marketplace::CODE_SHOPEE) {
             foreach ($shops as $shop) {
                 \App\Jobs\SyncShopDataJob::dispatch($shop->id, $user->id);
+            }
+        }
+
+        if (! $isMock && $marketplace->code === Marketplace::CODE_TIKTOK) {
+            foreach ($shops as $shop) {
+                \App\Jobs\SyncTikTokDataJob::dispatch($shop->id, $user->id);
             }
         }
 

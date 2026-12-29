@@ -130,6 +130,12 @@ class ShopController extends Controller
             return back()->with('success', 'Sinkronisasi data toko "'.$shopModel->name.'" telah dijadwalkan. Muat ulang halaman beberapa saat lagi untuk melihat hasilnya.');
         }
 
+        if (! $shopModel->is_mock && $shopModel->marketplace?->code === Marketplace::CODE_TIKTOK) {
+            \App\Jobs\SyncTikTokDataJob::dispatch($shopModel->id, $request->user()->id);
+
+            return back()->with('success', 'Sinkronisasi data toko TikTok Shop "'.$shopModel->name.'" telah dijadwalkan. Muat ulang halaman beberapa saat lagi untuk melihat hasilnya.');
+        }
+
         if ($shopModel->marketplace_connection_id) {
             \App\Jobs\SyncMarketplaceShopsJob::dispatch($shopModel->marketplace_connection_id);
         }

@@ -33,12 +33,11 @@
     <div class="space-y-5">
         @if (! $hasShops)
             <x-ui.alert tone="warning">
-                @if ($selectedShop)
-                    Toko <span class="font-semibold">{{ $selectedShop->name }}</span> {{ $selectedShop->is_mock ? 'adalah toko simulasi' : 'bukan toko Shopee' }}. Analytics hanya menghitung data dari toko Shopee nyata.
-                    <a href="{{ route('analytics.index', ['shop' => 'all']) }}" class="font-semibold underline">Tampilkan semua toko Shopee</a>.
-                @else
-                    Belum ada toko Shopee nyata yang terhubung. <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan akun Shopee</a> lalu perbarui data.
-                @endif
+                Belum ada toko Shopee nyata yang terhubung. <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan akun Shopee</a> lalu perbarui data.
+            </x-ui.alert>
+        @elseif ($selectedShop && ! in_array($selectedShop->id, $shopIds, true))
+            <x-ui.alert tone="info">
+                Toko <span class="font-semibold">{{ $selectedShop->name }}</span> adalah toko simulasi. Menampilkan analitik dari semua toko nyata.
             </x-ui.alert>
         @endif
 

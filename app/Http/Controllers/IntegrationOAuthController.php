@@ -47,7 +47,7 @@ class IntegrationOAuthController extends Controller
         }
 
         try {
-            $result = $manager->complete($model->code, is_string($state) ? $state : '', $params);
+            $result = $manager->complete($model->code, is_string($state) ? $state : '', $params, $request->user());
         } catch (MarketplaceApiException $e) {
             return $this->redirectTarget($request)->with('error', $e->getMessage());
         }
