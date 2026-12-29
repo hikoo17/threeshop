@@ -45,11 +45,6 @@
                 <noscript><button type="submit" class="btn btn-secondary btn-sm ml-1">Terapkan</button></noscript>
             </form>
 
-            <a href="{{ route('connections.index') }}" class="btn btn-primary btn-sm hidden xl:inline-flex">
-                <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i>
-                Hubungkan Toko
-            </a>
-
             <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
                 <button
                     type="button"
