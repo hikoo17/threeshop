@@ -31,6 +31,8 @@ class ShopeeProductPublisher
 
     public const PATH_UPDATE_TIER_VARIATION = '/api/v2/product/update_tier_variation';
 
+    public const PATH_INIT_TIER_VARIATION = '/api/v2/product/init_tier_variation';
+
     public const DEFAULT_CATEGORY_ID = 300332;
 
     public const DEFAULT_WEIGHT = 0.3;
@@ -73,6 +75,15 @@ class ShopeeProductPublisher
                 'published_at' => now()->toIso8601String(),
             ]),
         ])->save();
+
+        if ($product->variations->count() > 1) {
+            $this->client->post($shop, self::PATH_INIT_TIER_VARIATION, [], $this->tierVariationPayload((int) $itemId, $product, $variationImageIds));
+        }
+
+        try {
+            app(ShopeeProductService::class)->syncProducts($shop);
+        } catch (\Throwable) {
+        }
 
         return $product->refresh();
     }
@@ -285,6 +296,36 @@ class ShopeeProductPublisher
         }
 
         return $ids;
+    }
+    /**
+     * @param  array<int, string>  $variationImageIds
+     * @return array<string, mixed>
+     */
+    private function tierVariationPayload(int $itemId, Product $product, array $variationImageIds = []): array
+    {
+        $variations = $product->variations->values();
+
+        return [
+            'item_id' => $itemId,
+            'tier_variation' => [[
+                'name' => 'Variasi',
+                'option_list' => $variations->map(function (ProductVariation $variation) use ($variationImageIds) {
+                    $option = ['option' => Str::limit((string) ($variation->name ?: 'Variasi '.$variation->id), 20, '')];
+                    if (isset($variationImageIds[$variation->id])) {
+                        $option['image'] = ['image_id' => $variationImageIds[$variation->id]];
+                    }
+
+                    return $option;
+                })->all(),
+            ]],
+            'model' => $variations->map(fn (ProductVariation $variation, int $index) => [
+                'tier_index' => [$index],
+                'seller_stock' => [['location_id' => '', 'stock' => max(0, (int) $variation->stock_available)]],
+                'original_price' => max(1, (int) round((float) $variation->price)),
+                'model_sku' => Str::limit((string) ($variation->sku ?: 'SKU-'.$product->id.'-'.($index + 1)), 60, ''),
+                'pre_order' => $this->preOrderPayload($variation),
+            ])->all(),
+        ];
     }
     /**
      * @param  list<string>  $imageIds
