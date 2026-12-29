@@ -49,6 +49,72 @@
             </div>
         </section>
 
+        {{-- Peta progres perjalanan paket --}}
+        @php
+            $stageMap = [
+                'awaiting_shipment' => 0,
+                'shipped' => 1,
+                'in_transit' => 2,
+                'delivered' => 3,
+                'delivery_failed' => 3,
+                'returned' => 3,
+            ];
+            $currentStage = $stageMap[$tracking['normalized']] ?? -1;
+            $isIssue = in_array($tracking['normalized'], ['delivery_failed', 'returned'], true);
+            $stages = [
+                ['label' => 'Dikemas', 'icon' => 'package', 'hint' => 'Pesanan disiapkan penjual'],
+                ['label' => 'Dijemput Kurir', 'icon' => 'truck', 'hint' => 'Paket diambil kurir'],
+                ['label' => 'Transit', 'icon' => 'warehouse', 'hint' => 'Dalam perjalanan ke tujuan'],
+                ['label' => 'Tiba di Tujuan', 'icon' => 'map-pin', 'hint' => 'Paket diterima penerima'],
+            ];
+            $progressPercent = $currentStage >= 0 ? ($currentStage / 3) * 100 : 0;
+            $latestEvent = $events->first()['event'] ?? null;
+        @endphp
+
+        <section class="card card-pad">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h3 class="section-title">Peta Progres Perjalanan</h3>
+                    <p class="section-subtitle">Posisi tahap paket berdasarkan status terakhir dari Shopee. Ini bukan GPS real-time kurir.</p>
+                </div>
+                <x-ui.badge :tone="$tracking['tone']" dot>{{ $tracking['label'] }}</x-ui.badge>
+            </div>
+
+            <div class="mt-5 rounded-2xl border border-forest-100 bg-gradient-to-br from-forest-50 via-white to-zest-50 p-5 sm:p-6">
+                <div class="relative">
+                    <div class="absolute left-[12.5%] right-[12.5%] top-5 h-1.5 rounded-full bg-white ring-1 ring-inset ring-forest-100" aria-hidden="true"></div>
+                    <div class="absolute left-[12.5%] top-5 h-1.5 rounded-full bg-forest-500 transition-all duration-500" style="width: calc((100% - 25%) * {{ $progressPercent / 100 }});" aria-hidden="true"></div>
+
+                    <ol class="relative grid grid-cols-4 gap-2">
+                        @foreach ($stages as $index => $stage)
+                            @php
+                                $isCurrent = $index === $currentStage;
+                                $isDone = $currentStage >= 0 && $index < $currentStage;
+                            @endphp
+                            <li class="flex min-w-0 flex-col items-center text-center">
+                                <span class="flex h-10 w-10 items-center justify-center rounded-full border transition {{ $isIssue && $isCurrent ? 'border-red-200 bg-red-50 text-red-600' : ($isCurrent ? 'border-forest-500 bg-white text-forest-600 shadow-[0_0_0_4px_rgba(51,120,255,0.12)]' : ($isDone ? 'border-forest-600 bg-forest-600 text-white' : 'border-ink-200 bg-white text-ink-400')) }}">
+                                    <i data-lucide="{{ $isDone ? 'check' : ($isIssue && $isCurrent ? 'triangle-alert' : $stage['icon']) }}" class="h-[18px] w-[18px]" aria-hidden="true"></i>
+                                </span>
+                                <span class="mt-2 text-[11px] font-semibold leading-tight {{ $isCurrent ? 'text-forest-800' : ($isDone ? 'text-forest-700' : 'text-ink-500') }}">{{ $stage['label'] }}</span>
+                                <span class="mt-0.5 hidden text-[10px] leading-snug text-ink-400 sm:block">{{ $stage['hint'] }}</span>
+                            </li>
+                        @endforeach
+                    </ol>
+                </div>
+
+                <div class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-forest-100 pt-4 text-xs text-ink-500">
+                    <span>
+                        Status saat ini:
+                        <span class="font-semibold text-ink-800">{{ $tracking['label'] }}</span>
+                    </span>
+                    <span>
+                        Event terakhir:
+                        <span class="font-semibold text-ink-800">{{ $latestEvent?->event_time?->format('d M Y H:i') ?? 'Belum ada' }}</span>
+                    </span>
+                </div>
+            </div>
+        </section>
+
         <div class="grid gap-5 lg:grid-cols-3">
             {{-- Timeline --}}
             <section class="card card-pad lg:col-span-2">
