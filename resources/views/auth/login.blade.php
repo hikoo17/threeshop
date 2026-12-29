@@ -8,14 +8,6 @@
         <p class="mt-2 text-sm leading-relaxed text-ink-500">Kelola semua toko Shopee dan TikTok Shop Anda dari satu tempat.</p>
     </div>
 
-    @if (session('status'))
-        <x-ui.alert tone="info" class="mt-6">{{ session('status') }}</x-ui.alert>
-    @endif
-
-    @if (session('error'))
-        <x-ui.alert tone="error" class="mt-6">{{ session('error') }}</x-ui.alert>
-    @endif
-
     <form method="POST" action="{{ route('login.store') }}" class="mt-7 space-y-5" novalidate>
         @csrf
 

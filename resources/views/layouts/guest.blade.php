@@ -88,5 +88,17 @@
         </div>
     </main>
 </div>
+
+@php
+    $flashPayload = array_filter([
+        'status' => session('status'),
+        'error' => session('error'),
+        'success' => session('success'),
+        'warning' => session('warning'),
+        'info' => session('info'),
+        'errors' => $errors->any() ? $errors->all() : [],
+    ], fn ($value) => $value !== null && $value !== '' && $value !== []);
+@endphp
+<script id="flash-data" type="application/json">{!! json_encode($flashPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
 </body>
 </html>

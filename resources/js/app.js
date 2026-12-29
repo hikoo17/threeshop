@@ -2,6 +2,9 @@ import '@fontsource-variable/plus-jakarta-sans';
 import '@fontsource-variable/jetbrains-mono';
 import './bootstrap';
 
+import Swal from 'sweetalert2';
+import 'sweetalert2/dist/sweetalert2.min.css';
+
 import Alpine from 'alpinejs';
 import { createIcons } from 'lucide';
 import { icons } from './icons';
@@ -37,100 +40,100 @@ function csrfToken() {
 }
 
 /**
- * Toast ringan di pojok kanan atas. Semua teks dimasukkan lewat textContent
- * sehingga aman dari HTML injection.
+ * Notifikasi SweetAlert2 (toast) di pojok kanan atas.
  *
  * @param {string} message
  * @param {'success'|'error'|'warning'|'info'} tone
  * @param {number} timeout ms; 0 = tidak menutup otomatis
  */
+const Toast = Swal.mixin({
+    toast: true,
+    position: 'top-end',
+    showConfirmButton: false,
+    showCloseButton: true,
+    timerProgressBar: true,
+    didOpen: (el) => {
+        el.addEventListener('mouseenter', Swal.stopTimer);
+        el.addEventListener('mouseleave', Swal.resumeTimer);
+    },
+});
+
 function toast(message, tone = 'success', timeout = 5500) {
-    const root = document.getElementById('toast-root');
+    const icon = ['success', 'error', 'warning', 'info'].includes(tone) ? tone : 'info';
 
-    if (!root) {
-        return;
-    }
-
-    const tones = {
-        success: {
-            box: 'border-emerald-200 bg-white text-ink-800',
-            icon: 'circle-check',
-            iconClass: 'text-emerald-600',
-        },
-        error: {
-            box: 'border-red-200 bg-white text-ink-800',
-            icon: 'circle-alert',
-            iconClass: 'text-red-600',
-        },
-        warning: {
-            box: 'border-amber-200 bg-white text-ink-800',
-            icon: 'triangle-alert',
-            iconClass: 'text-amber-600',
-        },
-        info: {
-            box: 'border-sky-200 bg-white text-ink-800',
-            icon: 'info',
-            iconClass: 'text-sky-600',
-        },
-    };
-
-    const style = tones[tone] ?? tones.info;
-
-    const el = document.createElement('div');
-    el.className = `pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border px-4 py-3 text-sm shadow-pop transition duration-300 ${style.box}`;
-    el.setAttribute('role', tone === 'error' ? 'alert' : 'status');
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(-6px)';
-
-    const icon = document.createElement('i');
-    icon.setAttribute('data-lucide', style.icon);
-    icon.className = `mt-0.5 h-[18px] w-[18px] shrink-0 ${style.iconClass}`;
-
-    const text = document.createElement('p');
-    text.className = 'min-w-0 flex-1 leading-relaxed';
-    text.textContent = message;
-
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = '-mr-1 -mt-0.5 rounded-lg p-1 text-ink-400 transition hover:bg-ink-100 hover:text-ink-700';
-    close.setAttribute('aria-label', 'Tutup notifikasi');
-
-    const closeIcon = document.createElement('i');
-    closeIcon.setAttribute('data-lucide', 'x');
-    closeIcon.className = 'h-4 w-4';
-    close.appendChild(closeIcon);
-
-    el.append(icon, text, close);
-    root.appendChild(el);
-
-    // Ikon di dalam toast dibuat setelah elemen masuk DOM.
-    renderIcons(el);
-
-    requestAnimationFrame(() => {
-        el.style.opacity = '1';
-        el.style.transform = 'translateY(0)';
+    Toast.fire({
+        icon,
+        title: message,
+        timer: timeout > 0 ? timeout : undefined,
+        timerProgressBar: timeout > 0,
     });
-
-    let removed = false;
-
-    const dismiss = () => {
-        if (removed) {
-            return;
-        }
-        removed = true;
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(-6px)';
-        window.setTimeout(() => el.remove(), 320);
-    };
-
-    close.addEventListener('click', dismiss);
-
-    if (timeout > 0) {
-        window.setTimeout(dismiss, timeout);
-    }
 }
 
 window.tutaxToast = toast;
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (character) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;',
+    }[character]));
+}
+
+async function showFlashMessages() {
+    const element = document.getElementById('flash-data');
+
+    if (!element) {
+        return;
+    }
+
+    let payload;
+
+    try {
+        payload = JSON.parse(element.textContent || '{}');
+    } catch {
+        return;
+    }
+
+    const tones = [
+        ['success', 'success'],
+        ['warning', 'warning'],
+        ['error', 'error'],
+        ['info', 'info'],
+        ['status', 'info'],
+    ];
+
+    for (const [key, icon] of tones) {
+        if (payload?.[key]) {
+            await Swal.fire({
+                icon,
+                title: key === 'status' || key === 'info' ? 'Informasi' : undefined,
+                text: String(payload[key]),
+                confirmButtonText: 'Mengerti',
+                confirmButtonColor: '#1a5cf0',
+            });
+        }
+    }
+
+    if (Array.isArray(payload?.errors) && payload.errors.length > 0) {
+        const list = payload.errors.map((message) => `<li>${escapeHtml(message)}</li>`).join('');
+
+        await Swal.fire({
+            icon: 'error',
+            title: 'Periksa kembali data yang Anda kirim.',
+            html: `<ul style="margin:0;padding-left:1.15rem;text-align:left;line-height:1.7;">${list}</ul>`,
+            confirmButtonText: 'Mengerti',
+            confirmButtonColor: '#1a5cf0',
+        });
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', showFlashMessages);
+} else {
+    showFlashMessages();
+}
 
 /**
  * Menjalankan request JSON ke API internal dengan header CSRF dan menerima
@@ -306,132 +309,43 @@ document.addEventListener('click', async (event) => {
 });
 
 /* -------------------------------------------------------------------------- */
-/* Modal konfirmasi global untuk form[data-confirm]                            */
+/* Konfirmasi SweetAlert2 untuk form[data-confirm]                             */
 /* -------------------------------------------------------------------------- */
 
-const confirmModal = document.getElementById('confirm-modal');
-const confirmTitle = document.getElementById('confirm-title');
-const confirmMessage = document.getElementById('confirm-message');
-const confirmAccept = document.getElementById('confirm-accept');
-const confirmCancel = document.getElementById('confirm-cancel');
-const confirmIconWrap = document.getElementById('confirm-icon-wrap');
-
-let pendingForm = null;
-let lastFocused = null;
-
-function styleConfirmIcon(tone) {
-    if (!confirmIconWrap) {
-        return;
-    }
-
-    const isDanger = tone !== 'primary';
-
-    confirmIconWrap.className = `icon-tile ring-1 ring-inset ${isDanger ? 'bg-red-50 text-red-600 ring-red-600/10' : 'bg-forest-50 text-forest-700 ring-forest-600/10'}`;
-
-    const iconName = isDanger ? 'triangle-alert' : 'circle-help';
-    confirmIconWrap.innerHTML = '';
-    const icon = document.createElement('i');
-    icon.setAttribute('data-lucide', iconName);
-    icon.className = 'h-5 w-5';
-    confirmIconWrap.appendChild(icon);
-    renderIcons(confirmIconWrap);
-}
-
-function openConfirm(form) {
-    if (!confirmModal || !confirmAccept) {
-        // Tanpa modal (seharusnya tidak terjadi), lanjutkan saja.
-        form.dataset.confirmed = '1';
-        form.requestSubmit();
-        return;
-    }
-
-    pendingForm = form;
-    lastFocused = document.activeElement;
-
+async function openConfirm(form) {
     const isDanger = (form.dataset.confirmTone || 'danger') !== 'primary';
 
-    if (confirmTitle) {
-        confirmTitle.textContent = form.dataset.confirmTitle || 'Konfirmasi tindakan';
-    }
+    const result = await Swal.fire({
+        title: form.dataset.confirmTitle || 'Konfirmasi tindakan',
+        text: form.dataset.confirm || 'Lanjutkan tindakan ini?',
+        icon: isDanger ? 'warning' : 'question',
+        showCancelButton: true,
+        confirmButtonText: form.dataset.confirmButton || 'Ya, lanjutkan',
+        cancelButtonText: 'Batal',
+        confirmButtonColor: isDanger ? '#dc2626' : '#1a5cf0',
+        cancelButtonColor: '#60758a',
+        reverseButtons: true,
+        focusCancel: true,
+    });
 
-    if (confirmMessage) {
-        confirmMessage.textContent = form.dataset.confirm || 'Lanjutkan tindakan ini?';
-    }
-
-    confirmAccept.textContent = form.dataset.confirmButton || 'Ya, lanjutkan';
-    confirmAccept.className = `btn ${isDanger ? 'btn-danger' : 'btn-primary'}`;
-
-    styleConfirmIcon(form.dataset.confirmTone);
-
-    confirmModal.classList.remove('hidden');
-    confirmModal.classList.add('flex');
-    document.body.classList.add('overflow-hidden');
-
-    confirmAccept.focus();
-}
-
-function closeConfirm() {
-    if (!confirmModal) {
+    if (!result.isConfirmed) {
         return;
     }
 
-    confirmModal.classList.add('hidden');
-    confirmModal.classList.remove('flex');
-    document.body.classList.remove('overflow-hidden');
+    form.dataset.confirmed = '1';
+    startNavProgress();
 
-    pendingForm = null;
-
-    if (lastFocused && typeof lastFocused.focus === 'function') {
-        lastFocused.focus();
+    if (typeof form.requestSubmit === 'function') {
+        form.requestSubmit();
+        window.setTimeout(() => {
+            if (form.isConnected) {
+                delete form.dataset.confirmed;
+            }
+        }, 0);
+    } else {
+        form.submit();
     }
-
-    lastFocused = null;
 }
-
-if (confirmAccept) {
-    confirmAccept.addEventListener('click', () => {
-        const form = pendingForm;
-
-        if (!form) {
-            closeConfirm();
-            return;
-        }
-
-        closeConfirm();
-        form.dataset.confirmed = '1';
-        startNavProgress();
-
-        if (typeof form.requestSubmit === 'function') {
-            form.requestSubmit();
-            // Bila submit dibatalkan (mis. validasi browser), form bisa dipakai lagi.
-            window.setTimeout(() => {
-                if (form.isConnected) {
-                    delete form.dataset.confirmed;
-                }
-            }, 0);
-        } else {
-            form.submit();
-        }
-    });
-}
-
-if (confirmCancel) {
-    confirmCancel.addEventListener('click', closeConfirm);
-}
-
-if (confirmModal) {
-    confirmModal.addEventListener('click', (event) => {
-        if (event.target === confirmModal) {
-            closeConfirm();
-        }
-    });
-}
-
-document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && confirmModal && !confirmModal.classList.contains('hidden')) {
-        closeConfirm();
-    }
-});
 
 /* -------------------------------------------------------------------------- */
 /* Status loading untuk form biasa + intersepsi form[data-confirm]             */
