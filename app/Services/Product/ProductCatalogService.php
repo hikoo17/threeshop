@@ -89,7 +89,6 @@ class ProductCatalogService
                     'po_note' => $row['po_note'],
                     'stock_reserved' => 0,
                     'status' => 'LOCAL',
-                    'image_url' => ($row['image'] ?? null) instanceof UploadedFile ? $this->storeImage($row['image']) : null,
                     'options' => null,
                     'metadata' => ['source' => 'local'],
                 ]);
@@ -172,7 +171,6 @@ class ProductCatalogService
                     'name' => $row['name'] ?? ($singleUnnamed ? 'Default' : 'Variasi '.($index + 1)),
                     'stock_reserved' => 0,
                     'status' => 'LOCAL',
-                    'image_url' => ($row['image'] ?? null) instanceof UploadedFile ? $this->storeImage($row['image']) : null,
                     'options' => null,
                     'metadata' => ['source' => 'local'],
                 ]);
