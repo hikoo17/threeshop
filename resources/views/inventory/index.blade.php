@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Inventory')
-@section('subtitle', 'Pantau stok asli dan stok PO setiap produk di semua toko Shopee')
+@section('subtitle', 'Pantau stok asli dan stok PO')
 
 @php
     use App\Services\Shopee\ShopeeInventoryService;

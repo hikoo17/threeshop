@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', $product ? 'Edit Produk' : 'Tambah Produk')
-@section('subtitle', $product ? 'Perbarui informasi produk dan stok' : 'Tambahkan produk baru ke katalog toko Shopee Anda')
+@section('subtitle', $product ? 'Ubah detail produk dan stok' : 'Tambah produk baru')
 
 @php
     $editing = $product !== null;

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Dashboard')
-@section('subtitle', 'Ringkasan pesanan, penjualan, produk, dan stok semua toko Anda')
+@section('subtitle', 'Ringkasan semua toko')
 
 @php
     $hour = (int) now()->format('G');

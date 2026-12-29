@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Tracking')
-@section('subtitle', 'Status pengiriman pesanan dari toko Shopee Anda')
+@section('subtitle', 'Status pengiriman semua toko')
 
 @php
     $fmtCount = fn ($value) => number_format((int) $value, 0, ',', '.');

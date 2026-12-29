@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Pengaturan')
-@section('subtitle', 'Profil, keamanan akun, dan pengaturan toko')
+@section('subtitle', 'Profil, keamanan, dan integrasi')
 
 @section('content')
     <div class="space-y-5">

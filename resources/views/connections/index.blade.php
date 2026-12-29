@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Koneksi Toko')
-@section('subtitle', 'Hubungkan dan kelola akun toko Shopee & TikTok Shop Anda')
+@section('subtitle', 'Kelola koneksi Shopee & TikTok Shop')
 
 @section('content')
     <div class="space-y-6">

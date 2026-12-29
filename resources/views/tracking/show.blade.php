@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Detail Tracking')
-@section('subtitle', 'Pelacakan paket untuk pesanan '.$order->external_order_id)
+@section('subtitle', 'Lacak paket '.$order->external_order_id)
 
 @php
     $fmt = fn ($value, $currency = null) => \App\Support\Money::format($value, $currency);

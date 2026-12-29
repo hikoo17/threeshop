@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Orders')
-@section('subtitle', 'Daftar semua pesanan dari toko Shopee Anda')
+@section('subtitle', 'Daftar pesanan semua toko')
 
 @php
     $fmt = fn ($value, $currency = null) => \App\Support\Money::format($value, $currency);

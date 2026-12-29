@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Toko')
-@section('subtitle', 'Semua toko marketplace milik Anda')
+@section('subtitle', 'Daftar toko marketplace terhubung')
 
 @section('content')
     <div class="space-y-5">

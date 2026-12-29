@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Riwayat Aktivitas')
-@section('subtitle', 'Riwayat aktivitas koneksi toko dan pembaruan data')
+@section('subtitle', 'Riwayat aktivitas dan sinkronisasi')
 
 @section('content')
     @php

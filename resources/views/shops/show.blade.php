@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', $shop->name)
-@section('subtitle', 'Detail toko, status koneksi, dan riwayat aktivitas')
+@section('subtitle', 'Detail toko dan status koneksi')
 
 @section('content')
     @php
