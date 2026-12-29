@@ -29,9 +29,8 @@ class ProductCatalogService
         return DB::transaction(function () use ($data) {
             $shop = Shop::query()->findOrFail((int) $data['shop_id']);
             $rows = $this->normalizeRows($data['variants'] ?? []);
-            $imageUrl = isset($data['image']) && $data['image'] instanceof UploadedFile
-                ? $this->storeImage($data['image'])
-                : null;
+            $imageUrls = $this->collectUploadedImages($data);
+            $imageUrl = $imageUrls[0] ?? null;
 
             $status = (string) ($data['status'] ?? Product::STATUS_ACTIVE);
             $singleUnnamed = count($rows) === 1 && $rows[0]['name'] === null;
@@ -63,6 +62,7 @@ class ProductCatalogService
                 'status' => $status,
                 'raw_status' => 'LOCAL',
                 'image_url' => $imageUrl,
+                'images' => $imageUrls !== [] ? $imageUrls : null,
                 'variations_count' => 0,
                 'metadata' => ['source' => 'local'],
                 'item_created_at' => now(),
@@ -89,7 +89,7 @@ class ProductCatalogService
                     'po_note' => $row['po_note'],
                     'stock_reserved' => 0,
                     'status' => 'LOCAL',
-                    'image_url' => null,
+                    'image_url' => ($row['image'] ?? null) instanceof UploadedFile ? $this->storeImage($row['image']) : null,
                     'options' => null,
                     'metadata' => ['source' => 'local'],
                 ]);
@@ -107,13 +107,9 @@ class ProductCatalogService
     public function update(Product $product, array $data): Product
     {
         $oldImage = $product->image_url;
-        $newImage = null;
+        $newImages = $this->collectUploadedImages($data);
 
-        if (isset($data['image']) && $data['image'] instanceof UploadedFile) {
-            $newImage = $this->storeImage($data['image']);
-        }
-
-        DB::transaction(function () use ($product, $data, $newImage, $oldImage) {
+        DB::transaction(function () use ($product, $data, $newImages, $oldImage) {
             $product->loadMissing('variations');
 
             // Hapus varian lama yang tidak lagi dikirim dari form terlebih dulu
@@ -147,6 +143,10 @@ class ProductCatalogService
                     'po_note' => $row['po_note'],
                 ];
 
+                if (($row['image'] ?? null) instanceof UploadedFile) {
+                    $payload['image_url'] = $this->storeImage($row['image']);
+                }
+
                 if ($current) {
                     $isDefault = (string) $current->external_model_id === '0';
                     $payload['name'] = $row['name'] ?? ($isDefault ? 'Default' : $current->name);
@@ -172,19 +172,20 @@ class ProductCatalogService
                     'name' => $row['name'] ?? ($singleUnnamed ? 'Default' : 'Variasi '.($index + 1)),
                     'stock_reserved' => 0,
                     'status' => 'LOCAL',
-                    'image_url' => null,
+                    'image_url' => ($row['image'] ?? null) instanceof UploadedFile ? $this->storeImage($row['image']) : null,
                     'options' => null,
                     'metadata' => ['source' => 'local'],
                 ]);
             }
 
-            $imageUrl = $product->image_url;
+            $gallery = $product->imageList();
 
-            if ($newImage !== null) {
-                $imageUrl = $newImage;
-            } elseif (! empty($data['remove_image'])) {
-                $imageUrl = null;
+            if (! empty($data['remove_image'])) {
+                array_shift($gallery);
             }
+
+            $gallery = array_values(array_unique(array_merge($gallery, $newImages)));
+            $imageUrl = $gallery[0] ?? null;
 
             $metadata = is_array($product->metadata) ? $product->metadata : [];
             if ($isLocal) {
@@ -198,6 +199,7 @@ class ProductCatalogService
                 'sku' => $rows[0]['sku'] ?? null,
                 'status' => (string) ($data['status'] ?? $product->status),
                 'image_url' => $imageUrl,
+                'images' => $gallery !== [] ? $gallery : null,
                 'metadata' => $metadata,
                 'item_updated_at' => now(),
             ]);
@@ -205,7 +207,7 @@ class ProductCatalogService
             $this->syncProductTotals($product, $data['original_price'] ?? null);
         });
 
-        if (($newImage !== null || ! empty($data['remove_image'])) && $oldImage !== $newImage) {
+        if (! empty($data['remove_image']) && $oldImage !== null) {
             $this->deleteLocalImage($oldImage);
         }
 
@@ -346,6 +348,7 @@ class ProductCatalogService
                 'is_po' => filter_var($row['is_po'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'po_days' => filter_var($row['is_po'] ?? false, FILTER_VALIDATE_BOOLEAN) ? max(1, (int) ($row['po_days'] ?? 7)) : null,
                 'po_note' => filter_var($row['is_po'] ?? false, FILTER_VALIDATE_BOOLEAN) ? $this->stringOrNull($row['po_note'] ?? null) : null,
+                'image' => ($row['image'] ?? null) instanceof UploadedFile ? $row['image'] : null,
             ];
         }
 
@@ -384,6 +387,28 @@ class ProductCatalogService
         return 'LOC-M-'.Str::upper(Str::random(10));
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return list<string>
+     */
+    private function collectUploadedImages(array $data): array
+    {
+        $urls = [];
+
+        if (isset($data['image']) && $data['image'] instanceof UploadedFile) {
+            $urls[] = $this->storeImage($data['image']);
+        }
+
+        if (is_array($data['images'] ?? null)) {
+            foreach ($data['images'] as $file) {
+                if ($file instanceof UploadedFile) {
+                    $urls[] = $this->storeImage($file);
+                }
+            }
+        }
+
+        return $urls;
+    }
     private function storeImage(UploadedFile $file): string
     {
         $dir = public_path(self::IMAGE_DIR);

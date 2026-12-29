@@ -35,6 +35,7 @@ class Product extends Model
         'status',
         'raw_status',
         'image_url',
+        'images',
         'variations_count',
         'metadata',
         'item_created_at',
@@ -54,6 +55,7 @@ class Product extends Model
             'stock_reserved' => 'integer',
             'has_model' => 'boolean',
             'variations_count' => 'integer',
+            'images' => 'array',
             'metadata' => 'array',
             'item_created_at' => 'datetime',
             'item_updated_at' => 'datetime',
@@ -89,6 +91,17 @@ class Product extends Model
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;
+    }
+
+    /** @return list<string> */
+    public function imageList(): array
+    {
+        $images = is_array($this->images) ? $this->images : [];
+        if ($images === [] && $this->image_url) {
+            $images = [$this->image_url];
+        }
+
+        return array_values(array_filter($images, fn ($url) => is_string($url) && $url !== ''));
     }
 
     public function poEstimateDays(): int

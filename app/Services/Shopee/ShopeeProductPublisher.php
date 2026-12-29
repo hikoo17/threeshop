@@ -29,6 +29,8 @@ class ShopeeProductPublisher
 
     public const PATH_UPDATE_MODEL = '/api/v2/product/update_model';
 
+    public const PATH_UPDATE_TIER_VARIATION = '/api/v2/product/update_tier_variation';
+
     public const DEFAULT_CATEGORY_ID = 300332;
 
     public const DEFAULT_WEIGHT = 0.3;
@@ -52,8 +54,9 @@ class ShopeeProductPublisher
         }
 
         $imageIds = $this->uploadImages($shop, $product);
+        $variationImageIds = $this->uploadVariationImages($shop, $product->variations);
 
-        $response = $this->client->post($shop, self::PATH_ADD_ITEM, [], $this->buildPayload($product, $imageIds));
+        $response = $this->client->post($shop, self::PATH_ADD_ITEM, [], $this->buildPayload($product, $imageIds, $variationImageIds));
         $itemId = trim((string) ($response['response']['item_id'] ?? ''));
 
         if ($itemId === '') {
@@ -126,6 +129,27 @@ class ShopeeProductPublisher
                     'pre_order' => $this->preOrderPayload($variation),
                 ])->values()->all(),
             ]);
+            $variationImageIds = $this->uploadVariationImages($shop, $models);
+
+            if ($variationImageIds !== []) {
+                $this->client->post($shop, self::PATH_UPDATE_TIER_VARIATION, [], [
+                    'item_id' => (int) $itemId,
+                    'tier_variation' => [[
+                        'name' => 'Variasi',
+                        'option_list' => $models->map(function (ProductVariation $variation) use ($variationImageIds) {
+                            $option = [
+                                'option' => Str::limit((string) ($variation->name ?: 'Variasi '.$variation->id), 20, ''),
+                            ];
+
+                            if (isset($variationImageIds[$variation->id])) {
+                                $option['image'] = ['image_id' => $variationImageIds[$variation->id]];
+                            }
+
+                            return $option;
+                        })->all(),
+                    ]],
+                ]);
+            }
 
             $this->client->post($shop, self::PATH_UPDATE_PRICE, [], [
                 'item_id' => (int) $itemId,
@@ -184,41 +208,35 @@ class ShopeeProductPublisher
     {
         $paths = [];
 
-        if ($product->image_url && str_starts_with($product->image_url, '/uploads/')) {
-            $local = public_path(ltrim($product->image_url, '/'));
+        foreach ($product->imageList() as $url) {
+            if (str_starts_with($url, '/uploads/')) {
+                $local = public_path(ltrim($url, '/'));
 
-            if (is_file($local)) {
-                $paths[] = $local;
+                if (is_file($local)) {
+                    $paths[] = $local;
+                }
             }
         }
 
-        if ($paths === []) {
-            $paths[] = ProductPoster::make(
-                'local-product-'.$product->id,
-                (string) $product->name,
-                'Produk dari web • Tutax',
-                ['#0f172a', '#334155', '#38bdf8'],
-                'tumbler',
-            );
-        }
-
-        // Shopee mewajibkan 2–9 gambar produk.
         $palettes = [
+            ['#0f172a', '#334155', '#38bdf8'],
             ['#064e3b', '#16a34a', '#bef264'],
             ['#1e1b4b', '#4338ca', '#c7d2fe'],
         ];
 
+        // Shopee mewajibkan 2–9 gambar produk.
         while (count($paths) < 2) {
             $index = count($paths) + 1;
             $paths[] = ProductPoster::make(
                 'local-product-'.$product->id.'-'.$index,
                 (string) $product->name,
                 'Produk dari web • Tutax',
-                $palettes[($index - 2) % count($palettes)],
+                $palettes[($index - 1) % count($palettes)],
                 $index === 1 ? 'tumbler' : 'shirt',
             );
         }
 
+        $paths = array_slice($paths, 0, 9);
         $imageIds = [];
 
         foreach ($paths as $path) {
@@ -238,10 +256,41 @@ class ShopeeProductPublisher
     }
 
     /**
+     * @param  iterable<ProductVariation>  $variations
+     * @return array<int, string> variation id => Shopee image_id
+     */
+    private function uploadVariationImages(Shop $shop, iterable $variations): array
+    {
+        $ids = [];
+
+        foreach ($variations as $variation) {
+            $url = (string) ($variation->image_url ?? '');
+
+            if (! str_starts_with($url, '/uploads/')) {
+                continue;
+            }
+
+            $local = public_path(ltrim($url, '/'));
+
+            if (! is_file($local)) {
+                continue;
+            }
+
+            $upload = $this->client->postMultipart($shop, self::PATH_UPLOAD_IMAGE, ['scene' => 'normal'], ['image' => $local]);
+            $imageId = $upload['response']['image_info']['image_id'] ?? null;
+
+            if (is_string($imageId) && $imageId !== '') {
+                $ids[$variation->id] = $imageId;
+            }
+        }
+
+        return $ids;
+    }
+    /**
      * @param  list<string>  $imageIds
      * @return array<string, mixed>
      */
-    private function buildPayload(Product $product, array $imageIds): array
+    private function buildPayload(Product $product, array $imageIds, array $variationImageIds = []): array
     {
         $variations = $product->variations->values();
         $price = max(1, (int) round((float) $product->price));
@@ -276,9 +325,17 @@ class ShopeeProductPublisher
         if ($variations->count() > 1) {
             $payload['tier_variation'] = [[
                 'name' => 'Variasi',
-                'option_list' => $variations->map(fn (ProductVariation $variation) => [
-                    'option' => Str::limit((string) ($variation->name ?: 'Variasi '.$variation->id), 20, ''),
-                ])->all(),
+                'option_list' => $variations->map(function (ProductVariation $variation) use ($variationImageIds) {
+                    $option = [
+                        'option' => Str::limit((string) ($variation->name ?: 'Variasi '.$variation->id), 20, ''),
+                    ];
+
+                    if (isset($variationImageIds[$variation->id])) {
+                        $option['image'] = ['image_id' => $variationImageIds[$variation->id]];
+                    }
+
+                    return $option;
+                })->all(),
             ]];
 
             $payload['model'] = $variations->values()->map(fn (ProductVariation $variation, int $index) => [

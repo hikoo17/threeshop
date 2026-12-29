@@ -19,10 +19,11 @@
                 'is_po' => (bool) $variation->is_po,
                 'po_days' => (string) ($variation->po_days ?? '7'),
                 'po_note' => (string) ($variation->po_note ?? ''),
+                'image_url' => (string) ($variation->image_url ?? ''),
             ])->values()->all();
         }
         if (! is_array($initialVariants) || $initialVariants === []) {
-            $initialVariants = [['id' => '', 'name' => '', 'sku' => '', 'price' => '', 'stock_available' => '0', 'stock_po' => '0', 'is_po' => false, 'po_days' => '7', 'po_note' => '']];
+            $initialVariants = [['id' => '', 'name' => '', 'sku' => '', 'price' => '', 'stock_available' => '0', 'stock_po' => '0', 'is_po' => false, 'po_days' => '7', 'po_note' => '', 'image_url' => '']];
         }
     }
     $initialVariants = array_map(fn ($variant) => [
@@ -35,6 +36,7 @@
         'is_po' => filter_var($variant['is_po'] ?? false, FILTER_VALIDATE_BOOLEAN),
         'po_days' => (string) ($variant['po_days'] ?? '7'),
         'po_note' => (string) ($variant['po_note'] ?? ''),
+        'image_url' => (string) ($variant['image_url'] ?? ''),
     ], array_values($initialVariants));
 @endphp
 
@@ -62,7 +64,7 @@
                     addVariant() {
                         this.variants.push({
                             key: 'v' + Date.now() + Math.random().toString(16).slice(2),
-                            id: '', name: '', sku: '', price: '', stock_available: '0', stock_po: '0', is_po: false, po_days: '7', po_note: '',
+                            id: '', name: '', sku: '', price: '', stock_available: '0', stock_po: '0', is_po: false, po_days: '7', po_note: '', image_url: '',
                         });
                     },
                     removeVariant(index) {
@@ -187,6 +189,14 @@
                                             <div class="lg:col-span-6">
                                                 <label :for="`variant-po-note-${index}`" class="label">Catatan P.O. <span class="font-normal text-ink-400">(opsional)</span></label>
                                                 <input :id="`variant-po-note-${index}`" :name="`variants[${index}][po_note]`" x-model="variant.po_note" type="text" maxlength="255" placeholder="mis. estimasi produksi 7 hari kerja" :disabled="!variant.is_po" class="input disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-400">
+                                            </div>                                            <div class="lg:col-span-6">
+                                                <label :for="`variant-image-${index}`" class="label">Gambar varian <span class="font-normal text-ink-400">(opsional)</span></label>
+                                                <div class="flex items-center gap-2">
+                                                    <template x-if="variant.image_url">
+                                                        <img :src="variant.image_url" alt="" class="h-10 w-10 shrink-0 rounded-lg border border-ink-100 object-cover">
+                                                    </template>
+                                                    <input :id="`variant-image-${index}`" :name="`variants[${index}][image]`" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="input">
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -233,25 +243,30 @@
 
                         <section class="card card-pad">
                             <h2 class="section-title">Gambar Produk</h2>
-                            <p class="section-subtitle">JPG, PNG, atau WEBP, maksimal 2 MB.</p>
+                            <p class="section-subtitle">Bisa unggah beberapa gambar sekaligus (maks. 9). JPG, PNG, atau WEBP, maksimal 2 MB per gambar.</p>
 
-                            @if ($editing && $product->image_url)
-                                <div class="mt-4 flex items-center gap-3">
-                                    <img src="{{ $product->image_url }}" alt="{{ $product->name }}" class="h-20 w-20 rounded-xl border border-ink-100 bg-ink-50 object-cover" referrerpolicy="no-referrer">
-                                    <div class="min-w-0 text-xs text-ink-600">
-                                        <p class="font-semibold text-ink-800">Gambar saat ini</p>
-                                        <label class="mt-1.5 inline-flex cursor-pointer items-center gap-2">
-                                            <input type="checkbox" name="remove_image" value="1" class="checkbox" @checked(old('remove_image'))>
-                                            Hapus gambar
-                                        </label>
-                                    </div>
+                            @if ($editing && $product->imageList() !== [])
+                                <div class="mt-4 flex flex-wrap gap-3">
+                                    @foreach ($product->imageList() as $index => $img)
+                                        <div class="relative">
+                                            <img src="{{ $img }}" alt="{{ $product->name }}" class="h-20 w-20 rounded-xl border border-ink-100 bg-ink-50 object-cover" referrerpolicy="no-referrer">
+                                            @if ($index === 0)
+                                                <span class="absolute left-1 top-1 rounded bg-ink-900/80 px-1.5 py-0.5 text-[9px] font-semibold text-white">Utama</span>
+                                            @endif
+                                        </div>
+                                    @endforeach
                                 </div>
+                                <label class="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs text-ink-600">
+                                    <input type="checkbox" name="remove_image" value="1" class="checkbox" @checked(old('remove_image'))>
+                                    Hapus gambar utama
+                                </label>
                             @endif
 
                             <div class="mt-4">
-                                <label for="product-image" class="label">{{ $editing && $product->image_url ? 'Ganti gambar' : 'Pilih gambar' }}</label>
-                                <input id="product-image" name="image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="input @error('image') input-error @enderror">
-                                @error('image')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                <label for="product-images" class="label">{{ $editing ? 'Tambah gambar' : 'Pilih gambar' }}</label>
+                                <input id="product-images" name="images[]" type="file" multiple accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="input @error('images') input-error @enderror">
+                                @error('images')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                @error('images.0')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
                             </div>
                         </section>
                     </div>

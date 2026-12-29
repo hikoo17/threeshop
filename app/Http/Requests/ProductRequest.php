@@ -36,6 +36,7 @@ abstract class ProductRequest extends FormRequest
                     'is_po' => $variantIsPo,
                     'po_days' => $variantIsPo ? (($variantPoDays === null || $variantPoDays === '') ? 7 : $variantPoDays) : null,
                     'po_note' => $variantIsPo ? $this->nullableTrim($row['po_note'] ?? null) : null,
+                    'image' => $row['image'] ?? null,
                 ];
             }
         }
@@ -69,6 +70,9 @@ abstract class ProductRequest extends FormRequest
             'original_price' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
             'status' => ['required', Rule::in([Product::STATUS_ACTIVE, Product::STATUS_INACTIVE])],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'images' => ['nullable', 'array', 'max:9'],
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'variants.*.image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_image' => ['nullable', 'boolean'],
 
             'variants' => ['required', 'array', 'min:1', 'max:50'],
@@ -126,6 +130,13 @@ abstract class ProductRequest extends FormRequest
             'image.image' => 'File gambar tidak valid.',
             'image.mimes' => 'Gambar harus berformat JPG, PNG, atau WEBP.',
             'image.max' => 'Ukuran gambar maksimal 2 MB.',
+            'images.max' => 'Maksimal 9 gambar produk.',
+            'images.*.image' => 'Gambar produk tidak valid.',
+            'images.*.mimes' => 'Gambar produk harus berformat JPG, PNG, atau WEBP.',
+            'images.*.max' => 'Ukuran gambar produk maksimal 2 MB.',
+            'variants.*.image.image' => 'Gambar varian tidak valid.',
+            'variants.*.image.mimes' => 'Gambar varian harus berformat JPG, PNG, atau WEBP.',
+            'variants.*.image.max' => 'Ukuran gambar varian maksimal 2 MB.',
             'variants.required' => 'Data varian/stok wajib diisi.',
             'variants.min' => 'Minimal harus ada satu varian/stok.',
             'variants.max' => 'Maksimal 50 varian per produk.',

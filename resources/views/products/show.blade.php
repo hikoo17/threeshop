@@ -78,11 +78,18 @@
         {{-- Header produk --}}
         <section class="card card-pad">
             <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
-                <div class="shrink-0">
+                <div class="shrink-0 space-y-2">
                     @if ($product->image_url)
                         <img src="{{ $product->image_url }}" alt="{{ $product->name }}" class="h-28 w-28 rounded-2xl border border-ink-100 bg-ink-50 object-cover sm:h-32 sm:w-32" referrerpolicy="no-referrer">
                     @else
                         <span class="flex h-28 w-28 items-center justify-center rounded-2xl bg-ink-100 text-ink-400 sm:h-32 sm:w-32"><i data-lucide="package" class="h-10 w-10" aria-hidden="true"></i></span>
+                    @endif
+                    @if (count($product->imageList()) > 1)
+                        <div class="flex w-28 flex-wrap gap-1.5 sm:w-32">
+                            @foreach ($product->imageList() as $imgUrl)
+                                <img src="{{ $imgUrl }}" alt="" class="h-8 w-8 rounded-lg border border-ink-100 bg-ink-50 object-cover" loading="lazy" referrerpolicy="no-referrer">
+                            @endforeach
+                        </div>
                     @endif
                 </div>
 
