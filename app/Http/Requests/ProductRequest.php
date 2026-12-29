@@ -17,7 +17,6 @@ abstract class ProductRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $variants = $this->input('variants');
-        $variantFiles = $this->file('variants');
 
         if (is_array($variants)) {
             foreach ($variants as $index => $row) {
@@ -26,10 +25,6 @@ abstract class ProductRequest extends FormRequest
                 }
 
                 $variantIsPo = filter_var($row['is_po'] ?? false, FILTER_VALIDATE_BOOLEAN);
-                $variantImage = $row['image'] ?? null;
-                if (! $variantImage instanceof \Illuminate\Http\UploadedFile && is_array($variantFiles) && isset($variantFiles[$index]['image'])) {
-                    $variantImage = $variantFiles[$index]['image'];
-                }
                 $variantPoDays = $row['po_days'] ?? null;
                 $variants[$index] = [
                     'id' => ($row['id'] ?? null) !== '' ? ($row['id'] ?? null) : null,
@@ -41,7 +36,7 @@ abstract class ProductRequest extends FormRequest
                     'is_po' => $variantIsPo,
                     'po_days' => $variantIsPo ? (($variantPoDays === null || $variantPoDays === '') ? 7 : $variantPoDays) : null,
                     'po_note' => $variantIsPo ? $this->nullableTrim($row['po_note'] ?? null) : null,
-                    'image' => $variantImage instanceof \Illuminate\Http\UploadedFile ? $variantImage : null,
+                    'image' => null,
                 ];
             }
         }
@@ -61,6 +56,7 @@ abstract class ProductRequest extends FormRequest
                 : $this->input('original_price'),
             'variants' => $variants,
         ]);
+
     }
 
     /**

@@ -433,6 +433,43 @@ class ProductManagementTest extends TestCase
         $this->assertDatabaseCount('products', 0);
     }
 
+    public function test_product_variation_images_are_saved_on_create_and_update(): void
+    {
+        $user = User::factory()->create();
+        $shop = $this->makeShop($user);
+
+        $this->actingAs($user)->post(route('products.store'), [
+            'shop_id' => $shop->id,
+            'name' => 'Produk Gambar Varian',
+            'status' => Product::STATUS_ACTIVE,
+            'category_id' => '100012',
+            'variants' => [
+                ['name' => 'Merah', 'price' => 10000, 'stock_available' => 1, 'image' => UploadedFile::fake()->image('merah.png')],
+                ['name' => 'Biru', 'price' => 12000, 'stock_available' => 2, 'image' => UploadedFile::fake()->image('biru.png')],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $product = Product::query()->latest('id')->firstOrFail();
+        $variations = $product->variations()->orderBy('id')->get();
+        $this->assertCount(2, $variations);
+        $this->assertNotNull($variations[0]->image_url);
+        $this->assertNotNull($variations[1]->image_url);
+        $oldImage = $variations[0]->image_url;
+
+        $this->actingAs($user)->put(route('products.update', $product->id), [
+            'name' => 'Produk Gambar Varian',
+            'status' => Product::STATUS_ACTIVE,
+            'category_id' => '100012',
+            'variants' => [
+                ['id' => $variations[0]->id, 'name' => 'Merah', 'price' => 10000, 'stock_available' => 1, 'image' => UploadedFile::fake()->image('merah-baru.png')],
+                ['id' => $variations[1]->id, 'name' => 'Biru', 'price' => 12000, 'stock_available' => 2, 'image' => UploadedFile::fake()->image('biru-baru.png')],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertNotSame($oldImage, $variations[0]->fresh()->image_url);
+        $this->assertNotNull($variations[1]->fresh()->image_url);
+    }
+
     public function test_stock_indicator_matrix(): void
     {
         $threshold = 5;

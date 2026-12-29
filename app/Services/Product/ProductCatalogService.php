@@ -87,6 +87,7 @@ class ProductCatalogService
                     'is_po' => $row['is_po'],
                     'po_days' => $row['po_days'],
                     'po_note' => $row['po_note'],
+                    'image_url' => $row['image'] instanceof UploadedFile ? $this->storeImage($row['image']) : null,
                     'stock_reserved' => 0,
                     'status' => 'LOCAL',
                     'options' => null,
