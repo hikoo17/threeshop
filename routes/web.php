@@ -1,0 +1,151 @@
+<?php
+
+use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Api\IntegrationController as ApiIntegrationController;
+use App\Http\Controllers\Api\ShopController as ApiShopController;
+use App\Http\Controllers\Api\SyncController as ApiSyncController;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\ConnectionController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\IntegrationOAuthController;
+use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\MockConsentController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\ShopController;
+use App\Http\Controllers\StoreContextController;
+use App\Http\Controllers\SyncController;
+use App\Http\Controllers\SyncLogController;
+use App\Http\Controllers\TrackingController;
+use Illuminate\Support\Facades\Route;
+
+// Segmen {marketplace} hanya boleh berisi kode yang didukung.
+Route::pattern('marketplace', 'shopee|tiktok');
+
+Route::get('/', function () {
+    return auth()->check()
+        ? redirect()->route('dashboard')
+        : redirect()->route('login');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Health check (publik, tanpa data sensitif)
+|--------------------------------------------------------------------------
+*/
+Route::get('/api/health', HealthController::class)->name('api.health');
+
+/*
+|--------------------------------------------------------------------------
+| Autentikasi (tamu)
+|--------------------------------------------------------------------------
+*/
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])
+        ->middleware('throttle:login')
+        ->name('login.store');
+
+    Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
+    Route::post('/register', [RegisteredUserController::class, 'store'])
+        ->middleware('throttle:login')
+        ->name('register.store');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Callback OAuth (publik; identitas user diambil dari state server-side)
+|--------------------------------------------------------------------------
+*/
+Route::get('/integrations/{marketplace}/callback', [IntegrationOAuthController::class, 'callback'])
+    ->middleware('throttle:oauth-callback')
+    ->name('integrations.callback');
+
+/*
+|--------------------------------------------------------------------------
+| Area terautentikasi
+|--------------------------------------------------------------------------
+*/
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    // Marketplace Connections
+    Route::get('/connections', [ConnectionController::class, 'index'])->name('connections.index');
+
+    Route::get('/integrations/{marketplace}/connect', [IntegrationOAuthController::class, 'connect'])
+        ->middleware('throttle:oauth-connect')
+        ->name('integrations.connect');
+
+    // Alur consent internal untuk mode simulasi (tetap melewati callback + state)
+    Route::get('/integrations/{marketplace}/mock/consent', [MockConsentController::class, 'show'])
+        ->middleware('throttle:mock-consent')
+        ->name('mock.consent');
+    Route::post('/integrations/{marketplace}/mock/consent', [MockConsentController::class, 'submit'])
+        ->middleware('throttle:mock-consent')
+        ->name('mock.consent.submit');
+
+    // Shop Management
+    Route::get('/shops', [ShopController::class, 'index'])->name('shops.index');
+    Route::get('/shops/{shop}', [ShopController::class, 'show'])->whereNumber('shop')->name('shops.show');
+    Route::post('/shops/{shop}/sync', [ShopController::class, 'sync'])->whereNumber('shop')->name('shops.sync');
+    Route::delete('/shops/{shop}', [ShopController::class, 'destroy'])->whereNumber('shop')->name('shops.destroy');
+
+    // Global store selector
+    Route::get('/store/select', StoreContextController::class)->name('store.select');
+
+    // Sinkronisasi manual (semua toko / toko terpilih)
+    Route::post('/sync', SyncController::class)->middleware('throttle:api-user')->name('sync.run');
+
+    // Order Management — snapshot Shopee Order API (multi-toko)
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->whereNumber('order')->name('orders.show');
+
+    // Package Tracking — snapshot Shopee Logistics API
+    Route::get('/tracking', [TrackingController::class, 'index'])->name('tracking.index');
+    Route::get('/tracking/{order}', [TrackingController::class, 'show'])->whereNumber('order')->name('tracking.show');
+
+    // Products — snapshot Shopee Product API
+    Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+    Route::get('/products/{product}', [ProductController::class, 'show'])->whereNumber('product')->name('products.show');
+
+    // Inventory monitoring (stok aktual per varian/model)
+    Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
+
+    // Analytics penjualan
+    Route::get('/analytics', AnalyticsController::class)->name('analytics.index');
+
+    // Sync Logs
+    Route::get('/logs', [SyncLogController::class, 'index'])->name('logs.index');
+
+    // Settings
+    Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+    Route::put('/settings/profile', [SettingsController::class, 'updateProfile'])->name('settings.profile.update');
+    Route::put('/settings/password', [SettingsController::class, 'updatePassword'])->name('settings.password.update');
+    Route::put('/settings/inventory', [SettingsController::class, 'updateInventory'])->name('settings.inventory.update');
+
+    /*
+    |----------------------------------------------------------------------
+    | API ber-session (auth + CSRF dari middleware web, throttle per user)
+    |----------------------------------------------------------------------
+    */
+    Route::prefix('api')->middleware('throttle:api-user')->group(function () {
+        Route::get('/integrations', [ApiIntegrationController::class, 'index'])->name('api.integrations.index');
+        Route::get('/integrations/{marketplace}/shops', [ApiIntegrationController::class, 'shops'])->name('api.integrations.shops');
+        Route::post('/integrations/{marketplace}/refresh', [ApiIntegrationController::class, 'refresh'])->name('api.integrations.refresh');
+        Route::delete('/integrations/{marketplace}/{shop}', [ApiIntegrationController::class, 'destroy'])
+            ->whereNumber('shop')
+            ->name('api.integrations.destroy');
+
+        Route::get('/shops', [ApiShopController::class, 'index'])->name('api.shops.index');
+        Route::post('/shops/{shop}/sync', [ApiShopController::class, 'sync'])
+            ->whereNumber('shop')
+            ->name('api.shops.sync');
+
+        Route::post('/sync', [ApiSyncController::class, 'store'])->name('api.sync.run');
+    });
+});

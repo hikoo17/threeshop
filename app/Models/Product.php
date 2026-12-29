@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Product extends Model
+{
+    public const STATUS_ACTIVE = 'active';
+
+    public const STATUS_INACTIVE = 'inactive';
+
+    protected $fillable = [
+        'user_id',
+        'marketplace_id',
+        'shop_id',
+        'external_item_id',
+        'name',
+        'description',
+        'category_id',
+        'sku',
+        'currency',
+        'price',
+        'original_price',
+        'stock_available',
+        'stock_reserved',
+        'has_model',
+        'status',
+        'raw_status',
+        'image_url',
+        'variations_count',
+        'metadata',
+        'item_created_at',
+        'item_updated_at',
+        'synced_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'price' => 'decimal:2',
+            'original_price' => 'decimal:2',
+            'stock_available' => 'integer',
+            'stock_reserved' => 'integer',
+            'has_model' => 'boolean',
+            'variations_count' => 'integer',
+            'metadata' => 'array',
+            'item_created_at' => 'datetime',
+            'item_updated_at' => 'datetime',
+            'synced_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(Shop::class);
+    }
+
+    public function marketplace(): BelongsTo
+    {
+        return $this->belongsTo(Marketplace::class);
+    }
+
+    public function variations(): HasMany
+    {
+        return $this->hasMany(ProductVariation::class);
+    }
+
+    public function scopeOwnedBy(Builder $query, int $userId): Builder
+    {
+        return $query->where('products.user_id', $userId);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE;
+    }
+
+    public function statusLabel(): string
+    {
+        return $this->isActive() ? 'Aktif' : 'Nonaktif';
+    }
+}

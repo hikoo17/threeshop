@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class ProductVariation extends Model
+{
+    protected $fillable = [
+        'product_id',
+        'shop_id',
+        'external_model_id',
+        'name',
+        'sku',
+        'price',
+        'original_price',
+        'stock_available',
+        'stock_reserved',
+        'status',
+        'image_url',
+        'options',
+        'metadata',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'price' => 'decimal:2',
+            'original_price' => 'decimal:2',
+            'stock_available' => 'integer',
+            'stock_reserved' => 'integer',
+            'options' => 'array',
+            'metadata' => 'array',
+        ];
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(Shop::class);
+    }
+
+    public function isDefault(): bool
+    {
+        return (string) $this->external_model_id === '0';
+    }
+}

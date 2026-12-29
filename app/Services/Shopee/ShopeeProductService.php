@@ -1,0 +1,512 @@
+<?php
+
+namespace App\Services\Shopee;
+
+use App\Models\Product;
+use App\Models\ProductVariation;
+use App\Models\Shop;
+use App\Services\Marketplace\MarketplaceApiException;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Sinkronisasi katalog produk Shopee ke snapshot database.
+ *
+ * Endpoint resmi (Shop API):
+ * - GET /api/v2/product/get_item_list
+ *   offset, page_size (maks 100), item_status (NORMAL|UNLIST|BANNED|DELETED).
+ *   Respons: response.items[], total_count, has_next_page, next (offset berikut).
+ * - GET /api/v2/product/get_item_base_info
+ *   item_id_list (maks 50). Respons: response.item_list[].
+ * - GET /api/v2/product/get_model_list
+ *   item_id. Respons: response.model[], response.tier_variation[].
+ *
+ * Stok yang dipakai adalah stok penjual (stock_info_v2.seller_stock[].stock).
+ * Produk tanpa variasi disimpan sebagai satu baris product_variations dengan
+ * external_model_id "0" sehingga Inventory selalu menjumlahkan stok di level
+ * varian/model dan tidak pernah menjumlahkan stok induk + varian sekaligus.
+ */
+class ShopeeProductService
+{
+    public const PATH_ITEM_LIST = '/api/v2/product/get_item_list';
+
+    public const PATH_ITEM_BASE_INFO = '/api/v2/product/get_item_base_info';
+
+    public const PATH_MODEL_LIST = '/api/v2/product/get_model_list';
+
+    /** Nilai item_status yang diterima Shopee (QUEUE ditolak API). */
+    public const ITEM_STATUSES = ['NORMAL', 'UNLIST', 'BANNED', 'DELETED'];
+
+    public const PAGE_SIZE = 100;
+
+    public const BASE_BATCH = 50;
+
+    public const MAX_ITEMS = 500;
+
+    public const MAX_PAGES_PER_STATUS = 30;
+
+    public function __construct(private readonly ShopeeApiClient $client) {}
+
+    /**
+     * @return array{found:int, saved:int, models:int, missing:int, failed:int, truncated:bool}
+     */
+    public function syncProducts(Shop $shop): array
+    {
+        $itemStatuses = [];
+        $truncated = false;
+
+        foreach (self::ITEM_STATUSES as $itemStatus) {
+            $offset = 0;
+            $pages = 0;
+
+            while ($pages < self::MAX_PAGES_PER_STATUS) {
+                $pages++;
+
+                $response = $this->client->get($shop, self::PATH_ITEM_LIST, [
+                    'offset' => $offset,
+                    'page_size' => self::PAGE_SIZE,
+                    'item_status' => $itemStatus,
+                ]);
+
+                $payload = $response['response'] ?? [];
+                // Respons asli Shopee memakai key "item"; terima juga "items" untuk kompatibilitas.
+                $items = is_array($payload['item'] ?? null)
+                    ? $payload['item']
+                    : (is_array($payload['items'] ?? null) ? $payload['items'] : []);
+
+                foreach ($items as $row) {
+                    $id = (string) ($row['item_id'] ?? '');
+
+                    if ($id !== '' && ! isset($itemStatuses[$id])) {
+                        $itemStatuses[$id] = strtoupper((string) ($row['item_status'] ?? $itemStatus));
+                    }
+                }
+
+                if (count($itemStatuses) >= self::MAX_ITEMS) {
+                    $truncated = true;
+                    break 2;
+                }
+
+                $hasNext = (bool) ($payload['has_next_page'] ?? false);
+                $next = $payload['next_offset'] ?? $payload['next'] ?? null;
+
+                if (! $hasNext || $items === []) {
+                    break;
+                }
+
+                if (is_numeric($next) && (int) $next > $offset) {
+                    $offset = (int) $next;
+                } else {
+                    $offset += self::PAGE_SIZE;
+                }
+            }
+        }
+
+        $saved = 0;
+        $modelCount = 0;
+        $missing = 0;
+        $failed = 0;
+        $ids = array_keys($itemStatuses);
+
+        foreach (array_chunk($ids, self::BASE_BATCH) as $chunk) {
+            $response = $this->client->get($shop, self::PATH_ITEM_BASE_INFO, [
+                'item_id_list' => implode(',', $chunk),
+            ]);
+
+            $payload = $response['response'] ?? [];
+            $baseItems = is_array($payload['item_list'] ?? null) ? $payload['item_list'] : [];
+            $byId = [];
+
+            foreach ($baseItems as $item) {
+                if (is_array($item) && isset($item['item_id'])) {
+                    $byId[(string) $item['item_id']] = $item;
+                }
+            }
+
+            $prepared = [];
+
+            foreach ($chunk as $itemId) {
+                $base = $byId[$itemId] ?? null;
+
+                if (! $base) {
+                    $missing++;
+                    $prepared[] = $this->preparePlaceholder($shop, (string) $itemId, $itemStatuses[$itemId] ?? 'UNKNOWN');
+
+                    continue;
+                }
+
+                $payloadItem = $this->prepareProduct($shop, $base, $itemStatuses[$itemId] ?? null);
+
+                if ($payloadItem['has_model']) {
+                    try {
+                        $models = $this->fetchModels($shop, (string) $itemId);
+                        $payloadItem['variations'] = $this->mapModelVariations($payloadItem['base'], $models['models'], $models['tiers']);
+                    } catch (MarketplaceApiException $e) {
+                        if ($e->requiresReauth) {
+                            throw $e;
+                        }
+
+                        // Gagal mengambil model: pakai stok level produk sebagai varian default.
+                        $failed++;
+                        $payloadItem['variations'] = [$this->baseVariation($payloadItem['base'], $payloadItem['product'])];
+                    }
+                } else {
+                    $payloadItem['variations'] = [$this->baseVariation($payloadItem['base'], $payloadItem['product'])];
+                }
+
+                $prepared[] = $payloadItem;
+            }
+
+            DB::transaction(function () use ($shop, $prepared, &$saved, &$modelCount) {
+                foreach ($prepared as $entry) {
+                    $modelCount += $this->persistProduct($shop, $entry);
+                    $saved++;
+                }
+            });
+        }
+
+        return [
+            'found' => count($itemStatuses),
+            'saved' => $saved,
+            'models' => $modelCount,
+            'missing' => $missing,
+            'failed' => $failed,
+            'truncated' => $truncated,
+        ];
+    }
+
+    /**
+     * @return array{models: list<array<string, mixed>>, tiers: list<array<string, mixed>>}
+     */
+    private function fetchModels(Shop $shop, string $itemId): array
+    {
+        $response = $this->client->get($shop, self::PATH_MODEL_LIST, ['item_id' => $itemId]);
+        $payload = $response['response'] ?? [];
+
+        return [
+            'models' => is_array($payload['model'] ?? null) ? array_values(array_filter($payload['model'], 'is_array')) : [],
+            'tiers' => is_array($payload['tier_variation'] ?? null) ? array_values(array_filter($payload['tier_variation'], 'is_array')) : [],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $base
+     * @return array{base: array<string, mixed>, product: array<string, mixed>, has_model: bool}
+     */
+    private function prepareProduct(Shop $shop, array $base, ?string $fallbackStatus): array
+    {
+        $rawStatus = strtoupper((string) ($base['item_status'] ?? $fallbackStatus ?? 'NORMAL'));
+        [$currency, $originalPrice, $currentPrice] = $this->priceInfo($base['price_info'] ?? null);
+        [$stock, $reserved] = $this->stockInfo($base['stock_info_v2'] ?? null);
+
+        $image = $this->stringOrNull($base['image']['image_url_list'][0] ?? $base['image_url'] ?? null);
+        $hasModel = (bool) ($base['has_model'] ?? false);
+
+        $metadata = array_filter([
+            'weight' => $base['weight'] ?? null,
+            'dimension' => $base['dimension'] ?? null,
+            'condition' => $base['condition'] ?? null,
+            'pre_order' => $base['pre_order'] ?? null,
+            'gtin_code' => $this->stringOrNull($base['gtin_code'] ?? null),
+            'item_status' => $rawStatus,
+        ], fn ($value) => $value !== null && $value !== '');
+
+        $product = [
+            'user_id' => $shop->user_id,
+            'marketplace_id' => $shop->marketplace_id,
+            'shop_id' => $shop->id,
+            'external_item_id' => (string) $base['item_id'],
+            'name' => $this->limit(trim((string) ($base['item_name'] ?? 'Produk')), 255) ?: 'Produk',
+            'description' => $this->stringOrNull($base['description'] ?? null),
+            'category_id' => $this->stringOrNull($base['category_id'] ?? null),
+            'sku' => $this->stringOrNull($base['item_sku'] ?? null),
+            'currency' => $currency,
+            'price' => $currentPrice,
+            'original_price' => $originalPrice,
+            'stock_available' => $stock,
+            'stock_reserved' => $reserved,
+            'has_model' => $hasModel,
+            'status' => $rawStatus === 'NORMAL' ? Product::STATUS_ACTIVE : Product::STATUS_INACTIVE,
+            'raw_status' => $this->limit($rawStatus, 32),
+            'image_url' => $image,
+            'variations_count' => 0,
+            'metadata' => $metadata,
+            'item_created_at' => $this->timestamp($base['create_time'] ?? null),
+            'item_updated_at' => $this->timestamp($base['update_time'] ?? null),
+            'synced_at' => now(),
+        ];
+
+        return ['base' => $base, 'product' => $product, 'has_model' => $hasModel];
+    }
+
+    /**
+     * @return array{base: array<string, mixed>, product: array<string, mixed>, has_model: bool}
+     */
+    private function preparePlaceholder(Shop $shop, string $itemId, string $rawStatus): array
+    {
+        $status = strtoupper($rawStatus);
+
+        $product = [
+            'user_id' => $shop->user_id,
+            'marketplace_id' => $shop->marketplace_id,
+            'shop_id' => $shop->id,
+            'external_item_id' => $itemId,
+            'name' => 'Produk #'.$itemId.' (detail tidak tersedia)',
+            'description' => null,
+            'category_id' => null,
+            'sku' => null,
+            'currency' => null,
+            'price' => 0,
+            'original_price' => 0,
+            'stock_available' => 0,
+            'stock_reserved' => 0,
+            'has_model' => false,
+            'status' => Product::STATUS_INACTIVE,
+            'raw_status' => $this->limit($status, 32),
+            'image_url' => null,
+            'variations_count' => 0,
+            'metadata' => ['detail_unavailable' => true, 'item_status' => $status],
+            'item_created_at' => null,
+            'item_updated_at' => null,
+            'synced_at' => now(),
+        ];
+
+        return ['base' => [], 'product' => $product, 'has_model' => false];
+    }
+
+    /**
+     * @param  array<string, mixed>  $base
+     * @param  array<string, mixed>  $product
+     * @return array<string, mixed>
+     */
+    private function baseVariation(array $base, array $product): array
+    {
+        return [
+            'external_model_id' => '0',
+            'name' => 'Default',
+            'sku' => $product['sku'],
+            'price' => $product['price'],
+            'original_price' => $product['original_price'],
+            'stock_available' => (int) $product['stock_available'],
+            'stock_reserved' => (int) $product['stock_reserved'],
+            'status' => $product['raw_status'],
+            'image_url' => $product['image_url'],
+            'options' => null,
+            'metadata' => ['source' => 'item_base_info'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $base
+     * @param  list<array<string, mixed>>  $models
+     * @param  list<array<string, mixed>>  $tiers
+     * @return list<array<string, mixed>>
+     */
+    private function mapModelVariations(array $base, array $models, array $tiers): array
+    {
+        $productImage = $this->stringOrNull($base['image']['image_url_list'][0] ?? $base['image_url'] ?? null);
+        $variations = [];
+
+        foreach ($models as $model) {
+            $modelId = (string) ($model['model_id'] ?? '');
+
+            if ($modelId === '') {
+                continue;
+            }
+
+            [$currency, $originalPrice, $currentPrice] = $this->priceInfo($model['price_info'] ?? null);
+            [$stock, $reserved] = $this->stockInfo($model['stock_info_v2'] ?? null);
+
+            $options = [];
+            $tierIndex = is_array($model['tier_index'] ?? null) ? $model['tier_index'] : [];
+
+            foreach ($tierIndex as $index => $optionIndex) {
+                $tier = $tiers[$index] ?? null;
+
+                if (! is_array($tier)) {
+                    continue;
+                }
+
+                $option = $tier['option_list'][(int) $optionIndex] ?? null;
+
+                if (is_array($option)) {
+                    $options[] = [
+                        'name' => (string) ($tier['name'] ?? 'Variasi'),
+                        'value' => (string) ($option['option'] ?? ''),
+                    ];
+                }
+            }
+
+            $image = $this->stringOrNull($model['image']['image_url_list'][0] ?? $model['image_url'] ?? null) ?? $productImage;
+            $rawStatus = strtoupper((string) ($model['model_status'] ?? 'MODEL_NORMAL'));
+
+            $variations[] = [
+                'external_model_id' => $modelId,
+                'name' => $this->limit($this->stringOrNull($model['model_name'] ?? null) ?? 'Variasi '.$modelId, 255),
+                'sku' => $this->stringOrNull($model['model_sku'] ?? null),
+                'price' => $currentPrice,
+                'original_price' => $originalPrice,
+                'stock_available' => $stock,
+                'stock_reserved' => $reserved,
+                'status' => $this->limit($rawStatus, 32),
+                'image_url' => $image,
+                'options' => $options !== [] ? $options : null,
+                'metadata' => array_filter([
+                    'currency' => $currency,
+                    'model_status' => $rawStatus,
+                    'tier_index' => $tierIndex !== [] ? $tierIndex : null,
+                ], fn ($value) => $value !== null),
+            ];
+        }
+
+        return $variations;
+    }
+
+    /**
+     * @param  array{base: array<string, mixed>, product: array<string, mixed>, variations?: list<array<string, mixed>>}  $entry
+     * @return int jumlah varian/model yang disimpan
+     */
+    private function persistProduct(Shop $shop, array $entry): int
+    {
+        $variations = $entry['variations'] ?? [];
+        $productValues = $entry['product'];
+
+        // Stok produk induk = jumlah stok varian aktual (tidak pernah dijumlahkan dengan stok varian lagi).
+        $productValues['stock_available'] = array_sum(array_map(fn ($variation) => (int) $variation['stock_available'], $variations));
+        $productValues['stock_reserved'] = array_sum(array_map(fn ($variation) => (int) $variation['stock_reserved'], $variations));
+
+        $realVariations = array_values(array_filter($variations, fn ($variation) => (string) $variation['external_model_id'] !== '0'));
+        $productValues['variations_count'] = count($realVariations);
+        $productValues['has_model'] = $productValues['has_model'] && $realVariations !== [];
+
+        // Harga produk: harga varian terendah bila ada model, selain itu harga dasar.
+        if ($realVariations !== []) {
+            $productValues['price'] = min(array_map(fn ($variation) => (float) $variation['price'], $realVariations));
+        }
+
+        $product = Product::query()->updateOrCreate(
+            ['shop_id' => $shop->id, 'external_item_id' => $productValues['external_item_id']],
+            $productValues,
+        );
+
+        $keepIds = [];
+
+        foreach ($variations as $variation) {
+            $model = ProductVariation::query()->updateOrCreate(
+                ['product_id' => $product->id, 'external_model_id' => (string) $variation['external_model_id']],
+                [
+                    'shop_id' => $shop->id,
+                    'name' => $variation['name'],
+                    'sku' => $variation['sku'],
+                    'price' => $variation['price'],
+                    'original_price' => $variation['original_price'],
+                    'stock_available' => (int) $variation['stock_available'],
+                    'stock_reserved' => (int) $variation['stock_reserved'],
+                    'status' => $variation['status'],
+                    'image_url' => $variation['image_url'],
+                    'options' => $variation['options'],
+                    'metadata' => $variation['metadata'],
+                ],
+            );
+
+            $keepIds[] = $model->id;
+        }
+
+        // Hapus varian yang sudah tidak ada di API untuk produk ini.
+        ProductVariation::query()
+            ->where('product_id', $product->id)
+            ->when($keepIds !== [], fn ($query) => $query->whereNotIn('id', $keepIds))
+            ->delete();
+
+        return count($variations);
+    }
+
+    /**
+     * @return array{0: ?string, 1: float, 2: float} [currency, original_price, current_price]
+     */
+    private function priceInfo(mixed $priceInfo): array
+    {
+        if (! is_array($priceInfo) || $priceInfo === []) {
+            return [null, 0.0, 0.0];
+        }
+
+        $first = $priceInfo[0] ?? null;
+
+        if (! is_array($first)) {
+            return [null, 0.0, 0.0];
+        }
+
+        $original = $this->money($first['original_price'] ?? 0);
+        $current = array_key_exists('current_price', $first) ? $this->money($first['current_price']) : $original;
+
+        return [
+            $this->stringOrNull($first['currency'] ?? null),
+            round($original, 2),
+            round($current, 2),
+        ];
+    }
+
+    /**
+     * @return array{0: int, 1: int} [available, reserved]
+     */
+    private function stockInfo(mixed $stockInfo): array
+    {
+        if (! is_array($stockInfo)) {
+            return [0, 0];
+        }
+
+        $available = null;
+        $reserved = 0;
+
+        if (is_array($stockInfo['seller_stock'] ?? null)) {
+            $available = 0;
+            foreach ($stockInfo['seller_stock'] as $entry) {
+                if (is_array($entry) && is_numeric($entry['stock'] ?? null)) {
+                    $available += max(0, (int) $entry['stock']);
+                }
+            }
+        }
+
+        if (is_array($stockInfo['summary_info'] ?? null)) {
+            if ($available === null && is_numeric($stockInfo['summary_info']['total_available_stock'] ?? null)) {
+                $available = max(0, (int) $stockInfo['summary_info']['total_available_stock']);
+            }
+
+            if (is_numeric($stockInfo['summary_info']['total_reserved_stock'] ?? null)) {
+                $reserved = max(0, (int) $stockInfo['summary_info']['total_reserved_stock']);
+            }
+        }
+
+        return [max(0, (int) ($available ?? 0)), $reserved];
+    }
+
+    private function money(mixed $value): float
+    {
+        return is_numeric($value) ? round((float) $value, 2) : 0.0;
+    }
+
+    private function timestamp(mixed $value): ?CarbonImmutable
+    {
+        if (! is_numeric($value) || (int) $value <= 0) {
+            return null;
+        }
+
+        return CarbonImmutable::createFromTimestamp((int) $value, (string) config('app.timezone', 'Asia/Jakarta'));
+    }
+
+    private function stringOrNull(mixed $value): ?string
+    {
+        if ($value === null || $value === '' || is_array($value) || is_object($value)) {
+            return null;
+        }
+
+        $text = trim((string) $value);
+
+        return $text !== '' ? $text : null;
+    }
+
+    private function limit(?string $value, int $length): ?string
+    {
+        return $value === null ? null : mb_substr($value, 0, $length);
+    }
+}
