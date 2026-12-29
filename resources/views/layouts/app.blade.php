@@ -54,8 +54,6 @@
                     </x-ui.alert>
                 @endif
 
-                @include('partials.simulation-banner')
-
                 @yield('content')
             </div>
         </main>

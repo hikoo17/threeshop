@@ -67,17 +67,7 @@
     </nav>
 
     <div class="relative border-t border-white/5 p-4">
-        <div class="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-            <div class="flex items-center gap-2 text-xs font-semibold text-zest-300">
-                <i data-lucide="flask-conical" class="h-4 w-4" aria-hidden="true"></i>
-                Mode simulasi
-            </div>
-            <p class="mt-1.5 text-xs leading-relaxed text-forest-100/60">
-                Hanya untuk pengujian. Toko simulasi ditandai &ldquo;Simulasi&rdquo; dan tidak dihitung pada data pesanan, produk, stok, pengiriman, maupun analitik.
-            </p>
-        </div>
-
-        <div class="mt-3 flex items-center gap-3 rounded-xl px-2 py-1.5">
+        <div class="flex items-center gap-3 rounded-xl px-2 py-1.5">
             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zest-400/90 text-xs font-bold text-forest-950">{{ $initials }}</span>
             <span class="min-w-0 leading-tight">
                 <span class="block truncate text-sm font-semibold text-white">{{ $user?->name ?? 'Pengguna' }}</span>
