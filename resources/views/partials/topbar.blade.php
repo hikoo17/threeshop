@@ -1,10 +1,8 @@
 @php
     $user = auth()->user();
     $initials = $user ? strtoupper(mb_substr($user->name, 0, 2)) : 'TC';
-    $attention = $navAttentionCount ?? 0;
     $selectorShops = $storeSelectorShops ?? collect();
     $selectedId = $selectedStoreId ?? null;
-    $isCommerceRoute = request()->routeIs('dashboard', 'orders.*', 'tracking.*', 'products.*', 'inventory.*', 'analytics.*');
 @endphp
 
 <header class="sticky top-0 z-30 border-b border-ink-200/60 bg-canvas/85 backdrop-blur-md">
@@ -20,9 +18,6 @@
 
         <div class="min-w-0 flex-1">
             <h1 class="truncate text-[17px] font-bold tracking-tight text-ink-900 sm:text-lg">@yield('title', 'Dashboard')</h1>
-            @hasSection('subtitle')
-                <p class="hidden truncate text-xs text-ink-500 sm:block">@yield('subtitle')</p>
-            @endif
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2">
@@ -49,30 +44,6 @@
                 </div>
                 <noscript><button type="submit" class="btn btn-secondary btn-sm ml-1">Terapkan</button></noscript>
             </form>
-
-            @if ($isCommerceRoute)
-                {{-- Sync manual: toko terpilih (jika toko nyata Shopee) atau semua toko --}}
-                <form method="POST" action="{{ route('sync.run') }}">
-                    @csrf
-                    <input type="hidden" name="shop_id" value="{{ $selectedId ?? 'all' }}">
-                    <button type="submit" class="btn btn-secondary btn-sm" title="Jadwalkan pembaruan data dari Shopee">
-                        <i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i>
-                        <span class="hidden lg:inline">Perbarui</span>
-                    </button>
-                </form>
-            @endif
-
-            <a
-                href="{{ route('shops.index', ['status' => 'needs_reauth']) }}"
-                class="btn btn-ghost btn-icon relative"
-                aria-label="Toko yang perlu perhatian"
-                title="Toko yang perlu perhatian"
-            >
-                <i data-lucide="bell" class="h-[18px] w-[18px]" aria-hidden="true"></i>
-                @if ($attention > 0)
-                    <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-canvas">{{ $attention > 9 ? '9+' : $attention }}</span>
-                @endif
-            </a>
 
             <a href="{{ route('connections.index') }}" class="btn btn-primary btn-sm hidden xl:inline-flex">
                 <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i>
