@@ -42,7 +42,7 @@
             </div>
         </div>
         <p class="mt-4 text-sm leading-relaxed text-ink-500">
-            Pilih toko simulasi yang akan dihubungkan ke akun Tutax Commerce Anda. Setelah disetujui, toko simulasi akan
+            Pilih toko simulasi yang akan dihubungkan ke akun Tutax Solutions Anda. Setelah disetujui, toko simulasi akan
             tersimpan dan dikelola seperti toko lainnya.
         </p>
     </div>
@@ -55,7 +55,7 @@
         </div>
         <div class="flex items-start justify-between gap-4">
             <dt class="text-ink-500">Aplikasi</dt>
-            <dd class="text-right font-semibold text-ink-900">Tutax Commerce</dd>
+            <dd class="text-right font-semibold text-ink-900">Tutax Solutions</dd>
         </div>
         <div class="flex items-start justify-between gap-4">
             <dt class="text-ink-500">Sesi berlaku hingga</dt>

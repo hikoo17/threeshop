@@ -8,5 +8,5 @@
 
 @section('message')
     Halaman atau data yang Anda coba buka bukan milik akun Anda, atau tindakan tersebut tidak diizinkan.
-    Setiap akun Tutax Commerce hanya dapat melihat dan mengelola toko serta koneksi miliknya sendiri.
+    Setiap akun Tutax Solutions hanya dapat melihat dan mengelola toko serta koneksi miliknya sendiri.
 @endsection

@@ -7,6 +7,6 @@
 @section('heading', 'Layanan sedang dalam pemeliharaan')
 
 @section('message')
-    Tutax Commerce sedang diperbarui atau dijalankan dalam mode pemeliharaan. Semua koneksi dan data toko tetap aman.
+    Tutax Solutions sedang diperbarui atau dijalankan dalam mode pemeliharaan. Semua koneksi dan data toko tetap aman.
     Silakan kembali beberapa saat lagi.
 @endsection

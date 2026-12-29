@@ -4,7 +4,7 @@
 
 @section('content')
     <div>
-        <h1 class="text-2xl font-extrabold tracking-tight text-ink-900 sm:text-[28px]">Buat akun Tutax Commerce</h1>
+        <h1 class="text-2xl font-extrabold tracking-tight text-ink-900 sm:text-[28px]">Buat akun Tutax Solutions</h1>
         <p class="mt-2 text-sm leading-relaxed text-ink-500">Gratis untuk mulai. Hubungkan toko Shopee dan TikTok Shop Anda setelah akun dibuat.</p>
     </div>
 

@@ -22,7 +22,7 @@
                 <section class="card">
                     <div class="border-b border-ink-200/70 px-5 py-4 sm:px-6">
                         <h2 class="section-title">Profil akun</h2>
-                        <p class="section-subtitle">Nama dan email yang dipakai untuk masuk ke Tutax Commerce.</p>
+                        <p class="section-subtitle">Nama dan email yang dipakai untuk masuk ke Tutax Solutions.</p>
                     </div>
                     <form method="POST" action="{{ route('settings.profile.update') }}" class="space-y-5 p-5 sm:p-6">
                         @csrf

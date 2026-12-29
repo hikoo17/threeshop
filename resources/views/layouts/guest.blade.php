@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#ffffff">
-    <title>@yield('title', 'Masuk') · {{ config('app.name', 'Tutax Commerce') }}</title>
+    <title>@yield('title', 'Masuk') · {{ config('app.name', 'Tutax Solutions') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full bg-white">
@@ -20,7 +20,7 @@
             <img src="{{ asset('images/tutax-logo.png') }}" alt="Tutax" class="h-12 w-auto object-contain">
             <span class="leading-none">
                 <span class="block text-lg font-extrabold tracking-tight text-forest-800">Tutax</span>
-                <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-forest-600/70">Commerce</span>
+                <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-forest-600/70">Solutions</span>
             </span>
         </a>
 
@@ -69,7 +69,7 @@
         </div>
 
         <p class="relative text-xs text-ink-400">
-            &copy; {{ date('Y') }} Tutax Commerce
+            &copy; {{ date('Y') }} Tutax Solutions
         </p>
     </aside>
 
@@ -80,7 +80,7 @@
                 <img src="{{ asset('images/tutax-logo.png') }}" alt="Tutax" class="h-10 w-auto object-contain">
                 <span class="leading-none">
                     <span class="block text-base font-extrabold tracking-tight text-forest-800">Tutax</span>
-                    <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-500">Commerce</span>
+                    <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-500">Solutions</span>
                 </span>
             </a>
 

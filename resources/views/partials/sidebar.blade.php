@@ -36,7 +36,7 @@
             <img src="{{ asset('images/tutax-logo.png') }}" alt="Tutax" class="h-10 w-auto object-contain">
             <span class="leading-none">
                 <span class="block text-[17px] font-extrabold tracking-tight text-forest-800">Tutax</span>
-                <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-400">Commerce</span>
+                <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-400">Solutions</span>
             </span>
         </a>
 

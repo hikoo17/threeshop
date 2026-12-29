@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#ffffff">
-    <title>@yield('title', 'Dashboard') · {{ config('app.name', 'Tutax Commerce') }}</title>
+    <title>@yield('title', 'Dashboard') · {{ config('app.name', 'Tutax Solutions') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full">

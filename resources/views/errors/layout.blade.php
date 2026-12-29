@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b1f17">
     <meta name="robots" content="noindex">
-    <title>@yield('title') &middot; {{ config('app.name', 'Tutax Commerce') }}</title>
+    <title>@yield('title') &middot; {{ config('app.name', 'Tutax Solutions') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full bg-canvas">
@@ -21,7 +21,7 @@
                 </span>
                 <span class="leading-none">
                     <span class="block text-lg font-extrabold tracking-tight text-ink-900">Tutax</span>
-                    <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-500">Commerce</span>
+                    <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-500">Solutions</span>
                 </span>
             </a>
 
@@ -61,7 +61,7 @@
             </section>
 
             <p class="mt-6 text-center text-xs text-ink-400">
-                &copy; {{ date('Y') }} Tutax Commerce
+                &copy; {{ date('Y') }} Tutax Solutions
             </p>
         </main>
     </div>

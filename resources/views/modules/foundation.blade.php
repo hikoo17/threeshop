@@ -59,7 +59,7 @@
         <x-ui.alert tone="info">
             <p class="font-semibold">Modul {{ $module['title'] }} belum tersedia untuk toko Shopee atau TikTok Shop.</p>
             <p class="mt-1 text-[13px] leading-relaxed">
-                Tutax Commerce tidak menampilkan data pesanan, produk, stok, atau penjualan yang dibuat-buat. Data di bawah ini adalah
+                Tutax Solutions tidak menampilkan data pesanan, produk, stok, atau penjualan yang dibuat-buat. Data di bawah ini adalah
                 ringkasan nyata dari toko dan koneksi yang sudah Anda hubungkan. Isi modul akan tersedia setelah integrasi resmi
                 marketplace siap digunakan.
             </p>
