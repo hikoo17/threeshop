@@ -163,7 +163,7 @@
     /* Surfaces                                                            */
     /* ------------------------------------------------------------------ */
     .card {
-        @apply rounded-2xl border border-ink-200/70 bg-white shadow-card;
+        @apply rounded-2xl border border-forest-100 bg-white shadow-card;
     }
 
     .card-pad {
@@ -171,7 +171,7 @@
     }
 
     .card-muted {
-        @apply rounded-2xl border border-ink-200/70 bg-ink-50/60;
+        @apply rounded-2xl border border-forest-100 bg-ink-50/60;
     }
 
     .section-title {

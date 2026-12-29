@@ -45,49 +45,55 @@
 @section('content')
     <div class="space-y-5">
         {{-- Header ringkas + filter tanggal --}}
-        <section class="card p-4 sm:p-5">
-            <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+        <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-forest-600 via-forest-600 to-forest-500 p-4 text-white shadow-pop sm:p-5">
+            <div class="pointer-events-none absolute inset-0 bg-dots opacity-60" aria-hidden="true"></div>
+            <div class="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-white/10 blur-3xl" aria-hidden="true"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-forest-300/20 blur-3xl" aria-hidden="true"></div>
+
+            <div class="relative flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                        <h2 class="text-xl font-extrabold tracking-tight text-ink-900 sm:text-2xl">{{ $greeting }}, {{ $firstName }}.</h2>
-                        <span class="text-xs text-ink-500">{{ now()->locale('id')->translatedFormat('l, d F Y') }}</span>
+                        <h2 class="text-xl font-extrabold tracking-tight text-white sm:text-2xl">{{ $greeting }}, {{ $firstName }}.</h2>
+                        <span class="text-xs text-forest-50/80">{{ now()->locale('id')->translatedFormat('l, d F Y') }}</span>
                     </div>
-                    <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-500">
-                        <span class="inline-flex items-center gap-1.5 font-medium text-ink-700">
-                            <i data-lucide="store" class="h-3.5 w-3.5 text-forest-600" aria-hidden="true"></i>
+                    <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-forest-50/85">
+                        <span class="inline-flex items-center gap-1.5 font-medium text-white">
+                            <i data-lucide="store" class="h-3.5 w-3.5 text-forest-100" aria-hidden="true"></i>
                             @if ($selectedShop)
                                 {{ $selectedShop->name }}
-                                <span class="font-normal text-ink-400">({{ $selectedShop->marketplace?->name ?? 'Marketplace' }}{{ $selectedShop->is_mock ? ' · simulasi' : '' }})</span>
+                                <span class="font-normal text-forest-50/70">({{ $selectedShop->marketplace?->name ?? 'Marketplace' }}{{ $selectedShop->is_mock ? ' · simulasi' : '' }})</span>
                             @else
                                 Semua toko nyata
                             @endif
                         </span>
-                        <span class="text-ink-300">·</span>
+                        <span class="text-white/40">·</span>
                         <span>Diperbarui {{ $commerceLastSync ? $commerceLastSync->locale('id')->diffForHumans() : 'belum pernah' }}</span>
                         @if ($excludedMock > 0)
-                            <span class="text-ink-300">·</span>
+                            <span class="text-white/40">·</span>
                             <span>{{ $excludedMock }} toko simulasi tidak dihitung</span>
                         @endif
                     </div>
                 </div>
 
                 <div class="flex shrink-0 flex-wrap items-center gap-2">
-                    <a href="#koneksi" class="btn btn-secondary btn-sm">
+                    <a href="#koneksi" class="btn btn-sm border border-white/20 bg-white/10 text-white hover:bg-white/15 focus-visible:ring-white/40">
                         <i data-lucide="shield-check" class="h-4 w-4" aria-hidden="true"></i>
                         Status Koneksi
                         @if ($issuesCount > 0)
-                            <span class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">{{ $issuesCount }}</span>
+                            <span class="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold text-white">{{ $issuesCount }}</span>
                         @endif
                     </a>
-                    <a href="{{ route('logs.index') }}" class="btn btn-secondary btn-sm">
+                    <a href="{{ route('logs.index') }}" class="btn btn-sm border border-white/20 bg-white/10 text-white hover:bg-white/15 focus-visible:ring-white/40">
                         <i data-lucide="scroll-text" class="h-4 w-4" aria-hidden="true"></i>
                         Aktivitas
                     </a>
                 </div>
             </div>
 
-            <div class="mt-4 border-t border-ink-100 pt-4">
-                @include('partials.range-filter', ['range' => $range, 'presets' => \App\Support\DateRange::PRESETS])
+            <div class="relative mt-4 border-t border-white/15 pt-4">
+                <div class="rounded-xl bg-white/95 p-3">
+                    @include('partials.range-filter', ['range' => $range, 'presets' => \App\Support\DateRange::PRESETS])
+                </div>
             </div>
         </section>
 
@@ -247,19 +253,19 @@
                     <a href="{{ $productsLink() }}" class="inline-flex items-center gap-1 text-xs font-semibold text-forest-700 hover:text-forest-900">Semua produk <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i></a>
                 </div>
                 <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div class="rounded-xl border border-ink-200/70 bg-ink-50/40 p-3">
+                    <div class="rounded-xl border border-forest-100 bg-forest-50/30 p-3">
                         <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-500">Total Produk</p>
                         <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-ink-900">{{ $fmtCount($p['total']) }}</p>
                     </div>
-                    <div class="rounded-xl border border-ink-200/70 bg-ink-50/40 p-3">
+                    <div class="rounded-xl border border-forest-100 bg-forest-50/30 p-3">
                         <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-500">Aktif</p>
                         <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-emerald-700">{{ $fmtCount($p['active']) }}</p>
                     </div>
-                    <div class="rounded-xl border border-ink-200/70 bg-ink-50/40 p-3">
+                    <div class="rounded-xl border border-forest-100 bg-forest-50/30 p-3">
                         <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-500">Nonaktif</p>
                         <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-ink-700">{{ $fmtCount($p['inactive']) }}</p>
                     </div>
-                    <div class="rounded-xl border border-ink-200/70 bg-ink-50/40 p-3">
+                    <div class="rounded-xl border border-forest-100 bg-forest-50/30 p-3">
                         <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-500">Variasi</p>
                         <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-ink-900">{{ $fmtCount($p['variations']) }}</p>
                     </div>
@@ -272,7 +278,7 @@
                     <a href="{{ route('inventory.index') }}" class="inline-flex items-center gap-1 text-xs font-semibold text-forest-700 hover:text-forest-900">Inventori <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i></a>
                 </div>
                 <div class="mt-4 grid grid-cols-3 gap-3">
-                    <div class="rounded-xl border border-ink-200/70 bg-ink-50/40 p-3">
+                    <div class="rounded-xl border border-forest-100 bg-forest-50/30 p-3">
                         <p class="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-500">Total Stok</p>
                         <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-forest-700">{{ $fmtCount($p['stock']) }}</p>
                         <p class="mt-0.5 text-[10px] text-ink-500">PO {{ $fmtCount($p['stock_po'] ?? 0) }}</p>
