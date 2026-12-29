@@ -41,7 +41,7 @@
                         @if ($shop->region) &middot; Region {{ $shop->region }} @endif
                     </p>
                 </div>
-                <div class="shrink-0 rounded-2xl bg-forest-950 px-5 py-4 text-white">
+                <div class="shrink-0 rounded-2xl bg-forest-600 px-5 py-4 text-white">
                     <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-forest-200/70">Nomor Resi</p>
                     <p class="mt-1 break-all text-lg font-extrabold tracking-tight text-white mono">{{ $order->tracking_number ?: 'Belum tersedia' }}</p>
                     <p class="mt-1 text-[11px] text-forest-100/60">{{ $order->shipping_carrier ?: 'Kurir belum terdeteksi' }}</p>

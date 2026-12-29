@@ -9,46 +9,46 @@
     --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-    --color-canvas: #f4f4ef;
+    --color-canvas: #f7faff;
 
-    --color-forest-50: #f1f7f3;
-    --color-forest-100: #dfeee4;
-    --color-forest-200: #c1dccb;
-    --color-forest-300: #96c2a8;
-    --color-forest-400: #65a180;
-    --color-forest-500: #43825f;
-    --color-forest-600: #2f684b;
-    --color-forest-700: #26533d;
-    --color-forest-800: #1f4232;
-    --color-forest-900: #163326;
-    --color-forest-950: #0b1f17;
+    --color-forest-50: #eff6ff;
+    --color-forest-100: #dbeafe;
+    --color-forest-200: #bfdbfe;
+    --color-forest-300: #93c5fd;
+    --color-forest-400: #60a5fa;
+    --color-forest-500: #3378ff;
+    --color-forest-600: #1a5cf0;
+    --color-forest-700: #1548c9;
+    --color-forest-800: #143ba0;
+    --color-forest-900: #122e78;
+    --color-forest-950: #0b1f55;
 
-    --color-zest-50: #f7fee7;
-    --color-zest-100: #ecfccb;
-    --color-zest-200: #d9f99d;
-    --color-zest-300: #bef264;
-    --color-zest-400: #a3e635;
-    --color-zest-500: #84cc16;
-    --color-zest-600: #65a30d;
-    --color-zest-700: #4d7c0f;
-    --color-zest-800: #3f6212;
-    --color-zest-900: #365314;
+    --color-zest-50: #eff9ff;
+    --color-zest-100: #def3ff;
+    --color-zest-200: #b9e7ff;
+    --color-zest-300: #7bd4ff;
+    --color-zest-400: #38bdf8;
+    --color-zest-500: #0ea5e9;
+    --color-zest-600: #0284c7;
+    --color-zest-700: #0369a1;
+    --color-zest-800: #075985;
+    --color-zest-900: #0c4a6e;
 
-    --color-ink-50: #f6f7f6;
-    --color-ink-100: #eceeed;
-    --color-ink-200: #d8dddb;
-    --color-ink-300: #b3bdb8;
-    --color-ink-400: #84928c;
-    --color-ink-500: #64726c;
-    --color-ink-600: #4e5b55;
-    --color-ink-700: #3f4a45;
-    --color-ink-800: #2e3733;
-    --color-ink-900: #1d2522;
-    --color-ink-950: #101614;
+    --color-ink-50: #f6f8fb;
+    --color-ink-100: #eaeff5;
+    --color-ink-200: #d6e0ea;
+    --color-ink-300: #b3c3d1;
+    --color-ink-400: #8195a8;
+    --color-ink-500: #60758a;
+    --color-ink-600: #4a5d70;
+    --color-ink-700: #3b4a5a;
+    --color-ink-800: #2c3744;
+    --color-ink-900: #1d2733;
+    --color-ink-950: #101823;
 
-    --shadow-card: 0 1px 2px rgba(16, 40, 30, 0.04), 0 10px 30px -18px rgba(16, 40, 30, 0.18);
-    --shadow-pop: 0 28px 70px -24px rgba(11, 31, 23, 0.4);
-    --shadow-xs: 0 1px 2px rgba(16, 40, 30, 0.05);
+    --shadow-card: 0 1px 2px rgba(18, 46, 120, 0.04), 0 10px 30px -18px rgba(18, 46, 120, 0.18);
+    --shadow-pop: 0 28px 70px -24px rgba(11, 31, 85, 0.32);
+    --shadow-xs: 0 1px 2px rgba(18, 46, 120, 0.05);
 }
 
 @layer base {
@@ -90,11 +90,11 @@
     }
 
     .btn-primary {
-        @apply bg-forest-900 text-white shadow-sm hover:bg-forest-800 focus-visible:ring-forest-700;
+        @apply bg-forest-600 text-white shadow-sm hover:bg-forest-700 focus-visible:ring-forest-500;
     }
 
     .btn-accent {
-        @apply bg-zest-400 text-forest-950 shadow-sm hover:bg-zest-300 focus-visible:ring-zest-500;
+        @apply bg-forest-100 text-forest-800 shadow-sm hover:bg-forest-200 focus-visible:ring-forest-400;
     }
 
     .btn-secondary {
@@ -198,20 +198,20 @@
     /* Navigation                                                          */
     /* ------------------------------------------------------------------ */
     .nav-link {
-        @apply relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-forest-100/75 transition hover:bg-white/5 hover:text-white;
+        @apply relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-600 transition hover:bg-forest-50 hover:text-forest-800;
     }
 
     .nav-link-active {
-        @apply bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)];
+        @apply bg-forest-50 text-forest-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)];
     }
 
     .nav-link-active::before {
         content: '';
-        @apply absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-zest-400;
+        @apply absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-forest-500;
     }
 
     .nav-section {
-        @apply px-3 pt-6 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-forest-200/45;
+        @apply px-3 pt-6 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-ink-400;
     }
 
     /* ------------------------------------------------------------------ */
@@ -268,14 +268,14 @@
     }
 
     .bg-dots {
-        background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+        background-image: radial-gradient(rgba(26, 92, 240, 0.08) 1px, transparent 1px);
         background-size: 18px 18px;
     }
 
     .bg-grid {
         background-image:
-            linear-gradient(to right, rgba(22, 51, 38, 0.05) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(22, 51, 38, 0.05) 1px, transparent 1px);
+            linear-gradient(to right, rgba(26, 92, 240, 0.05) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(26, 92, 240, 0.05) 1px, transparent 1px);
         background-size: 28px 28px;
     }
 }
@@ -287,14 +287,14 @@
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #c3ccc7;
+    background: #c3d4e6;
     border-radius: 999px;
     border: 3px solid transparent;
     background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #9aa8a2;
+    background: #93aac2;
     border: 3px solid transparent;
     background-clip: content-box;
 }

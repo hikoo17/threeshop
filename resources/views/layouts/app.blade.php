@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="#0b1f17">
+    <meta name="theme-color" content="#ffffff">
     <title>@yield('title', 'Dashboard') · {{ config('app.name', 'Tutax Commerce') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -15,7 +15,7 @@
         x-show="sidebarOpen"
         x-cloak
         x-transition.opacity
-        class="fixed inset-0 z-40 bg-forest-950/60 backdrop-blur-sm lg:hidden"
+        class="fixed inset-0 z-40 bg-ink-900/30 backdrop-blur-sm lg:hidden"
         @click="sidebarOpen = false"
         aria-hidden="true"
     ></div>
@@ -82,7 +82,7 @@
     </div>
 
     {{-- Indikator navigasi halus --}}
-    <div id="nav-progress" class="pointer-events-none fixed inset-x-0 top-0 z-[100] h-0.5 origin-left scale-x-0 bg-zest-400 transition-transform duration-300" aria-hidden="true"></div>
+    <div id="nav-progress" class="pointer-events-none fixed inset-x-0 top-0 z-[100] h-0.5 origin-left scale-x-0 bg-forest-500 transition-transform duration-300" aria-hidden="true"></div>
 </div>
 </body>
 </html>

@@ -31,7 +31,7 @@
                 <input type="hidden" name="redirect" value="{{ url()->full() }}">
                 <label for="global-store-selector" class="sr-only">Konteks toko</label>
                 <div class="relative">
-                    <i data-lucide="store" class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-forest-700" aria-hidden="true"></i>
+                    <i data-lucide="store" class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-forest-600" aria-hidden="true"></i>
                     <select
                         id="global-store-selector"
                         name="shop_id"
@@ -87,7 +87,7 @@
                     :aria-expanded="open"
                     aria-haspopup="menu"
                 >
-                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-forest-900 text-xs font-bold text-zest-300">{{ $initials }}</span>
+                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-forest-600 text-xs font-bold text-white">{{ $initials }}</span>
                     <span class="hidden text-left leading-tight md:block">
                         <span class="block max-w-[140px] truncate text-sm font-semibold text-ink-900">{{ $user?->name }}</span>
                         <span class="block max-w-[140px] truncate text-[11px] text-ink-500">{{ $user?->email }}</span>
@@ -145,7 +145,7 @@
             <input type="hidden" name="redirect" value="{{ url()->full() }}">
             <label for="mobile-store-selector" class="sr-only">Konteks toko</label>
             <div class="relative min-w-0 flex-1">
-                <i data-lucide="store" class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-forest-700" aria-hidden="true"></i>
+                <i data-lucide="store" class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-forest-600" aria-hidden="true"></i>
                 <select id="mobile-store-selector" name="shop_id" onchange="this.form.submit()" class="h-8 w-full cursor-pointer appearance-none truncate rounded-lg border border-ink-200 bg-white py-1 pl-8 pr-7 text-xs font-semibold text-ink-800">
                     <option value="all" @selected($selectedId === null)>Semua Toko</option>
                     @foreach ($selectorShops as $shopOption)

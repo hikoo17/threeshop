@@ -29,7 +29,7 @@
                 @endphp
                 <a
                     href="{{ route('logs.index', $tabParams) }}"
-                    class="inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition {{ $isActive ? 'border-forest-900 bg-forest-900 text-white shadow-sm' : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900' }}"
+                    class="inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition {{ $isActive ? 'border-forest-600 bg-forest-600 text-white shadow-sm' : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900' }}"
                     @if ($isActive) aria-current="page" @endif
                 >
                     <i data-lucide="{{ $tab['icon'] }}" class="h-4 w-4 {{ $isActive ? 'text-zest-300' : 'text-ink-400' }}" aria-hidden="true"></i>

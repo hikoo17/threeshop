@@ -20,15 +20,15 @@
                 </div>
                 <ol class="flex shrink-0 flex-col gap-2 text-sm sm:flex-row lg:flex-col xl:flex-row">
                     <li class="flex items-center gap-2 rounded-xl border border-ink-200/70 bg-white px-3 py-2 text-xs font-semibold text-ink-700">
-                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-forest-900 text-[10px] font-bold text-zest-300">1</span>
+                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-forest-600 text-[10px] font-bold text-white">1</span>
                         Setujui akses di marketplace
                     </li>
                     <li class="flex items-center gap-2 rounded-xl border border-ink-200/70 bg-white px-3 py-2 text-xs font-semibold text-ink-700">
-                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-forest-900 text-[10px] font-bold text-zest-300">2</span>
+                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-forest-600 text-[10px] font-bold text-white">2</span>
                         Verifikasi koneksi
                     </li>
                     <li class="flex items-center gap-2 rounded-xl border border-ink-200/70 bg-white px-3 py-2 text-xs font-semibold text-ink-700">
-                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-forest-900 text-[10px] font-bold text-zest-300">3</span>
+                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-forest-600 text-[10px] font-bold text-white">3</span>
                         Toko siap digunakan
                     </li>
                 </ol>
@@ -41,10 +41,7 @@
                 @php
                     $code = $card['code'];
                     $isShopee = $code === 'shopee';
-                    $tile = $isShopee
-                        ? 'bg-orange-50 text-orange-600 ring-orange-600/10'
-                        : 'bg-ink-900 text-zest-300 ring-ink-900/10';
-                    $icon = $isShopee ? 'shopping-bag' : 'zap';
+                    $logo = $isShopee ? asset('images/shopee-logo.svg') : asset('images/tiktok-logo.svg');
                     $apiLabel = $isShopee ? 'Terhubung langsung ke Shopee' : 'Terhubung langsung ke TikTok Shop';
                 @endphp
 
@@ -52,8 +49,8 @@
                     <div class="border-b border-ink-200/70 p-5 sm:p-6">
                         <div class="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
                             <div class="flex min-w-0 items-start gap-3.5">
-                                <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ring-1 ring-inset {{ $tile }}">
-                                    <i data-lucide="{{ $icon }}" class="h-6 w-6" aria-hidden="true"></i>
+                                <span class="flex h-12 w-[104px] shrink-0 items-center justify-center rounded-2xl border border-ink-200 bg-white px-2.5 py-2 shadow-xs">
+                                    <img src="{{ $logo }}" alt="{{ $card['label'] }}" class="max-h-7 w-auto max-w-[84px] object-contain">
                                 </span>
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">

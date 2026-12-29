@@ -13,7 +13,7 @@
             @continue($key === 'custom')
             <a
                 href="{{ $linkFor($key) }}"
-                class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition {{ $range->key === $key ? 'bg-forest-900 text-white shadow-sm' : 'bg-white text-ink-600 ring-1 ring-inset ring-ink-200 hover:bg-ink-50 hover:text-ink-900' }}"
+                class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition {{ $range->key === $key ? 'bg-forest-600 text-white shadow-sm' : 'bg-white text-ink-600 ring-1 ring-inset ring-ink-200 hover:bg-ink-50 hover:text-ink-900' }}"
                 @if ($range->key === $key) aria-current="true" @endif
             >
                 {{ $label }}

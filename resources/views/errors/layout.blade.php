@@ -16,7 +16,7 @@
 
         <main class="relative w-full max-w-xl">
             <a href="{{ url('/') }}" class="mx-auto flex w-fit items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-600">
-                <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest-950 text-zest-400 shadow-[0_10px_24px_-10px_rgba(11,31,23,0.6)]">
+                <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest-600 text-white shadow-[0_10px_24px_-10px_rgba(11,31,23,0.6)]">
                     <i data-lucide="store" class="h-5 w-5" aria-hidden="true"></i>
                 </span>
                 <span class="leading-none">
@@ -26,7 +26,7 @@
             </a>
 
             <section class="card mt-8 overflow-hidden text-center shadow-pop">
-                <div class="relative bg-forest-950 px-6 py-8 text-white">
+                <div class="relative bg-gradient-to-br from-forest-600 to-forest-500 px-6 py-8 text-white">
                     <div class="pointer-events-none absolute inset-0 bg-dots opacity-60" aria-hidden="true"></div>
                     <div class="relative flex flex-col items-center">
                         <span class="flex h-14 w-14 items-center justify-center rounded-2xl @yield('icon-class', 'bg-white/10 text-zest-300')">

@@ -47,7 +47,7 @@
                         @if ($shop->region)<span>Region {{ $shop->region }}</span>@endif
                     </div>
                 </div>
-                <div class="shrink-0 rounded-2xl bg-forest-950 px-5 py-4 text-white">
+                <div class="shrink-0 rounded-2xl bg-forest-600 px-5 py-4 text-white">
                     <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-forest-200/70">Total Nilai Pesanan</p>
                     <p class="mt-1 text-2xl font-extrabold tracking-tight text-white">{{ $fmt($order->total_amount, $order->currency) }}</p>
                     <p class="mt-1 text-[11px] text-forest-100/60">{{ $order->items_quantity }} item &middot; {{ $order->currency ?: 'mata uang tidak tersedia' }}</p>

@@ -8,9 +8,7 @@
         $connection = $shop->connection;
         $token = $connection?->token;
         $isShopee = $shop->marketplace?->code === 'shopee';
-        $tile = $shop->is_mock
-            ? 'bg-violet-50 text-violet-700 ring-violet-500/15'
-            : ($isShopee ? 'bg-orange-50 text-orange-600 ring-orange-600/10' : 'bg-ink-900 text-zest-300 ring-ink-900/10');
+        $marketLogo = $isShopee ? asset('images/shopee-logo.svg') : asset('images/tiktok-logo.svg');
         $marketIcon = $isShopee ? 'shopping-bag' : 'zap';
         $isDisconnected = $shop->status === 'disconnected';
     @endphp
@@ -105,8 +103,8 @@
                         <div>
                             <dt class="eyebrow">Marketplace</dt>
                             <dd class="mt-1.5 flex items-center gap-2 text-sm font-semibold text-ink-900">
-                                <span class="flex h-7 w-7 items-center justify-center rounded-lg ring-1 ring-inset {{ $isShopee ? 'bg-orange-50 text-orange-600 ring-orange-600/10' : 'bg-ink-900 text-zest-300 ring-ink-900/10' }}">
-                                    <i data-lucide="{{ $marketIcon }}" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                                <span class="flex h-7 min-w-7 items-center justify-center rounded-lg border border-ink-200 bg-white px-1.5">
+                                    <img src="{{ $marketLogo }}" alt="{{ $shop->marketplace?->label() }}" class="h-4 w-auto max-w-[34px] object-contain">
                                 </span>
                                 {{ $shop->marketplace?->label() }}
                             </dd>

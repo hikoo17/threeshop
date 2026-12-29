@@ -202,8 +202,8 @@
                     <div class="p-5 sm:p-6">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-3">
-                                <span class="flex h-10 w-10 items-center justify-center rounded-xl ring-1 ring-inset {{ $integration['code'] === 'shopee' ? 'bg-orange-50 text-orange-600 ring-orange-600/10' : 'bg-ink-900 text-zest-300 ring-ink-900/10' }}">
-                                    <i data-lucide="{{ $integration['code'] === 'shopee' ? 'shopping-bag' : 'zap' }}" class="h-5 w-5" aria-hidden="true"></i>
+                                <span class="flex h-10 w-20 items-center justify-center rounded-xl border border-ink-200 bg-white px-2 py-1.5 shadow-xs">
+                                    <img src="{{ $integration['code'] === 'shopee' ? asset('images/shopee-logo.svg') : asset('images/tiktok-logo.svg') }}" alt="{{ $integration['label'] }}" class="max-h-6 w-auto max-w-[64px] object-contain">
                                 </span>
                                 <div>
                                     <h3 class="text-sm font-bold text-ink-900">{{ $integration['label'] }}</h3>

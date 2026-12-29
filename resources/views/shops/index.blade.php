@@ -173,8 +173,8 @@
                                     </td>
                                     <td>
                                         <div class="flex items-center gap-2">
-                                            <span class="flex h-7 w-7 items-center justify-center rounded-lg ring-1 ring-inset {{ $shop->marketplace?->code === 'shopee' ? 'bg-orange-50 text-orange-600 ring-orange-600/10' : 'bg-ink-900 text-zest-300 ring-ink-900/10' }}">
-                                                <i data-lucide="{{ $shop->marketplace?->code === 'shopee' ? 'shopping-bag' : 'zap' }}" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                                            <span class="flex h-7 min-w-7 items-center justify-center rounded-lg border border-ink-200 bg-white px-1.5">
+                                                <img src="{{ $shop->marketplace?->code === 'shopee' ? asset('images/shopee-logo.svg') : asset('images/tiktok-logo.svg') }}" alt="{{ $shop->marketplace?->label() }}" class="h-4 w-auto max-w-[34px] object-contain">
                                             </span>
                                             <span class="text-sm font-medium text-ink-800">{{ $shop->marketplace?->label() }}</span>
                                         </div>

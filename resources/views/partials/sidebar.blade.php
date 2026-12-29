@@ -24,25 +24,23 @@
 @endphp
 
 <aside
-    class="fixed inset-y-0 left-0 z-50 flex w-[272px] -translate-x-full flex-col bg-forest-950 text-forest-50 shadow-pop transition-transform duration-300 ease-out lg:translate-x-0"
+    class="fixed inset-y-0 left-0 z-50 flex w-[272px] -translate-x-full flex-col border-r border-ink-200/70 bg-white text-ink-900 shadow-card transition-transform duration-300 ease-out lg:translate-x-0"
     :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
     aria-label="Navigasi utama"
 >
-    <div class="pointer-events-none absolute inset-0 bg-dots opacity-70" aria-hidden="true"></div>
-    <div class="pointer-events-none absolute -left-24 top-1/3 h-64 w-64 rounded-full bg-forest-600/30 blur-3xl" aria-hidden="true"></div>
+    <div class="pointer-events-none absolute inset-0 bg-dots opacity-60" aria-hidden="true"></div>
+    <div class="pointer-events-none absolute -left-24 top-1/3 h-64 w-64 rounded-full bg-forest-100/60 blur-3xl" aria-hidden="true"></div>
 
     <div class="relative flex items-center justify-between px-5 pb-5 pt-6">
-        <a href="{{ route('dashboard') }}" class="group flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zest-400">
-            <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-zest-400 text-forest-950 shadow-[0_10px_24px_-10px_rgba(163,230,53,0.8)] transition group-hover:bg-zest-300">
-                <i data-lucide="store" class="h-5 w-5" aria-hidden="true"></i>
-            </span>
+        <a href="{{ route('dashboard') }}" class="group flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-400">
+            <img src="{{ asset('images/tutax-logo.png') }}" alt="Tutax" class="h-10 w-auto object-contain">
             <span class="leading-none">
-                <span class="block text-[17px] font-extrabold tracking-tight text-white">Tutax</span>
-                <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-forest-200/60">Shopee Management</span>
+                <span class="block text-[17px] font-extrabold tracking-tight text-forest-800">Tutax</span>
+                <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-400">Commerce</span>
             </span>
         </a>
 
-        <button type="button" class="rounded-lg p-2 text-forest-100/70 transition hover:bg-white/10 hover:text-white lg:hidden" @click="sidebarOpen = false" aria-label="Tutup navigasi">
+        <button type="button" class="rounded-lg p-2 text-ink-400 transition hover:bg-forest-50 hover:text-forest-700 lg:hidden" @click="sidebarOpen = false" aria-label="Tutup navigasi">
             <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
         </button>
     </div>
@@ -54,7 +52,7 @@
                 @foreach ($items as $item)
                     <li>
                         <a href="{{ route($item['route']) }}" class="nav-link {{ $item['active'] ? 'nav-link-active' : '' }}" @if ($item['active']) aria-current="page" @endif>
-                            <i data-lucide="{{ $item['icon'] }}" class="h-[18px] w-[18px] shrink-0 {{ $item['active'] ? 'text-zest-300' : 'text-forest-200/60' }}" aria-hidden="true"></i>
+                            <i data-lucide="{{ $item['icon'] }}" class="h-[18px] w-[18px] shrink-0 {{ $item['active'] ? 'text-forest-600' : 'text-ink-400' }}" aria-hidden="true"></i>
                             <span class="min-w-0 flex-1 truncate">{{ $item['label'] }}</span>
                             @if (! empty($item['badge']))
                                 <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-red-500/90 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{{ $item['badge'] }}</span>
@@ -66,12 +64,12 @@
         @endforeach
     </nav>
 
-    <div class="relative border-t border-white/5 p-4">
+    <div class="relative border-t border-ink-200/70 p-4">
         <div class="flex items-center gap-3 rounded-xl px-2 py-1.5">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zest-400/90 text-xs font-bold text-forest-950">{{ $initials }}</span>
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest-600 text-xs font-bold text-white">{{ $initials }}</span>
             <span class="min-w-0 leading-tight">
-                <span class="block truncate text-sm font-semibold text-white">{{ $user?->name ?? 'Pengguna' }}</span>
-                <span class="block truncate text-[11px] text-forest-100/55">{{ $user?->email ?? '' }}</span>
+                <span class="block truncate text-sm font-semibold text-ink-900">{{ $user?->name ?? 'Pengguna' }}</span>
+                <span class="block truncate text-[11px] text-ink-500">{{ $user?->email ?? '' }}</span>
             </span>
         </div>
     </div>
