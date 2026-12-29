@@ -253,6 +253,12 @@
                                 <dt class="text-ink-500">Alamat verifikasi</dt>
                                 <dd class="mono break-all text-xs font-medium text-ink-800">{{ $integration['callback_route'] }}</dd>
                             </div>
+                            @if ($integration['push_callback_url'])
+                                <div class="grid gap-1 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-3">
+                                    <dt class="text-ink-500">Callback Push</dt>
+                                    <dd class="mono break-all text-xs font-medium text-ink-800">{{ $integration['push_callback_url'] }}</dd>
+                                </div>
+                            @endif
                             <div class="grid gap-1 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-3">
                                 <dt class="text-ink-500">Perpanjangan akses otomatis</dt>
                                 <dd class="text-xs font-medium text-ink-800">{{ $integration['refresh_lead'] >= 60 ? intdiv($integration['refresh_lead'], 60).' jam' : $integration['refresh_lead'].' menit' }} sebelum masa akses habis</dd>
@@ -283,6 +289,15 @@
                                     <i data-lucide="flask-conical" class="h-4 w-4" aria-hidden="true"></i>
                                     Mode simulasi
                                 </a>
+                            @endif
+                            @if ($integration['code'] === 'shopee' && $integration['configured'])
+                                <form method="POST" action="{{ route('integrations.shopee.push.register') }}" class="inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-secondary btn-sm">
+                                        <i data-lucide="webhook" class="h-4 w-4" aria-hidden="true"></i>
+                                        Daftarkan Callback Push
+                                    </button>
+                                </form>
                             @endif
                             <a href="{{ route('connections.index') }}" class="btn btn-ghost btn-sm">
                                 Kelola koneksi <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>

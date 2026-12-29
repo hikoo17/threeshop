@@ -16,6 +16,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\ShopController;
+use App\Http\Controllers\ShopeePushController;
 use App\Http\Controllers\StoreContextController;
 use App\Http\Controllers\SyncController;
 use App\Http\Controllers\SyncLogController;
@@ -66,6 +67,14 @@ Route::get('/integrations/{marketplace}/callback', [IntegrationOAuthController::
 
 /*
 |--------------------------------------------------------------------------
+| Callback Push Mechanism Shopee (publik; diverifikasi signature HMAC)
+|--------------------------------------------------------------------------
+*/
+Route::post('/integrations/shopee/push', [ShopeePushController::class, 'handle'])
+    ->name('integrations.shopee.push');
+
+/*
+|--------------------------------------------------------------------------
 | Area terautentikasi
 |--------------------------------------------------------------------------
 */
@@ -80,6 +89,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/integrations/{marketplace}/connect', [IntegrationOAuthController::class, 'connect'])
         ->middleware('throttle:oauth-connect')
         ->name('integrations.connect');
+
+    Route::post('/integrations/shopee/push/register', [ShopeePushController::class, 'register'])
+        ->name('integrations.shopee.push.register');
 
     // Alur consent internal untuk mode simulasi (tetap melewati callback + state)
     Route::get('/integrations/{marketplace}/mock/consent', [MockConsentController::class, 'show'])
@@ -113,7 +125,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');
     Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
     Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+    Route::post('/products/{product}/publish', [ProductController::class, 'publish'])->whereNumber('product')->name('products.publish');
     Route::get('/products/{product}/edit', [ProductController::class, 'edit'])->whereNumber('product')->name('products.edit');
+    Route::put('/products/{product}/po', [ProductController::class, 'updatePo'])->whereNumber('product')->name('products.po.update');
     Route::put('/products/{product}', [ProductController::class, 'update'])->whereNumber('product')->name('products.update');
     Route::delete('/products/{product}', [ProductController::class, 'destroy'])->whereNumber('product')->name('products.destroy');
     Route::get('/products/{product}', [ProductController::class, 'show'])->whereNumber('product')->name('products.show');

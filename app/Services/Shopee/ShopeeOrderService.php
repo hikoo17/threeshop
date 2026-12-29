@@ -372,6 +372,43 @@ class ShopeeOrderService
         return $order;
     }
 
+    /**
+     * Sinkronisasi satu pesanan berdasarkan Order SN (dipakai push callback).
+     */
+    public function syncOrderBySn(Shop $shop, string $orderSn): ?Order
+    {
+        $orderSn = trim($orderSn);
+
+        if ($orderSn === '') {
+            return null;
+        }
+
+        $response = $this->client->get($shop, self::PATH_ORDER_DETAIL, [
+            'order_sn_list' => $orderSn,
+            'response_optional_fields' => implode(',', self::OPTIONAL_FIELDS),
+        ]);
+
+        $orders = $response['response']['orders'] ?? [];
+
+        if (! is_array($orders) || $orders === []) {
+            return null;
+        }
+
+        $saved = null;
+
+        DB::transaction(function () use ($shop, $orders, &$saved) {
+            foreach ($orders as $data) {
+                if (! is_array($data) || empty($data['order_sn'])) {
+                    continue;
+                }
+
+                $saved = $this->upsertOrder($shop, $data);
+            }
+        });
+
+        return $saved;
+    }
+
     private function money(mixed $value): float
     {
         if (is_numeric($value)) {

@@ -50,6 +50,15 @@
                     <i data-lucide="warehouse" class="h-4 w-4" aria-hidden="true"></i>
                     Lihat di Inventory
                 </a>
+                @if ($product->isLocal())
+                    <form method="POST" action="{{ route('products.publish', $product->id) }}" class="inline">
+                        @csrf
+                        <button type="submit" class="btn btn-secondary btn-sm">
+                            <i data-lucide="send" class="h-4 w-4" aria-hidden="true"></i>
+                            Kirim ke Shopee
+                        </button>
+                    </form>
+                @endif
                 <a href="{{ route('products.edit', $product->id) }}" class="btn btn-primary btn-sm">
                     <i data-lucide="pencil" class="h-4 w-4" aria-hidden="true"></i>
                     Edit Produk

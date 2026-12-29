@@ -39,6 +39,9 @@ class SyncLog extends Model
         'product.sync' => 'Sinkronisasi produk',
         'tracking.sync' => 'Sinkronisasi pengiriman',
         'data.sync' => 'Sinkronisasi data',
+        'push.callback' => 'Callback Push Shopee',
+        'push.process' => 'Sinkronisasi dari Push Shopee',
+        'push.config' => 'Pengaturan Push Shopee',
         'api.error' => 'Kesalahan API',
     ];
 

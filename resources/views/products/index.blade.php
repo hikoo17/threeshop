@@ -21,7 +21,21 @@
 @endphp
 
 @section('content')
-    <div class="space-y-5">
+    <div
+        class="space-y-5"
+        x-data="{
+            poModal: false,
+            poAction: '',
+            poProduct: '',
+            poVariants: [],
+            openPo(payload) {
+                this.poAction = payload.action;
+                this.poProduct = payload.product;
+                this.poVariants = payload.variants.map((variant) => ({ ...variant }));
+                this.poModal = true;
+            },
+        }"
+    >
         @if ($shopIds === [])
             <x-ui.alert tone="warning">
                 @if ($selectedShop)
@@ -239,6 +253,24 @@
                                     </td>
                                     <td class="text-right">
                                         <div class="flex items-center justify-end gap-1">
+                                            <button
+                                                type="button"
+                                                class="btn btn-secondary btn-sm"
+                                                title="Atur stok PO produk ini"
+                                                @click="openPo({{ \Illuminate\Support\Js::from([
+                                                    'action' => route('products.po.update', $product->id),
+                                                    'product' => $product->name,
+                                                    'variants' => $product->variations->map(fn ($variation) => [
+                                                        'id' => $variation->id,
+                                                        'label' => $variation->isDefault() ? 'Default' : ($variation->name ?: 'Varian'),
+                                                        'available' => (int) $variation->stock_available,
+                                                        'stock_po' => (int) $variation->stock_po,
+                                                    ])->values()->all(),
+                                                ]) }})"
+                                            >
+                                                <i data-lucide="clock" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                                                Set P.O
+                                            </button>
                                             <a href="{{ route('products.show', $product->id) }}" class="btn btn-secondary btn-sm">Detail</a>
                                             <a href="{{ route('products.edit', $product->id) }}" class="btn btn-ghost btn-icon" title="Edit produk" aria-label="Edit {{ $product->name }}">
                                                 <i data-lucide="pencil" class="h-4 w-4" aria-hidden="true"></i>
@@ -266,5 +298,75 @@
         <p class="text-[11px] leading-relaxed text-ink-500">
             Produk manual yang ditambahkan dari web tidak terpengaruh sinkronisasi Shopee. Stok PO tetap tersimpan saat sinkronisasi produk Shopee.
         </p>
+
+        {{-- Modal set stok PO --}}
+        <div
+            x-show="poModal"
+            x-cloak
+            x-transition.opacity.duration.150ms
+            class="fixed inset-0 z-[95] flex items-center justify-center bg-forest-950/55 p-4 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="po-modal-title"
+            @click.self="poModal = false"
+            @keydown.escape.window="poModal = false"
+        >
+            <div class="w-full max-w-lg rounded-2xl border border-ink-200/70 bg-white p-6 shadow-pop" @click.stop>
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2 id="po-modal-title" class="text-base font-semibold text-ink-900">Set Stok PO</h2>
+                        <p class="mt-1 truncate text-xs text-ink-500" x-text="poProduct"></p>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-icon -mr-1 -mt-1" @click="poModal = false" aria-label="Tutup">
+                        <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <form method="POST" :action="poAction" class="mt-5 space-y-4">
+                    @csrf
+                    @method('PUT')
+
+                    <div class="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+                        <template x-for="variant in poVariants" :key="variant.id">
+                            <div class="rounded-xl border border-ink-200/70 bg-ink-50/50 p-3">
+                                <div class="flex items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <p class="truncate text-xs font-semibold text-ink-900" x-text="variant.label"></p>
+                                        <p class="mt-0.5 text-[11px] text-ink-500">
+                                            Stok asli: <span class="font-semibold text-ink-700" x-text="variant.available"></span>
+                                        </p>
+                                    </div>
+                                    <div class="w-32 shrink-0">
+                                        <label class="sr-only" :for="'po-variant-' + variant.id">Stok PO</label>
+                                        <input
+                                            :id="'po-variant-' + variant.id"
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            required
+                                            x-model.number="variant.stock_po"
+                                            :name="'variants[' + variant.id + '][stock_po]'"
+                                            class="input text-right"
+                                        >
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <p class="text-[11px] leading-relaxed text-ink-500">
+                        Stok PO adalah stok pre-order dan boleh diisi berapa pun. Menyimpan di sini hanya mengubah stok PO; stok asli tidak diubah.
+                    </p>
+
+                    <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+                        <button type="button" class="btn btn-secondary" @click="poModal = false">Batal</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i data-lucide="save" class="h-4 w-4" aria-hidden="true"></i>
+                            <span class="btn-label">Simpan Stok PO</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 @endsection

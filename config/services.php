@@ -47,6 +47,7 @@ return [
         'partner_id' => (string) env('SHOPEE_PARTNER_ID', ''),
         'partner_key' => (string) env('SHOPEE_PARTNER_KEY', ''),
         'redirect_url' => (string) env('SHOPEE_REDIRECT_URL', ''),
+        'push_callback_url' => (string) env('SHOPEE_PUSH_CALLBACK_URL', ''),
         'api_base_url' => rtrim((string) env(
             'SHOPEE_API_BASE_URL',
             $shopeeEnvironment === 'production'

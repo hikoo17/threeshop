@@ -8,6 +8,7 @@ use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\UserSetting;
 use App\Services\Marketplace\MarketplaceManager;
 use App\Services\Shopee\ShopeeInventoryService;
+use App\Services\Shopee\ShopeePushService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -36,6 +37,7 @@ class SettingsController extends Controller
                     'token_base_url' => $code === 'tiktok' ? (string) ($config['token_base_url'] ?? '') : null,
                     'redirect_url' => (string) ($config['redirect_url'] ?? ''),
                     'callback_route' => route('integrations.callback', ['marketplace' => $code]),
+                    'push_callback_url' => $code === 'shopee' ? app(ShopeePushService::class)->callbackUrl() : null,
                     'refresh_lead' => $manager->driver($code)->refreshLeadMinutes(),
                 ];
             })

@@ -1,0 +1,270 @@
+<?php
+
+namespace App\Services\Shopee;
+
+use App\Models\Product;
+use App\Models\ProductVariation;
+use App\Models\Shop;
+use App\Services\Marketplace\MarketplaceApiException;
+use App\Support\Demo\ProductPoster;
+use Illuminate\Support\Str;
+
+/**
+ * Mengirim produk lokal dari web ke katalog Shopee lewat Product API
+ * (media_space/upload_image + product/add_item).
+ */
+class ShopeeProductPublisher
+{
+    public const PATH_UPLOAD_IMAGE = '/api/v2/media_space/upload_image';
+
+    public const PATH_ADD_ITEM = '/api/v2/product/add_item';
+
+    public const PATH_UPDATE_ITEM = '/api/v2/product/update_item';
+
+    public const PATH_UPDATE_PRICE = '/api/v2/product/update_price';
+
+    public const PATH_UPDATE_STOCK = '/api/v2/product/update_stock';
+
+    public const PATH_DELETE_ITEM = '/api/v2/product/delete_item';
+
+    public const DEFAULT_CATEGORY_ID = 300332;
+
+    public const DEFAULT_WEIGHT = 0.3;
+
+    /** @var list<int> */
+    public const DEFAULT_LOGISTICS = [81017, 81016];
+
+    public function __construct(private readonly ShopeeApiClient $client) {}
+
+    public function publish(Product $product): Product
+    {
+        $product->loadMissing(['variations', 'shop.marketplace']);
+        $shop = $product->shop;
+
+        if (! $shop || ! $shop->supportsCommerceSync()) {
+            throw new MarketplaceApiException('shopee', 'add_item', 'Toko Shopee untuk produk ini tidak dapat mengirim produk.', 'shop_unavailable');
+        }
+
+        if (! $product->isLocal()) {
+            return $product;
+        }
+
+        $imageIds = $this->uploadImages($shop, $product);
+
+        $response = $this->client->post($shop, self::PATH_ADD_ITEM, [], $this->buildPayload($product, $imageIds));
+        $itemId = trim((string) ($response['response']['item_id'] ?? ''));
+
+        if ($itemId === '') {
+            throw new MarketplaceApiException('shopee', 'add_item', 'Respons add_item Shopee tidak menyertakan item_id.', 'missing_item_id');
+        }
+
+        $product->forceFill([
+            'external_item_id' => $itemId,
+            'raw_status' => $product->status === Product::STATUS_ACTIVE ? 'NORMAL' : 'UNLIST',
+            'synced_at' => now(),
+            'metadata' => array_merge((array) ($product->metadata ?? []), [
+                'source' => 'shopee',
+                'published_from_web' => true,
+                'published_at' => now()->toIso8601String(),
+            ]),
+        ])->save();
+
+        return $product->refresh();
+    }
+
+    public function update(Product $product): Product
+    {
+        $product->loadMissing('shop.marketplace');
+        $shop = $product->shop;
+        $itemId = trim((string) $product->external_item_id);
+
+        if (! $shop || ! $shop->supportsCommerceSync() || $product->isLocal() || ! ctype_digit($itemId)) {
+            return $product;
+        }
+
+        $this->client->post($shop, self::PATH_UPDATE_ITEM, [], [
+            'item_id' => (int) $itemId,
+            'item_name' => Str::limit(trim((string) $product->name), 120, ''),
+            'description' => trim((string) ($product->description ?: $product->name)),
+            'weight' => self::DEFAULT_WEIGHT,
+        ]);
+
+        $variations = $product->variations()->get();
+        $models = $variations->filter(fn (ProductVariation $variation) => ctype_digit((string) $variation->external_model_id) && (int) $variation->external_model_id > 0);
+
+        if ($models->isEmpty()) {
+            $price = max(1, (int) round((float) $product->price));
+            $stock = max(0, (int) $product->stock_available);
+
+            $this->client->post($shop, self::PATH_UPDATE_PRICE, [], [
+                'item_id' => (int) $itemId,
+                'price_list' => [['original_price' => $price]],
+            ]);
+
+            $this->client->post($shop, self::PATH_UPDATE_STOCK, [], [
+                'item_id' => (int) $itemId,
+                'stock_list' => [['seller_stock' => [['stock' => $stock]]]],
+            ]);
+        } else {
+            $this->client->post($shop, self::PATH_UPDATE_PRICE, [], [
+                'item_id' => (int) $itemId,
+                'price_list' => $models->map(fn (ProductVariation $variation) => [
+                    'model_id' => (int) $variation->external_model_id,
+                    'original_price' => max(1, (int) round((float) $variation->price)),
+                ])->values()->all(),
+            ]);
+
+            $this->client->post($shop, self::PATH_UPDATE_STOCK, [], [
+                'item_id' => (int) $itemId,
+                'stock_list' => $models->map(fn (ProductVariation $variation) => [
+                    'model_id' => (int) $variation->external_model_id,
+                    'seller_stock' => [['stock' => max(0, (int) $variation->stock_available)]],
+                ])->values()->all(),
+            ]);
+        }
+
+        $product->forceFill(['item_updated_at' => now()])->save();
+
+        return $product->refresh();
+    }
+
+    public function delete(Product $product): void
+    {
+        $product->loadMissing('shop.marketplace');
+        $shop = $product->shop;
+        $itemId = trim((string) $product->external_item_id);
+
+        if (! $shop || ! $shop->supportsCommerceSync() || $product->isLocal() || ! ctype_digit($itemId)) {
+            return;
+        }
+
+        $this->client->post($shop, self::PATH_DELETE_ITEM, [], [
+            'item_id' => (int) $itemId,
+        ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function uploadImages(Shop $shop, Product $product): array
+    {
+        $paths = [];
+
+        if ($product->image_url && str_starts_with($product->image_url, '/uploads/')) {
+            $local = public_path(ltrim($product->image_url, '/'));
+
+            if (is_file($local)) {
+                $paths[] = $local;
+            }
+        }
+
+        if ($paths === []) {
+            $paths[] = ProductPoster::make(
+                'local-product-'.$product->id,
+                (string) $product->name,
+                'Produk dari web • Tutax',
+                ['#0f172a', '#334155', '#38bdf8'],
+                'tumbler',
+            );
+        }
+
+        // Shopee mewajibkan 2–9 gambar produk.
+        $palettes = [
+            ['#064e3b', '#16a34a', '#bef264'],
+            ['#1e1b4b', '#4338ca', '#c7d2fe'],
+        ];
+
+        while (count($paths) < 2) {
+            $index = count($paths) + 1;
+            $paths[] = ProductPoster::make(
+                'local-product-'.$product->id.'-'.$index,
+                (string) $product->name,
+                'Produk dari web • Tutax',
+                $palettes[($index - 2) % count($palettes)],
+                $index === 1 ? 'tumbler' : 'shirt',
+            );
+        }
+
+        $imageIds = [];
+
+        foreach ($paths as $path) {
+            $upload = $this->client->postMultipart($shop, self::PATH_UPLOAD_IMAGE, ['scene' => 'normal'], ['image' => $path]);
+            $imageId = $upload['response']['image_info']['image_id'] ?? null;
+
+            if (is_string($imageId) && $imageId !== '') {
+                $imageIds[] = $imageId;
+            }
+        }
+
+        if ($imageIds === []) {
+            throw new MarketplaceApiException('shopee', 'upload_image', 'Gagal mengunggah gambar produk ke Shopee Media Space.', 'upload_failed');
+        }
+
+        return $imageIds;
+    }
+
+    /**
+     * @param  list<string>  $imageIds
+     * @return array<string, mixed>
+     */
+    private function buildPayload(Product $product, array $imageIds): array
+    {
+        $variations = $product->variations->values();
+        $price = max(1, (int) round((float) $product->price));
+        $stock = max(0, (int) $product->stock_available);
+
+        $payload = [
+            'category_id' => $this->categoryId($product),
+            'item_name' => Str::limit(trim((string) $product->name), 120, ''),
+            'description' => trim((string) ($product->description ?: $product->name)),
+            'original_price' => $price,
+            'weight' => self::DEFAULT_WEIGHT,
+            'dimension' => [
+                'package_length' => 10,
+                'package_width' => 10,
+                'package_height' => 10,
+            ],
+            'logistic_info' => array_map(
+                fn (int $id) => ['logistic_id' => $id, 'enabled' => true],
+                self::DEFAULT_LOGISTICS,
+            ),
+            'image' => ['image_id_list' => $imageIds],
+            'item_status' => $product->status === Product::STATUS_ACTIVE ? 'NORMAL' : 'UNLIST',
+            'condition' => 'NEW',
+            'brand' => ['brand_id' => 0, 'original_brand_name' => 'No Brand'],
+            'seller_stock' => [['location_id' => '', 'stock' => $stock]],
+        ];
+
+        if ($variations->count() > 1) {
+            $payload['tier_variation'] = [[
+                'name' => 'Variasi',
+                'option_list' => $variations->map(fn (ProductVariation $variation) => [
+                    'option' => Str::limit((string) ($variation->name ?: 'Variasi '.$variation->id), 20, ''),
+                ])->all(),
+            ]];
+
+            $payload['model'] = $variations->values()->map(fn (ProductVariation $variation, int $index) => [
+                'tier_index' => [$index],
+                'seller_stock' => [['location_id' => '', 'stock' => max(0, (int) $variation->stock_available)]],
+                'original_price' => max(1, (int) round((float) $variation->price)),
+                'model_sku' => Str::limit((string) ($variation->sku ?: 'SKU-'.$product->id.'-'.($index + 1)), 60, ''),
+            ])->all();
+
+            $payload['seller_stock'] = [['location_id' => '', 'stock' => $variations->sum('stock_available')]];
+            $payload['original_price'] = max(1, (int) round((float) $variations->min('price')));
+        }
+
+        return $payload;
+    }
+
+    private function categoryId(Product $product): int
+    {
+        $category = trim((string) ($product->category_id ?? ''));
+
+        if (ctype_digit($category) && (int) $category > 0) {
+            return (int) $category;
+        }
+
+        return self::DEFAULT_CATEGORY_ID;
+    }
+}

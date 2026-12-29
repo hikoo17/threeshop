@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreProductRequest;
+use App\Http\Requests\UpdateProductPoRequest;
 use App\Http\Requests\UpdateProductRequest;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Services\Product\ProductCatalogService;
+use App\Services\Shopee\ShopeeProductPublisher;
 use App\Support\StoreContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -110,12 +112,45 @@ class ProductController extends Controller
     public function store(StoreProductRequest $request): RedirectResponse
     {
         $product = $this->catalog->create($request->validated());
+        $product->loadMissing('shop.marketplace');
 
-        return redirect()
+        $published = false;
+        $warning = null;
+
+        if ($product->isLocal() && $product->shop?->supportsCommerceSync()) {
+            try {
+                app(ShopeeProductPublisher::class)->publish($product);
+                $published = true;
+            } catch (\Throwable $e) {
+                $warning = 'Produk tersimpan di web, tetapi gagal dikirim ke Shopee: '.$e->getMessage();
+            }
+        }
+
+        $response = redirect()
             ->route('products.show', $product->id)
-            ->with('success', 'Produk "'.$product->name.'" berhasil ditambahkan.');
+            ->with('success', $published
+                ? 'Produk "'.$product->name.'" berhasil ditambahkan dan dikirim ke Shopee.'
+                : 'Produk "'.$product->name.'" berhasil ditambahkan.');
+
+        return $warning !== null ? $response->with('warning', $warning) : $response;
     }
 
+    public function publish(Request $request, int $product): RedirectResponse
+    {
+        $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
+
+        try {
+            app(ShopeeProductPublisher::class)->publish($productModel);
+
+            return redirect()
+                ->route('products.show', $productModel->id)
+                ->with('success', 'Produk "'.$productModel->name.'" berhasil dikirim ke Shopee.');
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('products.show', $productModel->id)
+                ->with('error', 'Gagal mengirim produk ke Shopee: '.$e->getMessage());
+        }
+    }
     public function edit(Request $request, int $product): View
     {
         $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
@@ -131,16 +166,51 @@ class ProductController extends Controller
     {
         $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
         $this->catalog->update($productModel, $request->validated());
+        $productModel->refresh()->loadMissing('shop.marketplace');
 
-        return redirect()
+        $warning = null;
+
+        if (! $productModel->isLocal() && $productModel->shop?->supportsCommerceSync()) {
+            try {
+                app(ShopeeProductPublisher::class)->update($productModel);
+            } catch (\Throwable $e) {
+                $warning = 'Perubahan tersimpan di web, tetapi gagal dikirim ke Shopee: '.$e->getMessage();
+            }
+        }
+
+        $response = redirect()
             ->route('products.show', $productModel->id)
             ->with('success', 'Produk "'.$productModel->name.'" berhasil diperbarui.');
+
+        return $warning !== null ? $response->with('warning', $warning) : $response;
+    }
+
+    public function updatePo(UpdateProductPoRequest $request, int $product): RedirectResponse
+    {
+        $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
+        $this->catalog->updatePo($productModel, $request->validated('variants'));
+
+        return redirect()
+            ->route('products.index')
+            ->with('success', 'Stok PO produk "'.$productModel->name.'" berhasil diperbarui.');
     }
 
     public function destroy(Request $request, int $product): RedirectResponse
     {
         $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
         $name = $productModel->name;
+        $productModel->loadMissing('shop.marketplace');
+
+        if (! $productModel->isLocal() && $productModel->shop?->supportsCommerceSync()) {
+            try {
+                app(ShopeeProductPublisher::class)->delete($productModel);
+            } catch (\Throwable $e) {
+                return redirect()
+                    ->route('products.show', $productModel->id)
+                    ->with('error', 'Gagal menghapus produk dari Shopee: '.$e->getMessage());
+            }
+        }
+
         $this->catalog->delete($productModel);
 
         return redirect()

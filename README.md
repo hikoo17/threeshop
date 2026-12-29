@@ -180,7 +180,8 @@ Cloudflared akan memberikan URL publik `https://<nama-acak>.trycloudflare.com`. 
 
 1. Buat aplikasi di Shopee Open Platform Console (mode Sandbox atau Production), catat `Partner ID` dan `Partner Key`.
 2. Atur **Redirect URL** ke `${APP_URL}/integrations/shopee/callback`.
-3. Isi `.env`: `SHOPEE_ENV`, `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_REDIRECT_URL`, `SHOPEE_API_BASE_URL`, `SHOPEE_AUTH_BASE_URL`.
+3. Isi `.env`: `SHOPEE_ENV`, `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_REDIRECT_URL`, `SHOPEE_PUSH_CALLBACK_URL`, `SHOPEE_API_BASE_URL`, `SHOPEE_AUTH_BASE_URL`.
+   - `SHOPEE_PUSH_CALLBACK_URL` default `${APP_URL}/integrations/shopee/push` (harus HTTPS publik). Pendaftarannya bisa dilakukan dari tombol **Daftarkan Callback Push** di halaman Settings atau langsung di Shopee Open Platform Console (Push Mechanism). Endpoint memverifikasi signature `Authorization` (HMAC-SHA256) dan menjadwalkan sinkronisasi data toko saat push diterima.
 4. Pastikan aplikasi memiliki izin API yang dipakai aplikasi ini:
    - Auth: `/api/v2/auth/token/get`, `/api/v2/auth/access_token/get`
    - Shop: `/api/v2/shop/get_shop_info`

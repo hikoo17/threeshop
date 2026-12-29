@@ -8,6 +8,7 @@ use App\Models\Shop;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Kelola produk dan stok dari halaman web (tambah, ubah, hapus, atur stok).
@@ -227,6 +228,61 @@ class ProductCatalogService
         });
 
         return $variation->refresh();
+    }
+
+    /**
+     * Atur stok PO (pre-order) saja untuk varian milik produk.
+     *
+     * Stok asli (stock_available) dan data lain tidak diubah. Format input
+     * fleksibel: daftar dengan kunci "id", atau array yang di-key oleh ID
+     * varian (mis. variants[12][stock_po]).
+     *
+     * @param  array<int|string, mixed>  $variants
+     */
+    public function updatePo(Product $product, array $variants): Product
+    {
+        $map = [];
+
+        foreach ($variants as $key => $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $rawId = $row['id'] ?? $key;
+            $id = is_numeric($rawId) ? (int) $rawId : 0;
+
+            if ($id <= 0) {
+                continue;
+            }
+
+            $map[$id] = max(0, (int) ($row['stock_po'] ?? 0));
+        }
+
+        if ($map === []) {
+            throw ValidationException::withMessages([
+                'variants' => 'Pilih minimal satu varian untuk diatur stok PO-nya.',
+            ]);
+        }
+
+        DB::transaction(function () use ($product, $map) {
+            $owned = $product->variations()->whereIn('id', array_keys($map))->get()->keyBy('id');
+            $unknown = array_values(array_diff(array_keys($map), $owned->keys()->all()));
+
+            if ($unknown !== []) {
+                throw ValidationException::withMessages([
+                    'variants' => 'Data varian tidak sesuai dengan produk yang dipilih.',
+                ]);
+            }
+
+            foreach ($map as $id => $stockPo) {
+                $owned[$id]->update(['stock_po' => $stockPo]);
+            }
+
+            $product->forceFill(['item_updated_at' => now()])->save();
+            $this->syncProductTotals($product);
+        });
+
+        return $product->refresh();
     }
 
     private function syncProductTotals(Product $product, mixed $baseOriginal = null): void

@@ -27,6 +27,7 @@
         class="space-y-5"
         x-data="{
             stockModal: false,
+            stockPoOnly: false,
             stockAction: '',
             stockProduct: '',
             stockVariant: '',
@@ -38,6 +39,16 @@
                 this.stockVariant = payload.variant;
                 this.stockAvailable = payload.available;
                 this.stockPo = payload.po;
+                this.stockPoOnly = false;
+                this.stockModal = true;
+            },
+            openPo(payload) {
+                this.stockAction = payload.action;
+                this.stockProduct = payload.product;
+                this.stockVariant = payload.variant;
+                this.stockAvailable = payload.available;
+                this.stockPo = payload.po;
+                this.stockPoOnly = true;
                 this.stockModal = true;
             },
         }"
@@ -202,6 +213,13 @@
                                     $tone = $indicatorTones[$indicator] ?? $indicatorTones[ShopeeInventoryService::INDICATOR_IN];
                                     $options = is_array($variation->options) ? $variation->options : [];
                                     $variantLabel = $variation->name ?: ($variation->isDefault() ? 'Default' : 'Varian');
+                                    $stockPayload = [
+                                        'action' => route('inventory.stock.update', $variation->id),
+                                        'product' => $product?->name ?? 'Produk',
+                                        'variant' => $variantLabel,
+                                        'available' => $available,
+                                        'po' => $po,
+                                    ];
                                 @endphp
                                 <tr>
                                     <td>
@@ -253,14 +271,18 @@
                                         <div class="flex items-center justify-end gap-1">
                                             <button
                                                 type="button"
+                                                class="btn btn-ghost btn-sm"
+                                                title="Atur stok PO varian ini"
+                                                @click="openPo({{ \Illuminate\Support\Js::from($stockPayload) }})"
+                                            >
+                                                <i data-lucide="clock" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                                                Set PO
+                                            </button>
+                                            <button
+                                                type="button"
                                                 class="btn btn-secondary btn-sm"
-                                                @click="openStock({{ \Illuminate\Support\Js::from([
-                                                    'action' => route('inventory.stock.update', $variation->id),
-                                                    'product' => $product?->name ?? 'Produk',
-                                                    'variant' => $variantLabel,
-                                                    'available' => $available,
-                                                    'po' => $po,
-                                                ]) }})"
+                                                title="Atur stok asli dan stok PO"
+                                                @click="openStock({{ \Illuminate\Support\Js::from($stockPayload) }})"
                                             >
                                                 <i data-lucide="pencil" class="h-3.5 w-3.5" aria-hidden="true"></i>
                                                 Atur Stok
@@ -293,7 +315,7 @@
             <div class="w-full max-w-md rounded-2xl border border-ink-200/70 bg-white p-6 shadow-pop" @click.stop>
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <h2 id="stock-modal-title" class="text-base font-semibold text-ink-900">Atur Stok</h2>
+                        <h2 id="stock-modal-title" class="text-base font-semibold text-ink-900" x-text="stockPoOnly ? 'Set Stok PO' : 'Atur Stok'">Atur Stok</h2>
                         <p class="mt-1 truncate text-xs text-ink-500" x-text="stockProduct + ' · ' + stockVariant"></p>
                     </div>
                     <button type="button" class="btn btn-ghost btn-icon -mr-1 -mt-1" @click="stockModal = false" aria-label="Tutup">
@@ -304,10 +326,13 @@
                 <form method="POST" :action="stockAction" class="mt-5 space-y-4">
                     @csrf
                     @method('PUT')
-                    <div>
+                    <div x-show="!stockPoOnly">
                         <label for="modal-stock-available" class="label">Stok Asli</label>
                         <input id="modal-stock-available" name="stock_available" type="number" min="0" step="1" required x-model.number="stockAvailable" class="input">
                         <p class="mt-1 text-[11px] text-ink-500">Barang siap kirim.</p>
+                    </div>
+                    <div x-show="stockPoOnly" class="rounded-xl bg-ink-50 px-3.5 py-3 text-xs text-ink-600">
+                        Stok asli saat ini: <span class="font-bold text-ink-900" x-text="stockAvailable"></span> (tidak diubah)
                     </div>
                     <div>
                         <label for="modal-stock-po" class="label">Stok PO</label>
@@ -318,7 +343,7 @@
                         <button type="button" class="btn btn-secondary" @click="stockModal = false">Batal</button>
                         <button type="submit" class="btn btn-primary">
                             <i data-lucide="save" class="h-4 w-4" aria-hidden="true"></i>
-                            <span class="btn-label">Simpan Stok</span>
+                            <span class="btn-label" x-text="stockPoOnly ? 'Simpan Stok PO' : 'Simpan Stok'">Simpan Stok</span>
                         </button>
                     </div>
                 </form>
