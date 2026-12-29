@@ -129,22 +129,33 @@ class ShopeeProductPublisher
                 ->values();
             $ordered = $existing->concat($new)->values();
 
+            $localModelIds = $variations
+                ->filter($isModelVariation)
+                ->map(fn (ProductVariation $variation) => (string) $variation->external_model_id)
+                ->all();
+            $removedModels = collect($current['models'])
+                ->reject(fn (array $model) => in_array((string) ($model['model_id'] ?? ''), $localModelIds, true))
+                ->values();
+
             $variationImageIds = $this->uploadVariationImages($shop, $ordered);
             $existingTierOptions = $current['tiers'][0]['option_list'] ?? [];
             $optionList = [];
-            $needsTierUpdate = $new->isNotEmpty();
+            $needsTierUpdate = $new->isNotEmpty() || $removedModels->isNotEmpty();
 
-            foreach ($ordered as $index => $variation) {
+            foreach ($ordered as $variation) {
                 $option = ['option' => Str::limit((string) ($variation->name ?: 'Variasi '.$variation->id), 20, '')];
+                $oldTierIndex = $isModelVariation($variation)
+                    ? ($tierIndexByModelId[(string) $variation->external_model_id] ?? null)
+                    : null;
 
                 if (isset($variationImageIds[$variation->id])) {
                     $option['image'] = ['image_id' => $variationImageIds[$variation->id]];
                     $needsTierUpdate = true;
-                } elseif (isset($existingTierOptions[$index]['image']['image_id'])) {
-                    $option['image'] = ['image_id' => $existingTierOptions[$index]['image']['image_id']];
+                } elseif ($oldTierIndex !== null && isset($existingTierOptions[$oldTierIndex]['image']['image_id'])) {
+                    $option['image'] = ['image_id' => $existingTierOptions[$oldTierIndex]['image']['image_id']];
                 }
 
-                if (($existingTierOptions[$index]['option'] ?? null) !== $option['option']) {
+                if ($oldTierIndex !== null && ($existingTierOptions[$oldTierIndex]['option'] ?? null) !== $option['option']) {
                     $needsTierUpdate = true;
                 }
 
@@ -152,13 +163,26 @@ class ShopeeProductPublisher
             }
 
             if ($needsTierUpdate) {
-                $this->client->post($shop, self::PATH_UPDATE_TIER_VARIATION, [], [
+                $payload = [
                     'item_id' => $itemIdInt,
                     'tier_variation' => [[
                         'name' => 'Variasi',
                         'option_list' => $optionList,
                     ]],
-                ]);
+                ];
+
+                if ($existing->isNotEmpty()) {
+                    $payload['model_list'] = $existing->map(function (ProductVariation $variation) use ($ordered) {
+                        $tierIndex = $ordered->search(fn (ProductVariation $row) => $row->id === $variation->id);
+
+                        return [
+                            'model_id' => (int) $variation->external_model_id,
+                            'tier_index' => [(int) $tierIndex],
+                        ];
+                    })->values()->all();
+                }
+
+                $this->client->post($shop, self::PATH_UPDATE_TIER_VARIATION, [], $payload);
             }
 
             foreach ($new as $variation) {
