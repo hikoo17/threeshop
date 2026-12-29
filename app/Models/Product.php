@@ -27,11 +27,15 @@ class Product extends Model
         'original_price',
         'stock_available',
         'stock_po',
+        'is_po',
+        'po_days',
+        'po_note',
         'stock_reserved',
         'has_model',
         'status',
         'raw_status',
         'image_url',
+        'images',
         'variations_count',
         'metadata',
         'item_created_at',
@@ -46,9 +50,12 @@ class Product extends Model
             'original_price' => 'decimal:2',
             'stock_available' => 'integer',
             'stock_po' => 'integer',
+            'is_po' => 'boolean',
+            'po_days' => 'integer',
             'stock_reserved' => 'integer',
             'has_model' => 'boolean',
             'variations_count' => 'integer',
+            'images' => 'array',
             'metadata' => 'array',
             'item_created_at' => 'datetime',
             'item_updated_at' => 'datetime',
@@ -84,6 +91,22 @@ class Product extends Model
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;
+    }
+
+    /** @return list<string> */
+    public function imageList(): array
+    {
+        $images = is_array($this->images) ? $this->images : [];
+        if ($images === [] && $this->image_url) {
+            $images = [$this->image_url];
+        }
+
+        return array_values(array_filter($images, fn ($url) => is_string($url) && $url !== ''));
+    }
+
+    public function poEstimateDays(): int
+    {
+        return max(1, (int) ($this->po_days ?: 7));
     }
 
     /**

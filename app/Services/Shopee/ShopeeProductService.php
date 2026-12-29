@@ -202,6 +202,9 @@ class ShopeeProductService
         $image = $this->stringOrNull($base['image']['image_url_list'][0] ?? $base['image_url'] ?? null);
         $hasModel = (bool) ($base['has_model'] ?? false);
 
+        $preOrder = is_array($base['pre_order'] ?? null) ? $base['pre_order'] : [];
+        $isPo = filter_var($preOrder['is_pre_order'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
         $metadata = array_filter([
             'weight' => $base['weight'] ?? null,
             'dimension' => $base['dimension'] ?? null,
@@ -225,6 +228,8 @@ class ShopeeProductService
             'original_price' => $originalPrice,
             'stock_available' => $stock,
             'stock_reserved' => $reserved,
+            'is_po' => $isPo,
+            'po_days' => $isPo ? max(1, (int) ($preOrder['days_to_ship'] ?? 7)) : null,
             'has_model' => $hasModel,
             'status' => $rawStatus === 'NORMAL' ? Product::STATUS_ACTIVE : Product::STATUS_INACTIVE,
             'raw_status' => $this->limit($rawStatus, 32),
@@ -289,6 +294,8 @@ class ShopeeProductService
             'original_price' => $product['original_price'],
             'stock_available' => (int) $product['stock_available'],
             'stock_reserved' => (int) $product['stock_reserved'],
+            'is_po' => (bool) ($product['is_po'] ?? false),
+            'po_days' => $product['po_days'] ?? null,
             'status' => $product['raw_status'],
             'image_url' => $product['image_url'],
             'options' => null,
@@ -339,6 +346,8 @@ class ShopeeProductService
 
             $image = $this->stringOrNull($model['image']['image_url_list'][0] ?? $model['image_url'] ?? null) ?? $productImage;
             $rawStatus = strtoupper((string) ($model['model_status'] ?? 'MODEL_NORMAL'));
+            $preOrder = is_array($model['pre_order'] ?? null) ? $model['pre_order'] : [];
+            $modelIsPo = filter_var($preOrder['is_pre_order'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
             $variations[] = [
                 'external_model_id' => $modelId,
@@ -348,6 +357,8 @@ class ShopeeProductService
                 'original_price' => $originalPrice,
                 'stock_available' => $stock,
                 'stock_reserved' => $reserved,
+                'is_po' => $modelIsPo,
+                'po_days' => $modelIsPo ? max(1, (int) ($preOrder['days_to_ship'] ?? 7)) : null,
                 'status' => $this->limit($rawStatus, 32),
                 'image_url' => $image,
                 'options' => $options !== [] ? $options : null,
@@ -404,6 +415,8 @@ class ShopeeProductService
                     'original_price' => $variation['original_price'],
                     'stock_available' => (int) $variation['stock_available'],
                     'stock_reserved' => (int) $variation['stock_reserved'],
+                    'is_po' => (bool) ($variation['is_po'] ?? false),
+                    'po_days' => $variation['po_days'] ?? null,
                     'status' => $variation['status'],
                     'image_url' => $variation['image_url'],
                     'options' => $variation['options'],
@@ -421,8 +434,11 @@ class ShopeeProductService
             ->delete();
 
         // Stok PO produk = total stok PO varian yang tersisa.
+        $poVariations = ProductVariation::query()->where('product_id', $product->id)->where('is_po', true)->get();
         $product->forceFill([
             'stock_po' => (int) ProductVariation::query()->where('product_id', $product->id)->sum('stock_po'),
+            'is_po' => $poVariations->isNotEmpty(),
+            'po_days' => $poVariations->isNotEmpty() ? (int) $poVariations->max('po_days') : null,
         ])->saveQuietly();
 
         return count($variations);

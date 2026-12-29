@@ -19,7 +19,7 @@ class UpdateProductPoRequest extends FormRequest
         return [
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.id' => ['nullable', 'integer'],
-            'variants.*.stock_po' => ['required', 'integer', 'min:0', 'max:1000000000'],
+            'variants.*.stock_po' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
         ];
     }
 
@@ -32,7 +32,6 @@ class UpdateProductPoRequest extends FormRequest
             'variants.required' => 'Data varian wajib dikirim.',
             'variants.array' => 'Data varian tidak valid.',
             'variants.min' => 'Minimal satu varian harus diisi stok PO-nya.',
-            'variants.*.stock_po.required' => 'Stok PO wajib diisi.',
             'variants.*.stock_po.integer' => 'Stok PO harus berupa angka bulat.',
             'variants.*.stock_po.min' => 'Stok PO tidak boleh negatif.',
             'variants.*.stock_po.max' => 'Stok PO terlalu besar.',

@@ -86,7 +86,7 @@ class ShopeeInventoryService
 
         $totalVariations = (clone $variationBase())->count();
         $totalStock = (int) (clone $variationBase())->sum('product_variations.stock_available');
-        $totalStockPo = (int) (clone $variationBase())->sum('product_variations.stock_po');
+        $totalStockPo = (int) (clone $variationBase())->where('products.is_po', true)->sum('product_variations.stock_po');
 
         $lowStock = (clone $variationBase())
             ->where('product_variations.stock_available', '>', 0)
@@ -94,13 +94,16 @@ class ShopeeInventoryService
             ->count();
 
         $preOrder = (clone $variationBase())
+            ->where('products.is_po', true)
             ->where('product_variations.stock_available', '<=', 0)
             ->where('product_variations.stock_po', '>', 0)
             ->count();
 
         $outOfStock = (clone $variationBase())
             ->where('product_variations.stock_available', '<=', 0)
-            ->where('product_variations.stock_po', '<=', 0)
+            ->where(function ($q) {
+                $q->where('products.is_po', false)->orWhere('product_variations.stock_po', '<=', 0);
+            })
             ->count();
 
         $productBase = fn () => Product::query()->where('user_id', $userId)->whereIn('shop_id', $shopIds);
@@ -112,7 +115,9 @@ class ShopeeInventoryService
             ->count();
         $outOfStockProducts = (clone $productBase())
             ->where('stock_available', '<=', 0)
-            ->where('stock_po', '<=', 0)
+            ->where(function ($q) {
+                $q->where('is_po', false)->orWhere('stock_po', '<=', 0);
+            })
             ->count();
 
         return [
@@ -139,7 +144,7 @@ class ShopeeInventoryService
         $query = ProductVariation::query()
             ->select('product_variations.*')
             ->join('products', 'products.id', '=', 'product_variations.product_id')
-            ->with(['shop:id,name,external_shop_id,marketplace_id,is_mock', 'shop.marketplace:id,code,name', 'product:id,name,external_item_id,status,raw_status,category_id,image_url,currency,metadata'])
+            ->with(['shop:id,name,external_shop_id,marketplace_id,is_mock', 'shop.marketplace:id,code,name', 'product:id,name,external_item_id,status,raw_status,category_id,image_url,currency,metadata,is_po,po_days'])
             ->where('products.user_id', $userId)
             ->when($shopIds === [], fn (Builder $q) => $q->whereRaw('1 = 0'), fn (Builder $q) => $q->whereIn('products.shop_id', $shopIds));
 
@@ -160,9 +165,12 @@ class ShopeeInventoryService
 
         if ($indicator === self::INDICATOR_OUT) {
             $query->where('product_variations.stock_available', '<=', 0)
-                ->where('product_variations.stock_po', '<=', 0);
+                ->where(function (Builder $q) {
+                    $q->where('products.is_po', false)->orWhere('product_variations.stock_po', '<=', 0);
+                });
         } elseif ($indicator === self::INDICATOR_PRE_ORDER) {
-            $query->where('product_variations.stock_available', '<=', 0)
+            $query->where('products.is_po', true)
+                ->where('product_variations.stock_available', '<=', 0)
                 ->where('product_variations.stock_po', '>', 0);
         } elseif ($indicator === self::INDICATOR_LOW) {
             $query->where('product_variations.stock_available', '>', 0)

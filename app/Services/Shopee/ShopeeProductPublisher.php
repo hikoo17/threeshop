@@ -27,6 +27,14 @@ class ShopeeProductPublisher
 
     public const PATH_DELETE_ITEM = '/api/v2/product/delete_item';
 
+    public const PATH_UPDATE_MODEL = '/api/v2/product/update_model';
+
+    public const PATH_ADD_MODEL = '/api/v2/product/add_model';
+
+    public const PATH_UPDATE_TIER_VARIATION = '/api/v2/product/update_tier_variation';
+
+    public const PATH_INIT_TIER_VARIATION = '/api/v2/product/init_tier_variation';
+
     public const DEFAULT_CATEGORY_ID = 300332;
 
     public const DEFAULT_WEIGHT = 0.3;
@@ -50,8 +58,9 @@ class ShopeeProductPublisher
         }
 
         $imageIds = $this->uploadImages($shop, $product);
+        $variationImageIds = $this->uploadVariationImages($shop, $product->variations);
 
-        $response = $this->client->post($shop, self::PATH_ADD_ITEM, [], $this->buildPayload($product, $imageIds));
+        $response = $this->client->post($shop, self::PATH_ADD_ITEM, [], $this->buildPayload($product, $imageIds, $variationImageIds));
         $itemId = trim((string) ($response['response']['item_id'] ?? ''));
 
         if ($itemId === '') {
@@ -69,6 +78,15 @@ class ShopeeProductPublisher
             ]),
         ])->save();
 
+        if ($product->variations->count() > 1) {
+            $this->client->post($shop, self::PATH_INIT_TIER_VARIATION, [], $this->tierVariationPayload((int) $itemId, $product, $variationImageIds));
+        }
+
+        try {
+            app(ShopeeProductService::class)->syncProducts($shop);
+        } catch (\Throwable) {
+        }
+
         return $product->refresh();
     }
 
@@ -82,32 +100,154 @@ class ShopeeProductPublisher
             return $product;
         }
 
-        $this->client->post($shop, self::PATH_UPDATE_ITEM, [], [
-            'item_id' => (int) $itemId,
+        $itemIdInt = (int) $itemId;
+        $variations = $product->variations()->orderBy('id')->get();
+        $isModelVariation = fn (ProductVariation $variation) => ctype_digit((string) $variation->external_model_id) && (int) $variation->external_model_id > 0;
+        $models = $variations->filter($isModelVariation)->values();
+
+        // Produk berubah dari single variation menjadi multi variation, atau
+        // init_tier_variation sebelumnya belum berhasil: buat tier variation.
+        if ($variations->count() > 1 && $models->isEmpty()) {
+            $variationImageIds = $this->uploadVariationImages($shop, $variations);
+            $this->client->post($shop, self::PATH_INIT_TIER_VARIATION, [], $this->tierVariationPayload($itemIdInt, $product, $variationImageIds));
+            $this->assignModelIdsFromShopee($shop, $product, $itemIdInt);
+            $variations = $product->variations()->orderBy('id')->get();
+            $models = $variations->filter($isModelVariation)->values();
+        } elseif ($models->isNotEmpty()) {
+            $current = $this->fetchModelData($shop, $itemIdInt);
+            $tierIndexByModelId = [];
+            foreach ($current['models'] as $model) {
+                $tierIndexByModelId[(string) ($model['model_id'] ?? '')] = (int) ($model['tier_index'][0] ?? 0);
+            }
+
+            $existing = $variations
+                ->filter(fn (ProductVariation $variation) => $isModelVariation($variation) && isset($tierIndexByModelId[(string) $variation->external_model_id]))
+                ->sortBy(fn (ProductVariation $variation) => $tierIndexByModelId[(string) $variation->external_model_id])
+                ->values();
+            $new = $variations
+                ->reject(fn (ProductVariation $variation) => $isModelVariation($variation) && isset($tierIndexByModelId[(string) $variation->external_model_id]))
+                ->values();
+            $ordered = $existing->concat($new)->values();
+
+            $localModelIds = $variations
+                ->filter($isModelVariation)
+                ->map(fn (ProductVariation $variation) => (string) $variation->external_model_id)
+                ->all();
+            $removedModels = collect($current['models'])
+                ->reject(fn (array $model) => in_array((string) ($model['model_id'] ?? ''), $localModelIds, true))
+                ->values();
+
+            $variationImageIds = $this->uploadVariationImages($shop, $ordered);
+            $existingTierOptions = $current['tiers'][0]['option_list'] ?? [];
+            $optionList = [];
+            $needsTierUpdate = $new->isNotEmpty() || $removedModels->isNotEmpty();
+
+            foreach ($ordered as $variation) {
+                $option = ['option' => Str::limit((string) ($variation->name ?: 'Variasi '.$variation->id), 20, '')];
+                $oldTierIndex = $isModelVariation($variation)
+                    ? ($tierIndexByModelId[(string) $variation->external_model_id] ?? null)
+                    : null;
+
+                if (isset($variationImageIds[$variation->id])) {
+                    $option['image'] = ['image_id' => $variationImageIds[$variation->id]];
+                    $needsTierUpdate = true;
+                } elseif ($oldTierIndex !== null && isset($existingTierOptions[$oldTierIndex]['image']['image_id'])) {
+                    $option['image'] = ['image_id' => $existingTierOptions[$oldTierIndex]['image']['image_id']];
+                }
+
+                if ($oldTierIndex !== null && ($existingTierOptions[$oldTierIndex]['option'] ?? null) !== $option['option']) {
+                    $needsTierUpdate = true;
+                }
+
+                $optionList[] = $option;
+            }
+
+            if ($needsTierUpdate) {
+                $payload = [
+                    'item_id' => $itemIdInt,
+                    'tier_variation' => [[
+                        'name' => 'Variasi',
+                        'option_list' => $optionList,
+                    ]],
+                ];
+
+                if ($existing->isNotEmpty()) {
+                    $payload['model_list'] = $existing->map(function (ProductVariation $variation) use ($ordered) {
+                        $tierIndex = $ordered->search(fn (ProductVariation $row) => $row->id === $variation->id);
+
+                        return [
+                            'model_id' => (int) $variation->external_model_id,
+                            'tier_index' => [(int) $tierIndex],
+                        ];
+                    })->values()->all();
+                }
+
+                $this->client->post($shop, self::PATH_UPDATE_TIER_VARIATION, [], $payload);
+            }
+
+            foreach ($new as $variation) {
+                $tierIndex = $ordered->search(fn (ProductVariation $row) => $row->id === $variation->id);
+                $response = $this->client->post($shop, self::PATH_ADD_MODEL, [], [
+                    'item_id' => $itemIdInt,
+                    'model_list' => [[
+                        'tier_index' => [(int) $tierIndex],
+                        'original_price' => max(1, (int) round((float) $variation->price)),
+                        'model_sku' => Str::limit((string) ($variation->sku ?: 'SKU-'.$product->id.'-'.($tierIndex + 1)), 100, ''),
+                        'seller_stock' => [['stock' => max(0, (int) $variation->stock_available)]],
+                    ]],
+                ]);
+
+                $newModelId = $response['response']['model'][0]['model_id'] ?? null;
+                if ($newModelId !== null && $newModelId !== '') {
+                    $variation->update(['external_model_id' => (string) $newModelId]);
+                }
+            }
+
+            $models = $product->variations()->get()->filter($isModelVariation)->values();
+        }
+
+        $firstVariation = $variations->first();
+        $itemPayload = [
+            'item_id' => $itemIdInt,
             'item_name' => Str::limit(trim((string) $product->name), 120, ''),
             'description' => trim((string) ($product->description ?: $product->name)),
             'weight' => self::DEFAULT_WEIGHT,
-        ]);
+        ];
 
-        $variations = $product->variations()->get();
-        $models = $variations->filter(fn (ProductVariation $variation) => ctype_digit((string) $variation->external_model_id) && (int) $variation->external_model_id > 0);
+        if ($models->isEmpty()) {
+            $itemPayload['pre_order'] = $firstVariation
+                ? $this->preOrderPayload($firstVariation)
+                : ($product->is_po
+                    ? ['is_pre_order' => true, 'days_to_ship' => $product->poEstimateDays()]
+                    : ['is_pre_order' => false]);
+        }
+
+        $this->client->post($shop, self::PATH_UPDATE_ITEM, [], $itemPayload);
 
         if ($models->isEmpty()) {
             $price = max(1, (int) round((float) $product->price));
             $stock = max(0, (int) $product->stock_available);
 
             $this->client->post($shop, self::PATH_UPDATE_PRICE, [], [
-                'item_id' => (int) $itemId,
+                'item_id' => $itemIdInt,
                 'price_list' => [['original_price' => $price]],
             ]);
 
             $this->client->post($shop, self::PATH_UPDATE_STOCK, [], [
-                'item_id' => (int) $itemId,
+                'item_id' => $itemIdInt,
                 'stock_list' => [['seller_stock' => [['stock' => $stock]]]],
             ]);
         } else {
+            $this->client->post($shop, self::PATH_UPDATE_MODEL, [], [
+                'item_id' => $itemIdInt,
+                'model' => $models->map(fn (ProductVariation $variation) => [
+                    'model_id' => (int) $variation->external_model_id,
+                    'pre_order' => $this->preOrderPayload($variation),
+                ])->values()->all(),
+            ]);
+
             $this->client->post($shop, self::PATH_UPDATE_PRICE, [], [
-                'item_id' => (int) $itemId,
+                'item_id' => $itemIdInt,
                 'price_list' => $models->map(fn (ProductVariation $variation) => [
                     'model_id' => (int) $variation->external_model_id,
                     'original_price' => max(1, (int) round((float) $variation->price)),
@@ -115,7 +255,7 @@ class ShopeeProductPublisher
             ]);
 
             $this->client->post($shop, self::PATH_UPDATE_STOCK, [], [
-                'item_id' => (int) $itemId,
+                'item_id' => $itemIdInt,
                 'stock_list' => $models->map(fn (ProductVariation $variation) => [
                     'model_id' => (int) $variation->external_model_id,
                     'seller_stock' => [['stock' => max(0, (int) $variation->stock_available)]],
@@ -126,6 +266,36 @@ class ShopeeProductPublisher
         $product->forceFill(['item_updated_at' => now()])->save();
 
         return $product->refresh();
+    }
+
+    /**
+     * @return array{models: array<int, array<string, mixed>>, tiers: array<int, array<string, mixed>>}
+     */
+    private function fetchModelData(Shop $shop, int $itemId): array
+    {
+        $response = $this->client->get($shop, ShopeeProductService::PATH_MODEL_LIST, ['item_id' => $itemId]);
+        $payload = $response['response'] ?? [];
+
+        return [
+            'models' => is_array($payload['model'] ?? null) ? array_values(array_filter($payload['model'], 'is_array')) : [],
+            'tiers' => is_array($payload['tier_variation'] ?? null) ? array_values(array_filter($payload['tier_variation'], 'is_array')) : [],
+        ];
+    }
+
+    private function assignModelIdsFromShopee(Shop $shop, Product $product, int $itemId): void
+    {
+        $data = $this->fetchModelData($shop, $itemId);
+        $variations = $product->variations()->orderBy('id')->get()->values();
+
+        foreach ($data['models'] as $model) {
+            $modelId = (string) ($model['model_id'] ?? '');
+            $tierIndex = (int) ($model['tier_index'][0] ?? -1);
+            $variation = $variations->get($tierIndex);
+
+            if ($variation && $modelId !== '') {
+                $variation->update(['external_model_id' => $modelId]);
+            }
+        }
     }
 
     public function delete(Product $product): void
@@ -144,47 +314,55 @@ class ShopeeProductPublisher
     }
 
     /**
+     * @return array{is_pre_order: bool, days_to_ship?: int}
+     */
+    private function preOrderPayload(ProductVariation $variation): array
+    {
+        if (! $variation->is_po) {
+            return ['is_pre_order' => false];
+        }
+
+        return [
+            'is_pre_order' => true,
+            'days_to_ship' => $variation->poEstimateDays(),
+        ];
+    }
+    /**
      * @return list<string>
      */
     private function uploadImages(Shop $shop, Product $product): array
     {
         $paths = [];
 
-        if ($product->image_url && str_starts_with($product->image_url, '/uploads/')) {
-            $local = public_path(ltrim($product->image_url, '/'));
+        foreach ($product->imageList() as $url) {
+            if (str_starts_with($url, '/uploads/')) {
+                $local = public_path(ltrim($url, '/'));
 
-            if (is_file($local)) {
-                $paths[] = $local;
+                if (is_file($local)) {
+                    $paths[] = $local;
+                }
             }
         }
 
-        if ($paths === []) {
-            $paths[] = ProductPoster::make(
-                'local-product-'.$product->id,
-                (string) $product->name,
-                'Produk dari web • Tutax',
-                ['#0f172a', '#334155', '#38bdf8'],
-                'tumbler',
-            );
-        }
-
-        // Shopee mewajibkan 2–9 gambar produk.
         $palettes = [
+            ['#0f172a', '#334155', '#38bdf8'],
             ['#064e3b', '#16a34a', '#bef264'],
             ['#1e1b4b', '#4338ca', '#c7d2fe'],
         ];
 
+        // Shopee mewajibkan 2–9 gambar produk.
         while (count($paths) < 2) {
             $index = count($paths) + 1;
             $paths[] = ProductPoster::make(
                 'local-product-'.$product->id.'-'.$index,
                 (string) $product->name,
                 'Produk dari web • Tutax',
-                $palettes[($index - 2) % count($palettes)],
+                $palettes[($index - 1) % count($palettes)],
                 $index === 1 ? 'tumbler' : 'shirt',
             );
         }
 
+        $paths = array_slice($paths, 0, 9);
         $imageIds = [];
 
         foreach ($paths as $path) {
@@ -204,10 +382,71 @@ class ShopeeProductPublisher
     }
 
     /**
+     * @param  iterable<ProductVariation>  $variations
+     * @return array<int, string> variation id => Shopee image_id
+     */
+    private function uploadVariationImages(Shop $shop, iterable $variations): array
+    {
+        $ids = [];
+
+        foreach ($variations as $variation) {
+            $url = (string) ($variation->image_url ?? '');
+
+            if (! str_starts_with($url, '/uploads/')) {
+                continue;
+            }
+
+            $local = public_path(ltrim($url, '/'));
+
+            if (! is_file($local)) {
+                continue;
+            }
+
+            $upload = $this->client->postMultipart($shop, self::PATH_UPLOAD_IMAGE, ['scene' => 'normal'], ['image' => $local]);
+            $imageId = $upload['response']['image_info']['image_id'] ?? null;
+
+            if (is_string($imageId) && $imageId !== '') {
+                $ids[$variation->id] = $imageId;
+            }
+        }
+
+        return $ids;
+    }
+    /**
+     * @param  array<int, string>  $variationImageIds
+     * @return array<string, mixed>
+     */
+    private function tierVariationPayload(int $itemId, Product $product, array $variationImageIds = []): array
+    {
+        $variations = $product->variations->values();
+
+        return [
+            'item_id' => $itemId,
+            'tier_variation' => [[
+                'name' => 'Variasi',
+                'option_list' => $variations->map(function (ProductVariation $variation) use ($variationImageIds) {
+                    $option = ['option' => Str::limit((string) ($variation->name ?: 'Variasi '.$variation->id), 20, '')];
+                    if (isset($variationImageIds[$variation->id])) {
+                        $option['image'] = ['image_id' => $variationImageIds[$variation->id]];
+                    }
+
+                    return $option;
+                })->all(),
+            ]],
+            'model' => $variations->map(fn (ProductVariation $variation, int $index) => [
+                'tier_index' => [$index],
+                'seller_stock' => [['location_id' => '', 'stock' => max(0, (int) $variation->stock_available)]],
+                'original_price' => max(1, (int) round((float) $variation->price)),
+                'model_sku' => Str::limit((string) ($variation->sku ?: 'SKU-'.$product->id.'-'.($index + 1)), 60, ''),
+                'pre_order' => $this->preOrderPayload($variation),
+            ])->all(),
+        ];
+    }
+    /**
      * @param  list<string>  $imageIds
      * @return array<string, mixed>
      */
-    private function buildPayload(Product $product, array $imageIds): array
+    private function buildPayload(Product $product, array $imageIds, array $variationImageIds = []): array
     {
         $variations = $product->variations->values();
         $price = max(1, (int) round((float) $product->price));
@@ -235,12 +474,24 @@ class ShopeeProductPublisher
             'seller_stock' => [['location_id' => '', 'stock' => $stock]],
         ];
 
+        if ($variations->count() <= 1) {
+            $payload['pre_order'] = $this->preOrderPayload($variations->first() ?? new ProductVariation());
+        }
+
         if ($variations->count() > 1) {
             $payload['tier_variation'] = [[
                 'name' => 'Variasi',
-                'option_list' => $variations->map(fn (ProductVariation $variation) => [
-                    'option' => Str::limit((string) ($variation->name ?: 'Variasi '.$variation->id), 20, ''),
-                ])->all(),
+                'option_list' => $variations->map(function (ProductVariation $variation) use ($variationImageIds) {
+                    $option = [
+                        'option' => Str::limit((string) ($variation->name ?: 'Variasi '.$variation->id), 20, ''),
+                    ];
+
+                    if (isset($variationImageIds[$variation->id])) {
+                        $option['image'] = ['image_id' => $variationImageIds[$variation->id]];
+                    }
+
+                    return $option;
+                })->all(),
             ]];
 
             $payload['model'] = $variations->values()->map(fn (ProductVariation $variation, int $index) => [
@@ -248,6 +499,7 @@ class ShopeeProductPublisher
                 'seller_stock' => [['location_id' => '', 'stock' => max(0, (int) $variation->stock_available)]],
                 'original_price' => max(1, (int) round((float) $variation->price)),
                 'model_sku' => Str::limit((string) ($variation->sku ?: 'SKU-'.$product->id.'-'.($index + 1)), 60, ''),
+                'pre_order' => $this->preOrderPayload($variation),
             ])->all();
 
             $payload['seller_stock'] = [['location_id' => '', 'stock' => $variations->sum('stock_available')]];

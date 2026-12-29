@@ -17,6 +17,9 @@ class ProductVariation extends Model
         'original_price',
         'stock_available',
         'stock_po',
+        'is_po',
+        'po_days',
+        'po_note',
         'stock_reserved',
         'status',
         'image_url',
@@ -31,6 +34,8 @@ class ProductVariation extends Model
             'original_price' => 'decimal:2',
             'stock_available' => 'integer',
             'stock_po' => 'integer',
+            'is_po' => 'boolean',
+            'po_days' => 'integer',
             'stock_reserved' => 'integer',
             'options' => 'array',
             'metadata' => 'array',
@@ -50,5 +55,10 @@ class ProductVariation extends Model
     public function isDefault(): bool
     {
         return (string) $this->external_model_id === '0';
+    }
+
+    public function poEstimateDays(): int
+    {
+        return max(1, (int) ($this->po_days ?: 7));
     }
 }

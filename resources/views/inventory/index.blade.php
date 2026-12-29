@@ -203,7 +203,8 @@
                                 @php
                                     $product = $variation->product;
                                     $available = (int) $variation->stock_available;
-                                    $po = (int) $variation->stock_po;
+                                    $poStock = (int) $variation->stock_po;
+                                    $po = $product?->is_po ? $poStock : 0;
                                     $indicator = ShopeeInventoryService::indicator($available, $threshold, $po);
                                     $tone = $indicatorTones[$indicator] ?? $indicatorTones[ShopeeInventoryService::INDICATOR_IN];
                                     $options = is_array($variation->options) ? $variation->options : [];
@@ -213,7 +214,7 @@
                                         'product' => $product?->name ?? 'Produk',
                                         'variant' => $variantLabel,
                                         'available' => $available,
-                                        'po' => $po,
+                                        'po' => $poStock,
                                     ];
                                 @endphp
                                 <tr>
@@ -252,6 +253,9 @@
                                     <td class="text-right text-xs font-semibold text-ink-900">{{ $fmt($variation->price, $product?->currency) }}</td>
                                     <td class="text-right">
                                         <span class="text-sm font-bold {{ $available <= 0 ? ($po > 0 ? 'text-sky-700' : 'text-red-700') : ($indicator === ShopeeInventoryService::INDICATOR_LOW ? 'text-amber-700' : 'text-ink-900') }}">{{ $fmtCount($available) }}</span>
+                                        @if ($product?->is_po)
+                                            <p class="mt-0.5 text-[10px] font-semibold text-sky-600">P.O. {{ $product->poEstimateDays() }} hari</p>
+                                        @endif
                                         @if ($variation->stock_reserved > 0)
                                             <p class="mt-0.5 text-[10px] text-ink-400">{{ $fmtCount($variation->stock_reserved) }} sedang dipesan</p>
                                         @endif

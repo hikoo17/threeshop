@@ -12,7 +12,8 @@
     $meta = is_array($product->metadata) ? $product->metadata : [];
     $variations = $product->variations;
     $threshold = (int) $lowStockThreshold;
-    $stockIndicator = ShopeeInventoryService::indicator((int) $product->stock_available, $threshold, (int) $product->stock_po);
+    $activePoStock = $product->is_po ? (int) $product->stock_po : 0;
+    $stockIndicator = ShopeeInventoryService::indicator((int) $product->stock_available, $threshold, $activePoStock);
     $stockTones = [
         ShopeeInventoryService::INDICATOR_IN => ['badge' => 'success', 'text' => 'text-emerald-700'],
         ShopeeInventoryService::INDICATOR_LOW => ['badge' => 'warning', 'text' => 'text-amber-700'],
@@ -77,11 +78,18 @@
         {{-- Header produk --}}
         <section class="card card-pad">
             <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
-                <div class="shrink-0">
+                <div class="shrink-0 space-y-2">
                     @if ($product->image_url)
                         <img src="{{ $product->image_url }}" alt="{{ $product->name }}" class="h-28 w-28 rounded-2xl border border-ink-100 bg-ink-50 object-cover sm:h-32 sm:w-32" referrerpolicy="no-referrer">
                     @else
                         <span class="flex h-28 w-28 items-center justify-center rounded-2xl bg-ink-100 text-ink-400 sm:h-32 sm:w-32"><i data-lucide="package" class="h-10 w-10" aria-hidden="true"></i></span>
+                    @endif
+                    @if (count($product->imageList()) > 1)
+                        <div class="flex w-28 flex-wrap gap-1.5 sm:w-32">
+                            @foreach ($product->imageList() as $imgUrl)
+                                <img src="{{ $imgUrl }}" alt="" class="h-8 w-8 rounded-lg border border-ink-100 bg-ink-50 object-cover" loading="lazy" referrerpolicy="no-referrer">
+                            @endforeach
+                        </div>
                     @endif
                 </div>
 
@@ -91,6 +99,9 @@
                         <x-ui.badge :tone="$product->isActive() ? 'success' : 'neutral'" dot>{{ $product->statusLabel() }}</x-ui.badge>
                         @if ($product->isLocal())
                             <x-ui.badge tone="info">Produk manual</x-ui.badge>
+                        @endif
+                        @if ($product->is_po)
+                            <x-ui.badge tone="info" icon="clock">Pre-Order · {{ $product->poEstimateDays() }} hari</x-ui.badge>
                         @endif
                     </div>
 
@@ -107,6 +118,10 @@
                             </span>
                         @endif
                     </div>
+
+                    @if ($product->is_po && $product->po_note)
+                        <div class="mt-3 rounded-xl bg-sky-50 px-3.5 py-2.5 text-xs text-sky-900 ring-1 ring-inset ring-sky-600/15"><span class="font-semibold">Catatan P.O.:</span> {{ $product->po_note }}</div>
+                    @endif
 
                     <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                         <div class="rounded-xl bg-ink-50 px-3.5 py-3">
@@ -128,8 +143,14 @@
                         </div>
                         <div class="rounded-xl bg-ink-50 px-3.5 py-3">
                             <p class="eyebrow">Stok PO</p>
-                            <p class="mt-1 text-base font-extrabold tracking-tight {{ $product->stock_po > 0 ? 'text-sky-700' : 'text-ink-400' }}">{{ $fmtCount($product->stock_po) }}</p>
-                            <p class="mt-0.5 text-[10px] text-ink-400">Stok pre-order</p>
+                            <p class="mt-1 text-base font-extrabold tracking-tight {{ $product->is_po && $product->stock_po > 0 ? 'text-sky-700' : 'text-ink-400' }}">{{ $fmtCount($product->stock_po) }}</p>
+                            <p class="mt-0.5 text-[10px] text-ink-400">
+                                @if ($product->is_po)
+                                    Pre-order · estimasi {{ $product->poEstimateDays() }} hari
+                                @else
+                                    P.O. tidak aktif
+                                @endif
+                            </p>
                         </div>
                         <div class="rounded-xl bg-ink-50 px-3.5 py-3">
                             <p class="eyebrow">Status Stok</p>
@@ -187,7 +208,7 @@
                                         @php
                                             $variationStock = (int) $variation->stock_available;
                                             $variationPo = (int) $variation->stock_po;
-                                            $variationIndicator = ShopeeInventoryService::indicator($variationStock, $threshold, $variationPo);
+                                            $variationIndicator = ShopeeInventoryService::indicator($variationStock, $threshold, $product->is_po ? $variationPo : 0);
                                             $variationTone = $stockTones[$variationIndicator] ?? $stockTones[ShopeeInventoryService::INDICATOR_IN];
                                             $variationOptions = $formatVariationOptions($variation->options);
                                         @endphp
@@ -201,6 +222,9 @@
                                                         <p class="max-w-[220px] truncate text-[13px] font-semibold text-ink-900">{{ $variation->name ?: ($variation->isDefault() ? 'Default (tanpa variasi)' : 'Varian') }}</p>
                                                         @if ($variationOptions !== '')
                                                             <p class="mt-0.5 max-w-[240px] truncate text-[11px] text-ink-500" title="{{ $variationOptions }}">{{ $variationOptions }}</p>
+                                                        @endif
+                                                        @if ($variation->is_po)
+                                                            <p class="mt-1 text-[10px] font-semibold text-sky-600">P.O. {{ $variation->poEstimateDays() }} hari{{ $variation->po_note ? ' · '.$variation->po_note : '' }}</p>
                                                         @endif
                                                     </div>
                                                 </div>

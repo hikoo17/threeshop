@@ -77,7 +77,7 @@ class ProductManagementTest extends TestCase
             'original_price' => 90000,
             'variants' => [
                 ['name' => 'Merah L', 'sku' => 'KAOS-MRL', 'price' => 75000, 'stock_available' => 8, 'stock_po' => 100],
-                ['name' => 'Biru M', 'sku' => 'KAOS-BRM', 'price' => 70000, 'stock_available' => 0, 'stock_po' => 250000],
+                ['name' => 'Biru M', 'sku' => 'KAOS-BRM', 'price' => 70000, 'stock_available' => 0, 'stock_po' => 250000, 'is_po' => 1, 'po_days' => 7, 'po_note' => 'Estimasi produksi 7 hari kerja'],
             ],
         ]);
 
@@ -96,12 +96,19 @@ class ProductManagementTest extends TestCase
         $this->assertEquals(90000, (float) $product->original_price);
         $this->assertSame('local', $product->metadata['source'] ?? null);
         $this->assertNull($product->synced_at);
+        $this->assertTrue((bool) $product->is_po);
+        $this->assertSame(7, (int) $product->po_days);
+        $this->assertSame('Estimasi produksi 7 hari kerja', $product->po_note);
 
         $variations = $product->variations()->orderBy('name')->get();
         $this->assertCount(2, $variations);
         $this->assertSame('Biru M', $variations[0]->name);
         $this->assertSame(0, (int) $variations[0]->stock_available);
         $this->assertSame(250000, (int) $variations[0]->stock_po);
+        $this->assertTrue((bool) $variations[0]->is_po);
+        $this->assertSame(7, (int) $variations[0]->po_days);
+        $this->assertSame('Estimasi produksi 7 hari kerja', $variations[0]->po_note);
+        $this->assertFalse((bool) $variations[1]->is_po);
         $this->assertStringStartsWith('LOC-M-', $variations[0]->external_model_id);
         $this->assertSame('Merah L', $variations[1]->name);
         $this->assertSame(8, (int) $variations[1]->stock_available);
@@ -271,6 +278,8 @@ class ProductManagementTest extends TestCase
         $product = $this->createProduct($user, $shop, [
             ['name' => 'Merah L', 'sku' => 'KAOS-MRL', 'price' => 75000, 'stock_available' => 8, 'stock_po' => 100],
         ]);
+        $product->forceFill(['is_po' => true, 'po_days' => 7])->save();
+        $product->variations()->update(['is_po' => true, 'po_days' => 7]);
         $variation = $product->variations()->firstOrFail();
 
         $response = $this->actingAs($user)->put(route('inventory.stock.update', $variation->id), [
@@ -369,6 +378,32 @@ class ProductManagementTest extends TestCase
         $this->assertDatabaseMissing('products', ['name' => 'Produk Toko Lain']);
     }
 
+    public function test_stock_po_is_optional_and_po_can_be_enabled_with_estimate(): void
+    {
+        $user = User::factory()->create();
+        $shop = $this->makeShop($user);
+
+        $this->actingAs($user)->post(route('products.store'), [
+            'shop_id' => $shop->id,
+            'name' => 'Produk Pre-Order',
+            'status' => Product::STATUS_ACTIVE,
+            'variants' => [
+                ['name' => 'Default', 'price' => 50000, 'stock_available' => 0, 'is_po' => 1, 'po_days' => 5],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $product = Product::query()->firstOrFail();
+        $variation = $product->variations()->firstOrFail();
+        $this->assertTrue((bool) $product->is_po);
+        $this->assertSame(5, (int) $product->po_days);
+        $this->assertSame(0, (int) $product->stock_po);
+        $this->assertTrue((bool) $variation->is_po);
+        $this->assertSame(5, (int) $variation->po_days);
+        $this->actingAs($user)->get(route('products.show', $product->id))
+            ->assertOk()
+            ->assertSee('Pre-Order')
+            ->assertSee('5 hari');
+    }
     public function test_product_validation_rejects_incomplete_or_invalid_variants(): void
     {
         $user = User::factory()->create();
@@ -396,6 +431,43 @@ class ProductManagementTest extends TestCase
         ])->assertSessionHasErrors(['variants.0.stock_available', 'variants.0.stock_po']);
 
         $this->assertDatabaseCount('products', 0);
+    }
+
+    public function test_product_variation_images_are_saved_on_create_and_update(): void
+    {
+        $user = User::factory()->create();
+        $shop = $this->makeShop($user);
+
+        $this->actingAs($user)->post(route('products.store'), [
+            'shop_id' => $shop->id,
+            'name' => 'Produk Gambar Varian',
+            'status' => Product::STATUS_ACTIVE,
+            'category_id' => '100012',
+            'variants' => [
+                ['name' => 'Merah', 'price' => 10000, 'stock_available' => 1, 'image' => UploadedFile::fake()->image('merah.png')],
+                ['name' => 'Biru', 'price' => 12000, 'stock_available' => 2, 'image' => UploadedFile::fake()->image('biru.png')],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $product = Product::query()->latest('id')->firstOrFail();
+        $variations = $product->variations()->orderBy('id')->get();
+        $this->assertCount(2, $variations);
+        $this->assertNotNull($variations[0]->image_url);
+        $this->assertNotNull($variations[1]->image_url);
+        $oldImage = $variations[0]->image_url;
+
+        $this->actingAs($user)->put(route('products.update', $product->id), [
+            'name' => 'Produk Gambar Varian',
+            'status' => Product::STATUS_ACTIVE,
+            'category_id' => '100012',
+            'variants' => [
+                ['id' => $variations[0]->id, 'name' => 'Merah', 'price' => 10000, 'stock_available' => 1, 'image' => UploadedFile::fake()->image('merah-baru.png')],
+                ['id' => $variations[1]->id, 'name' => 'Biru', 'price' => 12000, 'stock_available' => 2, 'image' => UploadedFile::fake()->image('biru-baru.png')],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertNotSame($oldImage, $variations[0]->fresh()->image_url);
+        $this->assertNotNull($variations[1]->fresh()->image_url);
     }
 
     public function test_stock_indicator_matrix(): void
