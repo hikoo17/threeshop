@@ -392,6 +392,8 @@ class ShopeeProductService
         $keepIds = [];
 
         foreach ($variations as $variation) {
+            // stock_po sengaja tidak ditulis di sini agar stok PO manual pada
+            // varian yang sama tidak hilang saat sinkronisasi.
             $model = ProductVariation::query()->updateOrCreate(
                 ['product_id' => $product->id, 'external_model_id' => (string) $variation['external_model_id']],
                 [
@@ -417,6 +419,11 @@ class ShopeeProductService
             ->where('product_id', $product->id)
             ->when($keepIds !== [], fn ($query) => $query->whereNotIn('id', $keepIds))
             ->delete();
+
+        // Stok PO produk = total stok PO varian yang tersisa.
+        $product->forceFill([
+            'stock_po' => (int) ProductVariation::query()->where('product_id', $product->id)->sum('stock_po'),
+        ])->saveQuietly();
 
         return count($variations);
     }

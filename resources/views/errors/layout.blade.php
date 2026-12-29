@@ -54,8 +54,8 @@
                     </div>
 
                     <p class="mt-6 text-xs text-ink-400">
-                        Kode kesalahan <span class="mono font-semibold text-ink-500">HTTP @yield('code')</span>
-                        &middot; Jika masalah berlanjut, periksa Sync Logs atau hubungi administrator.
+                        Kode kesalahan <span class="font-semibold text-ink-500">@yield('code')</span>
+                        &middot; Jika masalah berlanjut, periksa Riwayat Aktivitas atau hubungi administrator.
                     </p>
                 </div>
             </section>

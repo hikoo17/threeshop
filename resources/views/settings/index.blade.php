@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Pengaturan')
-@section('subtitle', 'Profil, keamanan akun, dan status konfigurasi integrasi')
+@section('subtitle', 'Profil, keamanan akun, dan pengaturan toko')
 
 @section('content')
     <div class="space-y-5">
@@ -98,14 +98,14 @@
                 <section class="card scroll-mt-24" id="inventory-settings">
                     <div class="border-b border-ink-200/70 px-5 py-4 sm:px-6">
                         <h2 class="section-title">Ambang stok menipis</h2>
-                        <p class="section-subtitle">Varian/model dengan stok 1 sampai nilai ini ditandai <span class="font-semibold">Low Stock</span>. Stok 0 selalu <span class="font-semibold">Out of Stock</span>.</p>
+                        <p class="section-subtitle">Varian dengan stok asli 1 sampai nilai ini ditandai <span class="font-semibold">Stok Menipis</span>. Stok asli 0 ditandai <span class="font-semibold">Pre-Order</span> bila stok PO tersedia, atau <span class="font-semibold">Stok Habis</span> bila stok PO juga 0.</p>
                     </div>
                     <form method="POST" action="{{ route('settings.inventory.update') }}" class="space-y-5 p-5 sm:p-6">
                         @csrf
                         @method('PUT')
 
                         <div class="max-w-xs">
-                            <label for="low_stock_threshold" class="label">Low-stock threshold (unit)</label>
+                            <label for="low_stock_threshold" class="label">Ambang stok menipis (unit)</label>
                             <input id="low_stock_threshold" name="low_stock_threshold" type="number" min="1" max="100000" step="1" value="{{ old('low_stock_threshold', $lowStockThreshold) }}" required class="input @error('low_stock_threshold') input-error @enderror">
                             @error('low_stock_threshold')
                                 <p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>
@@ -127,36 +127,36 @@
                 {{-- Runtime --}}
                 <section class="card">
                     <div class="border-b border-ink-200/70 px-5 py-4">
-                        <h2 class="section-title">Runtime aplikasi</h2>
-                        <p class="section-subtitle">Nilai aktif dari konfigurasi server.</p>
+                        <h2 class="section-title">Informasi sistem</h2>
+                        <p class="section-subtitle">Nilai aktif dari pengaturan server.</p>
                     </div>
                     <dl class="divide-y divide-ink-100 px-5 text-sm">
                         <div class="flex items-center justify-between gap-3 py-3">
-                            <dt class="text-ink-500">Environment</dt>
-                            <dd><x-ui.badge :tone="$runtime['app_env'] === 'production' ? 'forest' : 'info'">{{ $runtime['app_env'] }}</x-ui.badge></dd>
+                            <dt class="text-ink-500">Lingkungan aplikasi</dt>
+                            <dd><x-ui.badge :tone="$runtime['app_env'] === 'production' ? 'forest' : 'info'">{{ $runtime['app_env'] === 'production' ? 'Produksi' : ($runtime['app_env'] === 'local' ? 'Lokal' : $runtime['app_env']) }}</x-ui.badge></dd>
                         </div>
                         <div class="flex items-center justify-between gap-3 py-3">
-                            <dt class="text-ink-500">Queue connection</dt>
-                            <dd class="mono text-right text-xs font-semibold text-ink-900">{{ $runtime['queue_connection'] }}</dd>
+                            <dt class="text-ink-500">Koneksi antrean</dt>
+                            <dd class="text-right text-xs font-semibold text-ink-900">{{ $runtime['queue_connection'] }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3 py-3">
-                            <dt class="text-ink-500">Cache store</dt>
-                            <dd class="mono text-right text-xs font-semibold text-ink-900">{{ $runtime['cache_store'] }}</dd>
+                            <dt class="text-ink-500">Penyimpanan sementara</dt>
+                            <dd class="text-right text-xs font-semibold text-ink-900">{{ $runtime['cache_store'] }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3 py-3">
-                            <dt class="text-ink-500">Session driver</dt>
-                            <dd class="mono text-right text-xs font-semibold text-ink-900">{{ $runtime['session_driver'] }}</dd>
+                            <dt class="text-ink-500">Penyimpanan sesi</dt>
+                            <dd class="text-right text-xs font-semibold text-ink-900">{{ $runtime['session_driver'] }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3 py-3">
-                            <dt class="text-ink-500">Locale / timezone</dt>
-                            <dd class="mono text-right text-xs font-semibold text-ink-900">{{ $runtime['locale'] }} &middot; {{ $runtime['timezone'] }}</dd>
+                            <dt class="text-ink-500">Bahasa / zona waktu</dt>
+                            <dd class="text-right text-xs font-semibold text-ink-900">{{ $runtime['locale'] }} &middot; {{ $runtime['timezone'] }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3 py-3">
-                            <dt class="text-ink-500">State OAuth berlaku</dt>
-                            <dd class="mono text-right text-xs font-semibold text-ink-900">{{ $runtime['state_ttl'] }} menit</dd>
+                            <dt class="text-ink-500">Masa berlaku tautan koneksi</dt>
+                            <dd class="text-right text-xs font-semibold text-ink-900">{{ $runtime['state_ttl'] }} menit</dd>
                         </div>
                         <div class="py-3">
-                            <dt class="text-ink-500">App URL</dt>
+                            <dt class="text-ink-500">Alamat aplikasi</dt>
                             <dd class="mono mt-1 break-all text-xs font-semibold text-ink-900">{{ $runtime['app_url'] }}</dd>
                         </div>
                     </dl>
@@ -165,25 +165,25 @@
                 {{-- Keamanan --}}
                 <section class="card">
                     <div class="border-b border-ink-200/70 px-5 py-4">
-                        <h2 class="section-title">Keamanan OAuth</h2>
-                        <p class="section-subtitle">Kontrol yang selalu aktif.</p>
+                        <h2 class="section-title">Keamanan koneksi</h2>
+                        <p class="section-subtitle">Perlindungan yang selalu aktif.</p>
                     </div>
                     <ul class="space-y-3.5 p-5 text-[13px] leading-relaxed text-ink-600">
                         <li class="flex items-start gap-2.5">
                             <i data-lucide="shield-check" class="mt-0.5 h-4 w-4 shrink-0 text-forest-600" aria-hidden="true"></i>
-                            <span>State OAuth acak 48 byte, disimpan sebagai hash, sekali pakai, dan kedaluwarsa dalam {{ $runtime['state_ttl'] }} menit.</span>
+                            <span>Tautan koneksi hanya dapat digunakan sekali dan berlaku selama {{ $runtime['state_ttl'] }} menit.</span>
                         </li>
                         <li class="flex items-start gap-2.5">
                             <i data-lucide="lock-keyhole" class="mt-0.5 h-4 w-4 shrink-0 text-forest-600" aria-hidden="true"></i>
-                            <span>Access token, refresh token, dan <span class="mono text-xs">shop_cipher</span> dienkripsi menggunakan APP_KEY sebelum disimpan.</span>
+                            <span>Data akses toko disimpan dalam bentuk terenkripsi di server.</span>
                         </li>
                         <li class="flex items-start gap-2.5">
                             <i data-lucide="key-round" class="mt-0.5 h-4 w-4 shrink-0 text-forest-600" aria-hidden="true"></i>
-                            <span>Partner key, app secret, dan token hanya hidup di server. Halaman ini tidak pernah menampilkan nilainya.</span>
+                            <span>Kunci rahasia aplikasi hanya tersimpan di server dan tidak pernah ditampilkan di halaman ini.</span>
                         </li>
                         <li class="flex items-start gap-2.5">
                             <i data-lucide="flask-conical" class="mt-0.5 h-4 w-4 shrink-0 text-violet-600" aria-hidden="true"></i>
-                            <span>Mode simulasi otomatis nonaktif di environment production, walaupun flag env bernilai true.</span>
+                            <span>Mode simulasi otomatis nonaktif saat aplikasi berjalan di lingkungan produksi.</span>
                         </li>
                     </ul>
                 </section>
@@ -193,8 +193,8 @@
         {{-- Integrasi --}}
         <section class="card scroll-mt-24" id="integrasi">
             <div class="border-b border-ink-200/70 px-5 py-4 sm:px-6">
-                <h2 class="section-title">Integrasi &amp; kredensial</h2>
-                <p class="section-subtitle">Status konfigurasi dari environment. Nilai secret tidak pernah ditampilkan &mdash; hanya nama variabel yang belum diisi.</p>
+                <h2 class="section-title">Integrasi &amp; Kredensial</h2>
+                <p class="section-subtitle">Status pengaturan koneksi marketplace. Nilai rahasia tidak pernah ditampilkan &mdash; hanya nama pengaturan yang belum diisi.</p>
             </div>
 
             <div class="grid gap-0 divide-y divide-ink-100 xl:grid-cols-2 xl:divide-x xl:divide-y-0">
@@ -207,7 +207,7 @@
                                 </span>
                                 <div>
                                     <h3 class="text-sm font-bold text-ink-900">{{ $integration['label'] }}</h3>
-                                    <p class="mono text-[11px] text-ink-500">{{ $integration['code'] === 'shopee' ? 'Shopee Open Platform API V2' : 'TikTok Shop Open API' }}</p>
+                                    <p class="text-[11px] text-ink-500">{{ $integration['code'] === 'shopee' ? 'Koneksi resmi Shopee' : 'Koneksi resmi TikTok Shop' }}</p>
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-1.5">
@@ -217,9 +217,9 @@
                                     <x-ui.badge tone="warning" icon="triangle-alert">Belum lengkap</x-ui.badge>
                                 @endif
                                 @if ($integration['mock_enabled'])
-                                    <x-ui.badge tone="mock" icon="flask-conical">Mock aktif</x-ui.badge>
+                                    <x-ui.badge tone="mock" icon="flask-conical">Mode simulasi aktif</x-ui.badge>
                                 @else
-                                    <x-ui.badge tone="neutral" icon="circle-slash">Mock nonaktif</x-ui.badge>
+                                    <x-ui.badge tone="neutral" icon="circle-slash">Mode simulasi nonaktif</x-ui.badge>
                                 @endif
                             </div>
                         </div>
@@ -227,47 +227,47 @@
                         <dl class="mt-5 space-y-3 text-[13px]">
                             @if ($integration['environment'])
                                 <div class="grid gap-1 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-3">
-                                    <dt class="text-ink-500">Environment</dt>
-                                    <dd class="mono break-all text-xs font-medium text-ink-800">{{ $integration['environment'] }}</dd>
+                                    <dt class="text-ink-500">Lingkungan</dt>
+                                    <dd class="break-all text-xs font-medium text-ink-800">{{ $integration['environment'] === 'production' ? 'Produksi' : ($integration['environment'] === 'sandbox' ? 'Uji coba (sandbox)' : $integration['environment']) }}</dd>
                                 </div>
                             @endif
                             <div class="grid gap-1 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-3">
-                                <dt class="text-ink-500">API base URL</dt>
+                                <dt class="text-ink-500">Alamat layanan</dt>
                                 <dd class="mono break-all text-xs font-medium text-ink-800">{{ $integration['api_base_url'] ?: '—' }}</dd>
                             </div>
                             <div class="grid gap-1 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-3">
-                                <dt class="text-ink-500">Auth base URL</dt>
+                                <dt class="text-ink-500">Alamat otorisasi</dt>
                                 <dd class="mono break-all text-xs font-medium text-ink-800">{{ $integration['auth_base_url'] ?: '—' }}</dd>
                             </div>
                             @if ($integration['token_base_url'])
                                 <div class="grid gap-1 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-3">
-                                    <dt class="text-ink-500">Token base URL</dt>
+                                    <dt class="text-ink-500">Alamat akses</dt>
                                     <dd class="mono break-all text-xs font-medium text-ink-800">{{ $integration['token_base_url'] }}</dd>
                                 </div>
                             @endif
                             <div class="grid gap-1 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-3">
-                                <dt class="text-ink-500">Redirect URL (.env)</dt>
+                                <dt class="text-ink-500">Alamat pengembalian</dt>
                                 <dd class="mono break-all text-xs font-medium text-ink-800">{{ $integration['redirect_url'] ?: '—' }}</dd>
                             </div>
                             <div class="grid gap-1 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-3">
-                                <dt class="text-ink-500">Callback route</dt>
+                                <dt class="text-ink-500">Alamat verifikasi</dt>
                                 <dd class="mono break-all text-xs font-medium text-ink-800">{{ $integration['callback_route'] }}</dd>
                             </div>
                             <div class="grid gap-1 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-3">
-                                <dt class="text-ink-500">Refresh token lead</dt>
-                                <dd class="text-xs font-medium text-ink-800">{{ $integration['refresh_lead'] >= 60 ? intdiv($integration['refresh_lead'], 60).' jam' : $integration['refresh_lead'].' menit' }} sebelum access token kedaluwarsa</dd>
+                                <dt class="text-ink-500">Perpanjangan akses otomatis</dt>
+                                <dd class="text-xs font-medium text-ink-800">{{ $integration['refresh_lead'] >= 60 ? intdiv($integration['refresh_lead'], 60).' jam' : $integration['refresh_lead'].' menit' }} sebelum masa akses habis</dd>
                             </div>
                         </dl>
 
                         @if (! $integration['configured'])
                             <div class="mt-4 rounded-xl border border-amber-200/70 bg-amber-50/70 px-3.5 py-3 text-xs leading-relaxed text-amber-900">
-                                <p class="font-semibold">Variabel <span class="mono">.env</span> yang belum diisi:</p>
+                                <p class="font-semibold">Pengaturan yang belum diisi:</p>
                                 <div class="mt-1.5 flex flex-wrap gap-1.5">
                                     @foreach ($integration['missing'] as $missingVar)
                                         <span class="mono rounded-md bg-white px-1.5 py-0.5 text-[11px] font-medium text-amber-900 ring-1 ring-inset ring-amber-600/15">{{ $missingVar }}</span>
                                     @endforeach
                                 </div>
-                                <p class="mt-2 text-amber-900/70">Setelah mengisi, jalankan <span class="mono">php artisan config:clear</span>.</p>
+                                <p class="mt-2 text-amber-900/70">Setelah pengaturan diisi, muat ulang konfigurasi aplikasi agar perubahan berlaku.</p>
                             </div>
                         @endif
 
@@ -275,7 +275,7 @@
                             @if ($integration['configured'])
                                 <a href="{{ route('integrations.connect', $integration['code']) }}" class="btn btn-primary btn-sm">
                                     <i data-lucide="link-2" class="h-4 w-4" aria-hidden="true"></i>
-                                    Hubungkan via OAuth
+                                    Hubungkan Toko
                                 </a>
                             @endif
                             @if ($integration['mock_enabled'])

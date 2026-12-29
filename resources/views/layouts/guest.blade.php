@@ -29,14 +29,14 @@
         <div class="relative max-w-xl">
             <span class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-zest-300">
                 <span class="h-1.5 w-1.5 rounded-full bg-zest-400"></span>
-                Multi-marketplace command center
+                Pusat kendali multi-marketplace
             </span>
             <h2 class="mt-6 text-4xl font-extrabold leading-[1.1] tracking-tight text-white xl:text-[44px]">
                 Semua toko Shopee &amp; TikTok Shop dalam
                 <span class="text-zest-300">satu dashboard.</span>
             </h2>
             <p class="mt-5 max-w-lg text-[15px] leading-relaxed text-forest-100/70">
-                Hubungkan toko, pantau status koneksi dan token, lalu sinkronkan data toko tanpa berpindah-pindah Seller Centre.
+                Hubungkan toko, pantau status koneksi, lalu perbarui data toko tanpa berpindah-pindah Seller Centre.
             </p>
 
             <ul class="mt-9 space-y-4">
@@ -45,8 +45,8 @@
                         <i data-lucide="shield-check" class="h-5 w-5" aria-hidden="true"></i>
                     </span>
                     <span>
-                        <span class="block text-sm font-semibold text-white">OAuth yang aman by design</span>
-                        <span class="mt-0.5 block text-sm leading-relaxed text-forest-100/60">State sekali pakai dan kedaluwarsa, token terenkripsi, secret tetap di server.</span>
+                        <span class="block text-sm font-semibold text-white">Koneksi yang aman</span>
+                        <span class="mt-0.5 block text-sm leading-relaxed text-forest-100/60">Akses hanya berlaku sekali pakai dan kedaluwarsa otomatis. Data akses disimpan terenkripsi di server.</span>
                     </span>
                 </li>
                 <li class="flex items-start gap-3.5">
@@ -64,14 +64,14 @@
                     </span>
                     <span>
                         <span class="block text-sm font-semibold text-white">Operasional yang terpantau</span>
-                        <span class="mt-0.5 block text-sm leading-relaxed text-forest-100/60">Status koneksi, masa berlaku token, sinkronisasi, dan error tercatat rapi di Sync Logs.</span>
+                        <span class="mt-0.5 block text-sm leading-relaxed text-forest-100/60">Status koneksi, masa berlaku akses, pembaruan data, dan kendala tercatat rapi di Riwayat Aktivitas.</span>
                     </span>
                 </li>
             </ul>
         </div>
 
         <p class="relative text-xs text-forest-100/40">
-            &copy; {{ date('Y') }} Tutax Commerce &middot; Laravel {{ Illuminate\Foundation\Application::VERSION }}
+            &copy; {{ date('Y') }} Tutax Commerce
         </p>
     </aside>
 

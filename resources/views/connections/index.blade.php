@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Marketplace Connections')
-@section('subtitle', 'Hubungkan dan kelola otorisasi toko Shopee & TikTok Shop')
+@section('title', 'Koneksi Toko')
+@section('subtitle', 'Hubungkan dan kelola akun toko Shopee & TikTok Shop Anda')
 
 @section('content')
     <div class="space-y-6">
@@ -10,26 +10,26 @@
             <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                 <div class="max-w-3xl">
                     <div class="flex items-center gap-2">
-                        <x-ui.badge tone="forest" icon="shield-check">OAuth aman</x-ui.badge>
-                        <x-ui.badge tone="neutral" icon="clock">State berlaku 10 menit</x-ui.badge>
+                        <x-ui.badge tone="forest" icon="shield-check">Koneksi aman</x-ui.badge>
+                        <x-ui.badge tone="neutral" icon="clock">Berlaku 10 menit</x-ui.badge>
                     </div>
-                    <h2 class="mt-3 text-lg font-bold tracking-tight text-ink-900">Satu alur untuk koneksi nyata dan simulasi</h2>
+                    <h2 class="mt-3 text-lg font-bold tracking-tight text-ink-900">Hubungkan toko dengan aman</h2>
                     <p class="mt-1.5 text-sm leading-relaxed text-ink-500">
-                        Koneksi baru dibuat hanya setelah authorization code berhasil ditukar menjadi token. State OAuth sekali pakai, terikat pada akun Anda, dan token disimpan terenkripsi &mdash; nilai token tidak pernah dikirim ke browser.
+                        Koneksi hanya dibuat setelah Anda menyetujui akses di halaman resmi marketplace. Data akses disimpan terenkripsi di server dan tidak pernah ditampilkan di browser.
                     </p>
                 </div>
                 <ol class="flex shrink-0 flex-col gap-2 text-sm sm:flex-row lg:flex-col xl:flex-row">
                     <li class="flex items-center gap-2 rounded-xl border border-ink-200/70 bg-white px-3 py-2 text-xs font-semibold text-ink-700">
                         <span class="flex h-5 w-5 items-center justify-center rounded-full bg-forest-900 text-[10px] font-bold text-zest-300">1</span>
-                        Otorisasi di marketplace
+                        Setujui akses di marketplace
                     </li>
                     <li class="flex items-center gap-2 rounded-xl border border-ink-200/70 bg-white px-3 py-2 text-xs font-semibold text-ink-700">
                         <span class="flex h-5 w-5 items-center justify-center rounded-full bg-forest-900 text-[10px] font-bold text-zest-300">2</span>
-                        Callback diverifikasi
+                        Verifikasi koneksi
                     </li>
                     <li class="flex items-center gap-2 rounded-xl border border-ink-200/70 bg-white px-3 py-2 text-xs font-semibold text-ink-700">
                         <span class="flex h-5 w-5 items-center justify-center rounded-full bg-forest-900 text-[10px] font-bold text-zest-300">3</span>
-                        Token &amp; toko disimpan
+                        Toko siap digunakan
                     </li>
                 </ol>
             </div>
@@ -45,7 +45,7 @@
                         ? 'bg-orange-50 text-orange-600 ring-orange-600/10'
                         : 'bg-ink-900 text-zest-300 ring-ink-900/10';
                     $icon = $isShopee ? 'shopping-bag' : 'zap';
-                    $apiLabel = $isShopee ? 'Shopee Open Platform API V2' : 'TikTok Shop Open API 202309';
+                    $apiLabel = $isShopee ? 'Terhubung langsung ke Shopee' : 'Terhubung langsung ke TikTok Shop';
                 @endphp
 
                 <article class="card overflow-hidden">
@@ -64,17 +64,17 @@
                                             <x-ui.badge tone="warning" icon="triangle-alert">Belum dikonfigurasi</x-ui.badge>
                                         @endif
                                         @if ($card['mock_enabled'])
-                                            <x-ui.badge tone="mock" icon="flask-conical">Mock aktif</x-ui.badge>
+                                            <x-ui.badge tone="mock" icon="flask-conical">Mode simulasi aktif</x-ui.badge>
                                         @else
-                                            <x-ui.badge tone="neutral" icon="circle-slash">Mock nonaktif</x-ui.badge>
+                                            <x-ui.badge tone="neutral" icon="circle-slash">Mode simulasi nonaktif</x-ui.badge>
                                         @endif
                                     </div>
-                                    <p class="mono mt-1 text-[11px] text-ink-500">{{ $apiLabel }}</p>
+                                    <p class="mt-1 text-[11px] text-ink-500">{{ $apiLabel }}</p>
                                     <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">
                                         @if ($isShopee)
-                                            Mendukung otorisasi akun toko maupun akun utama (beberapa toko dalam satu koneksi). Nama dan detail toko diambil dari <span class="mono text-xs text-ink-600">GET /api/v2/shop/get_shop_info</span>.
+                                            Mendukung akun toko maupun akun utama dengan beberapa toko dalam satu koneksi. Nama dan detail toko diambil otomatis dari Shopee.
                                         @else
-                                            Seller mengotorisasi aplikasi Anda, lalu toko yang diotorisasi diambil dari <span class="mono text-xs text-ink-600">GET /authorization/202309/shops</span> beserta <span class="mono text-xs text-ink-600">shop_cipher</span>.
+                                            Setujui akses dari akun penjual, lalu toko yang Anda hubungkan akan diambil otomatis dari TikTok Shop.
                                         @endif
                                     </p>
                                     @if (! $card['ready'])
@@ -94,12 +94,12 @@
                                 @if ($card['ready'] && $card['marketplace']?->is_active)
                                     <a href="{{ route('integrations.connect', $code) }}" class="btn btn-primary btn-sm">
                                         <i data-lucide="link-2" class="h-4 w-4" aria-hidden="true"></i>
-                                        Hubungkan via OAuth
+                                        Hubungkan Toko
                                     </a>
                                 @else
                                     <a href="{{ route('settings.index') }}#integrasi" class="btn btn-secondary btn-sm">
                                         <i data-lucide="wrench" class="h-4 w-4" aria-hidden="true"></i>
-                                        Atur kredensial
+                                        Atur Koneksi
                                     </a>
                                 @endif
 
@@ -122,9 +122,9 @@
                             <p class="text-sm font-semibold text-ink-800">Belum ada koneksi {{ $card['label'] }}</p>
                             <p class="max-w-md text-xs leading-relaxed text-ink-500">
                                 @if ($card['ready'])
-                                    Klik <span class="font-semibold">Hubungkan via OAuth</span> untuk memulai alur otorisasi resmi {{ $card['label'] }}.
+                                    Klik <span class="font-semibold">Hubungkan Toko</span> untuk membuka halaman izin resmi {{ $card['label'] }}.
                                 @else
-                                    Isi kredensial terlebih dahulu, atau gunakan <span class="font-semibold">Mode simulasi</span> di non-production untuk mencoba alurnya tanpa credential asli.
+                                    Lengkapi pengaturan koneksi terlebih dahulu, atau gunakan <span class="font-semibold">Mode simulasi</span> untuk mencoba alurnya tanpa akun asli.
                                 @endif
                             </p>
                         </div>
@@ -155,7 +155,7 @@
                                                     <dd class="mt-0.5 font-semibold text-ink-800">{{ $connection->active_shops_count }} toko</dd>
                                                 </div>
                                                 <div class="min-w-0">
-                                                    <dt class="text-ink-500">Token berlaku hingga</dt>
+                                                    <dt class="text-ink-500">Akses berlaku hingga</dt>
                                                     <dd class="mt-0.5 font-semibold text-ink-800">
                                                         @if ($connection->tokenExpiresAt())
                                                             <x-ui.datetime :value="$connection->tokenExpiresAt()" />
@@ -166,7 +166,7 @@
                                                     </dd>
                                                 </div>
                                                 <div class="min-w-0">
-                                                    <dt class="text-ink-500">Sinkron terakhir</dt>
+                                                    <dt class="text-ink-500">Terakhir diperbarui</dt>
                                                     <dd class="mt-0.5 font-semibold text-ink-800">
                                                         <x-ui.datetime :value="$connection->last_synced_at" relative fallback="Belum pernah" />
                                                     </dd>
@@ -194,11 +194,11 @@
                                                 data-method="POST"
                                                 data-body='@json(['connection_id' => $connection->id])'
                                                 data-loading-text="Menjadwalkan..."
-                                                data-success-message="Permintaan refresh token {{ $card['label'] }} dijadwalkan."
+                                                data-success-message="Permintaan pembaruan akses {{ $card['label'] }} dijadwalkan."
                                                 data-reload="1"
                                             >
                                                 <i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i>
-                                                <span class="btn-label">Refresh token</span>
+                                                <span class="btn-label">Perbarui Akses</span>
                                             </button>
                                             <a href="{{ route('integrations.connect', $connection->is_mock ? ['marketplace' => $code, 'mock' => 1] : ['marketplace' => $code]) }}" class="btn btn-secondary btn-sm">
                                                 <i data-lucide="rotate-cw" class="h-4 w-4" aria-hidden="true"></i>
@@ -220,14 +220,14 @@
                 <div class="flex items-center justify-between gap-2 border-b border-ink-200/70 px-5 py-4 sm:px-6">
                     <div>
                         <h2 class="section-title">Masalah terbaru</h2>
-                        <p class="section-subtitle">Percobaan koneksi atau sinkronisasi yang gagal/peringatan.</p>
+                        <p class="section-subtitle">Koneksi atau pembaruan data yang gagal atau perlu perhatian.</p>
                     </div>
                     <a href="{{ route('logs.index', ['status' => 'error']) }}" class="btn btn-ghost btn-sm">
-                        Semua error <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        Lihat semua <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
                     </a>
                 </div>
                 @if ($recentIssues->isEmpty())
-                    <x-ui.empty icon="shield-check" title="Tidak ada masalah terbaru" description="Semua percobaan koneksi dan sinkronisasi terakhir berjalan tanpa error." class="py-10" />
+                    <x-ui.empty icon="shield-check" title="Tidak ada masalah terbaru" description="Semua proses koneksi dan pembaruan data terakhir berjalan lancar." class="py-10" />
                 @else
                     <ul class="divide-y divide-ink-100">
                         @foreach ($recentIssues as $issue)
@@ -239,9 +239,6 @@
                                     <p class="text-sm leading-relaxed text-ink-800">{{ $issue->message }}</p>
                                     <p class="mt-1 text-[11px] text-ink-500">
                                         {{ $issue->typeLabel() }}
-                                        @if ($issue->error_code)
-                                            &middot; <span class="mono">{{ $issue->error_code }}</span>
-                                        @endif
                                         &middot; <x-ui.datetime :value="$issue->created_at" relative />
                                     </p>
                                 </div>
@@ -255,24 +252,24 @@
             <div class="card xl:col-span-2">
                 <div class="border-b border-ink-200/70 px-5 py-4 sm:px-6">
                     <h2 class="section-title">Yang perlu diketahui</h2>
-                    <p class="section-subtitle">Perilaku penting seputar koneksi dan token.</p>
+                    <p class="section-subtitle">Hal penting yang perlu Anda ketahui tentang koneksi toko.</p>
                 </div>
                 <ul class="space-y-3.5 p-5 text-[13px] leading-relaxed text-ink-600 sm:p-6">
                     <li class="flex items-start gap-2.5">
                         <i data-lucide="timer" class="mt-0.5 h-4 w-4 shrink-0 text-forest-600" aria-hidden="true"></i>
-                        <span><span class="font-semibold text-ink-800">Refresh &amp; sinkronisasi berjalan sebagai job antrean.</span> Pastikan <span class="mono text-xs">php artisan queue:work</span> aktif, dan scheduler untuk refresh token otomatis.</span>
+                        <span><span class="font-semibold text-ink-800">Pembaruan data berjalan otomatis.</span> Data pesanan, produk, dan stok diperbarui di latar belakang, dan akses toko diperpanjang sebelum masa berlakunya habis.</span>
                     </li>
                     <li class="flex items-start gap-2.5">
                         <i data-lucide="unlink" class="mt-0.5 h-4 w-4 shrink-0 text-forest-600" aria-hidden="true"></i>
-                        <span><span class="font-semibold text-ink-800">Disconnect bersifat lokal.</span> Toko ditandai terputus dan cipher dihapus; otorisasi di marketplace tidak dicabut otomatis. Bila tidak ada toko aktif lain, token koneksi dihapus.</span>
+                        <span><span class="font-semibold text-ink-800">Memutus koneksi hanya berlaku di aplikasi ini.</span> Toko ditandai terputus dan data aksesnya dihapus. Izin di marketplace tidak dicabut otomatis, sehingga Anda tetap dapat memutusnya dari pengaturan marketplace.</span>
                     </li>
                     <li class="flex items-start gap-2.5">
                         <i data-lucide="flask-conical" class="mt-0.5 h-4 w-4 shrink-0 text-violet-600" aria-hidden="true"></i>
-                        <span><span class="font-semibold text-ink-800">Mode simulasi hanya untuk pengembangan.</span> Aktif bila flag env true dan environment bukan production. Toko simulasi tidak pernah memanggil API Shopee/TikTok Shop.</span>
+                        <span><span class="font-semibold text-ink-800">Mode simulasi hanya untuk pengujian.</span> Toko simulasi tidak terhubung ke akun Shopee atau TikTok Shop asli dan datanya tidak dihitung sebagai penjualan.</span>
                     </li>
                     <li class="flex items-start gap-2.5">
                         <i data-lucide="store" class="mt-0.5 h-4 w-4 shrink-0 text-forest-600" aria-hidden="true"></i>
-                        <span><span class="font-semibold text-ink-800">Satu toko hanya milik satu akun Tutax Commerce.</span> Toko yang masih terhubung di akun lain tidak bisa diklaim; hanya toko berstatus terputus yang dapat dihubungkan ulang.</span>
+                        <span><span class="font-semibold text-ink-800">Satu toko hanya dapat terhubung ke satu akun.</span> Toko yang masih aktif di akun lain tidak dapat dihubungkan; toko yang sudah terputus dapat dihubungkan kembali.</span>
                     </li>
                 </ul>
             </div>

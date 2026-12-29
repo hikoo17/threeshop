@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Tracking')
-@section('subtitle', 'Status pengiriman pesanan dari Shopee Logistics API — per toko dengan token masing-masing')
+@section('subtitle', 'Status pengiriman pesanan dari toko Shopee Anda')
 
 @php
     $fmtCount = fn ($value) => number_format((int) $value, 0, ',', '.');
@@ -17,15 +17,13 @@
                     Toko <span class="font-semibold">{{ $selectedShop->name }}</span> {{ $selectedShop->is_mock ? 'adalah toko simulasi' : 'bukan toko Shopee' }}. Tracking hanya menampilkan data pengiriman dari toko Shopee nyata.
                     <a href="{{ route('tracking.index', ['shop' => 'all']) }}" class="font-semibold underline">Tampilkan semua toko Shopee</a>.
                 @else
-                    Belum ada toko Shopee nyata yang terhubung. <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan akun Shopee</a> lalu jalankan sinkronisasi.
+                    Belum ada toko Shopee nyata yang terhubung. <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan akun Shopee</a> lalu perbarui data.
                 @endif
             </x-ui.alert>
         @endif
 
         <x-ui.alert tone="info">
-            <span class="font-semibold">Cara data pengiriman dibentuk:</span> tracking hanya diambil untuk pesanan berstatus <span class="mono">SHIPPED</span>, <span class="mono">TO_CONFIRM_RECEIVE</span>, <span class="mono">COMPLETED</span>, atau <span class="mono">TO_RETURN</span> melalui
-            <span class="mono">GET /api/v2/logistics/get_tracking_number</span> lalu <span class="mono">GET /api/v2/logistics/get_tracking_info</span>.
-            Status pengiriman dipetakan apa adanya dari nilai <span class="mono">logistics_status</span> yang dikembalikan API (Awaiting Shipment, Shipped, In Transit, Delivered, Delivery Failed, Returned). Nilai yang tidak dikenal ditampilkan sebagai status mentah &ldquo;belum tersedia&rdquo; — tidak pernah dikarang. Pesanan tanpa nomor resi/status logistik belum tampil di halaman ini.
+            <span class="font-semibold">Tentang data pengiriman:</span> data ditampilkan untuk pesanan yang sudah dikirim, selesai, atau sedang dikembalikan. Status pengiriman mengikuti informasi dari Shopee (menunggu pengiriman, dikirim, dalam perjalanan, diterima, gagal kirim, dikembalikan). Pesanan tanpa nomor resi atau status pengiriman belum tampil di halaman ini.
         </x-ui.alert>
 
         {{-- Ringkasan status pengiriman --}}
@@ -45,7 +43,7 @@
         <section class="card px-5 py-4 sm:px-6">
             <form method="GET" action="{{ route('tracking.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
                 <div class="lg:col-span-4">
-                    <label for="tracking-search" class="label">Cari Order SN / Nomor Resi / Kurir</label>
+                    <label for="tracking-search" class="label">Cari No. Pesanan / Nomor Resi / Kurir</label>
                     <div class="relative">
                         <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true"></i>
                         <input id="tracking-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="mis. SPXID123456789" class="input pl-9">
@@ -107,14 +105,14 @@
                 <x-ui.empty
                     icon="truck"
                     :title="$filtered ? 'Tidak ada paket yang cocok' : 'Belum ada data pengiriman'"
-                    :description="$filtered ? 'Coba ubah kata kunci atau status pengiriman.' : ($shopIds === [] ? 'Hubungkan toko Shopee nyata lalu jalankan sinkronisasi.' : 'Nomor resi dan status logistik muncul setelah pesanan berstatus SHIPPED ke atas dan Shopee Logistics API mengembalikan datanya. Pada akun Sandbox yang belum memiliki pesanan, daftar ini akan kosong.')"
+                    :description="$filtered ? 'Coba ubah kata kunci atau status pengiriman.' : ($shopIds === [] ? 'Hubungkan toko Shopee nyata lalu perbarui data.' : 'Nomor resi dan status pengiriman muncul setelah pesanan dikirim dan Shopee memberikan datanya. Jika belum ada pesanan yang dikirim, daftar ini akan kosong.')"
                 >
                     <x-slot:action>
                         @if ($filtered)
                             <a href="{{ route('tracking.index') }}" class="btn btn-secondary">Reset filter</a>
                         @else
                             <a href="{{ route('orders.index') }}" class="btn btn-secondary">Lihat Orders</a>
-                            <a href="{{ route('logs.index') }}" class="btn btn-secondary">Sync Logs</a>
+                            <a href="{{ route('logs.index') }}" class="btn btn-secondary">Riwayat Aktivitas</a>
                         @endif
                     </x-slot:action>
                 </x-ui.empty>
@@ -123,14 +121,14 @@
                     <table class="table min-w-[1180px]">
                         <thead>
                             <tr>
-                                <th scope="col">Order SN</th>
-                                <th scope="col">Store</th>
+                                <th scope="col">No. Pesanan</th>
+                                <th scope="col">Toko</th>
                                 <th scope="col">No. Resi</th>
                                 <th scope="col">Kurir</th>
                                 <th scope="col">Status Pengiriman</th>
                                 <th scope="col">Waktu Pengiriman</th>
                                 <th scope="col">Tujuan</th>
-                                <th scope="col" class="text-right">Action</th>
+                                <th scope="col" class="text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-ink-100 bg-white">
@@ -148,7 +146,7 @@
                                     </td>
                                     <td>
                                         <p class="max-w-[150px] truncate text-xs font-semibold text-ink-900">{{ $shipment->shop?->name ?? '—' }}</p>
-                                        <p class="mono text-[11px] text-ink-500">{{ $shipment->shop?->external_shop_id }}</p>
+                                        <p class="text-[11px] text-ink-500">{{ $shipment->shop?->region ?: 'Region tidak tersedia' }}</p>
                                     </td>
                                     <td>
                                         @if ($shipment->tracking_number)
@@ -157,19 +155,17 @@
                                             <span class="text-[11px] text-ink-400">Belum tersedia</span>
                                         @endif
                                         @if ($shipment->package_number)
-                                            <p class="mt-0.5 text-[10px] text-ink-400">Pkg <span class="mono">{{ $shipment->package_number }}</span></p>
+                                            <p class="mt-0.5 text-[10px] text-ink-400">Paket {{ $shipment->package_number }}</p>
                                         @endif
                                     </td>
                                     <td class="text-xs text-ink-700">{{ $shipment->shipping_carrier ?: '—' }}</td>
                                     <td>
                                         <x-ui.badge :tone="$toneMap[$tracking['normalized']] ?? 'neutral'" dot>{{ $tracking['label'] }}</x-ui.badge>
-                                        @if ($tracking['raw'])
-                                            <p class="mt-1 text-[10px] text-ink-400 mono">{{ $tracking['raw'] }}</p>
-                                        @endif
+
                                     </td>
                                     <td class="whitespace-nowrap text-xs text-ink-600">
                                         {{ $deliveryTime?->format('d M Y H:i') ?? '—' }}
-                                        <p class="mt-0.5 text-[10px] text-ink-400">{{ $shipment->pickup_done_time ? 'Pickup done' : 'Update terakhir' }}</p>
+                                        <p class="mt-0.5 text-[10px] text-ink-400">{{ $shipment->pickup_done_time ? 'Sudah dijemput kurir' : 'Pembaruan terakhir' }}</p>
                                     </td>
                                     <td class="max-w-[190px] text-xs text-ink-600">
                                         @if ($destination !== '')
@@ -179,7 +175,7 @@
                                         @else
                                             <span class="text-ink-400">Tidak tersedia</span>
                                         @endif
-                                        <p class="mt-0.5 text-[10px] text-ink-400">{{ $shipment->trackingEvents_count }} event tracking</p>
+                                        <p class="mt-0.5 text-[10px] text-ink-400">{{ $shipment->trackingEvents_count }} riwayat pengiriman</p>
                                     </td>
                                     <td class="text-right">
                                         <a href="{{ route('tracking.show', $shipment->id) }}" class="btn btn-secondary btn-sm">
@@ -199,18 +195,18 @@
 
         <details class="card px-5 py-4 sm:px-6">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-ink-800">
-                <span class="inline-flex items-center gap-2"><i data-lucide="info" class="h-4 w-4 text-forest-700" aria-hidden="true"></i> Pemetaan status pengiriman (nilai asli API → label)</span>
+                <span class="inline-flex items-center gap-2"><i data-lucide="info" class="h-4 w-4 text-forest-700" aria-hidden="true"></i> Daftar status pengiriman dan artinya</span>
                 <span class="text-xs font-medium text-forest-700">Lihat</span>
             </summary>
             <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach (\App\Services\Shopee\ShopeeLogisticsService::STATUS_MAP as $raw => $entry)
                     <div class="flex items-center justify-between gap-2 rounded-xl bg-ink-50 px-3 py-2 text-xs">
-                        <span class="mono text-[11px] text-ink-600">{{ $raw }}</span>
+                        <span class="text-[11px] text-ink-600">{{ $raw }}</span>
                         <x-ui.badge :tone="$entry['tone']">{{ $entry['label'] }}</x-ui.badge>
                     </div>
                 @endforeach
             </div>
-            <p class="mt-3 text-[11px] leading-relaxed text-ink-500">Nilai <span class="mono">logistics_status</span> lain di luar daftar di atas tidak dipetakan ke status tertentu; UI menampilkannya sebagai status mentah dengan label &ldquo;status belum tersedia&rdquo;.</p>
+            <p class="mt-3 text-[11px] leading-relaxed text-ink-500">Status lain di luar daftar di atas ditampilkan sebagai &ldquo;status belum tersedia&rdquo;.</p>
         </details>
     </div>
 @endsection

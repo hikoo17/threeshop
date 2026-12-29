@@ -109,12 +109,20 @@ Route::middleware('auth')->group(function () {
     Route::get('/tracking', [TrackingController::class, 'index'])->name('tracking.index');
     Route::get('/tracking/{order}', [TrackingController::class, 'show'])->whereNumber('order')->name('tracking.show');
 
-    // Products — snapshot Shopee Product API
+    // Products - katalog produk & stok
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+    Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
+    Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+    Route::get('/products/{product}/edit', [ProductController::class, 'edit'])->whereNumber('product')->name('products.edit');
+    Route::put('/products/{product}', [ProductController::class, 'update'])->whereNumber('product')->name('products.update');
+    Route::delete('/products/{product}', [ProductController::class, 'destroy'])->whereNumber('product')->name('products.destroy');
     Route::get('/products/{product}', [ProductController::class, 'show'])->whereNumber('product')->name('products.show');
 
-    // Inventory monitoring (stok aktual per varian/model)
+    // Inventory - stok asli & stok PO per varian
     Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
+    Route::put('/inventory/variations/{variation}/stock', [InventoryController::class, 'updateStock'])
+        ->whereNumber('variation')
+        ->name('inventory.stock.update');
 
     // Analytics penjualan
     Route::get('/analytics', AnalyticsController::class)->name('analytics.index');

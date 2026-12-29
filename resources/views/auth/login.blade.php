@@ -103,7 +103,7 @@
                 <div class="min-w-0 text-xs leading-relaxed text-forest-900/80">
                     <p class="text-[13px] font-semibold text-forest-900">Akun demo lokal</p>
                     <p class="mt-1">Email <code class="mono rounded bg-white px-1.5 py-0.5 text-forest-900">demo@tutax.test</code> &middot; password <code class="mono rounded bg-white px-1.5 py-0.5 text-forest-900">password</code></p>
-                    <p class="mt-1 text-forest-900/60">Tersedia setelah menjalankan <code class="mono">php artisan migrate --seed</code>. Hanya ada di environment lokal.</p>
+                    <p class="mt-1 text-forest-900/60">Akun demo untuk mencoba aplikasi di lingkungan lokal.</p>
                 </div>
             </div>
         </div>

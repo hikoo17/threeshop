@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Analytics')
-@section('subtitle', 'Analisis penjualan multi-toko dari snapshot pesanan & produk Shopee')
+@section('subtitle', 'Analisis penjualan dan produk dari semua toko Shopee Anda')
 
 @php
     $fmt = fn ($value, $currency = null) => \App\Support\Money::format($value, $currency);
@@ -13,15 +13,15 @@
     $s = $overview['sales'];
 
     $orderCards = [
-        ['label' => 'Total Orders', 'value' => $o['total'], 'tone' => 'text-ink-900', 'def' => 'Semua pesanan dibuat pada periode (semua status).'],
-        ['label' => 'Successful Orders', 'value' => $o['pending'] + $o['shipping'] + $o['completed'], 'tone' => 'text-emerald-700', 'def' => 'Pesanan dibayar & tidak batal/return: pending + shipping + completed.'],
-        ['label' => 'Pending', 'value' => $o['pending'], 'tone' => 'text-sky-700', 'def' => 'READY_TO_SHIP, PROCESSED, RETRY_SHIP.'],
-        ['label' => 'Ready to Ship', 'value' => $o['ready_to_ship'], 'tone' => 'text-sky-700', 'def' => 'Subset pending berstatus READY_TO_SHIP.'],
-        ['label' => 'Shipping', 'value' => $o['shipping'], 'tone' => 'text-violet-700', 'def' => 'SHIPPED, TO_CONFIRM_RECEIVE.'],
-        ['label' => 'Completed', 'value' => $o['completed'], 'tone' => 'text-emerald-700', 'def' => 'COMPLETED.'],
-        ['label' => 'Unpaid', 'value' => $o['unpaid'], 'tone' => 'text-amber-700', 'def' => 'UNPAID — tidak dihitung penjualan.'],
-        ['label' => 'Cancelled', 'value' => $o['cancelled'], 'tone' => 'text-red-700', 'def' => 'CANCELLED, IN_CANCEL — tidak dihitung penjualan.'],
-        ['label' => 'Return / Refund', 'value' => $o['return'], 'tone' => 'text-red-700', 'def' => 'TO_RETURN — tidak dihitung penjualan.'],
+        ['label' => 'Total Orders', 'value' => $o['total'], 'tone' => 'text-ink-900', 'def' => 'Semua pesanan yang dibuat pada periode ini.'],
+        ['label' => 'Successful Orders', 'value' => $o['pending'] + $o['shipping'] + $o['completed'], 'tone' => 'text-emerald-700', 'def' => 'Pesanan sudah dibayar dan tidak dibatalkan atau dikembalikan.'],
+        ['label' => 'Pending', 'value' => $o['pending'], 'tone' => 'text-sky-700', 'def' => 'Sudah dibayar dan perlu diproses penjual.'],
+        ['label' => 'Ready to Ship', 'value' => $o['ready_to_ship'], 'tone' => 'text-sky-700', 'def' => 'Siap dikemas dan dikirim.'],
+        ['label' => 'Shipping', 'value' => $o['shipping'], 'tone' => 'text-violet-700', 'def' => 'Sudah dikirim atau menunggu konfirmasi penerimaan.'],
+        ['label' => 'Completed', 'value' => $o['completed'], 'tone' => 'text-emerald-700', 'def' => 'Pesanan selesai.'],
+        ['label' => 'Unpaid', 'value' => $o['unpaid'], 'tone' => 'text-amber-700', 'def' => 'Belum dibayar — tidak dihitung sebagai penjualan.'],
+        ['label' => 'Cancelled', 'value' => $o['cancelled'], 'tone' => 'text-red-700', 'def' => 'Dibatalkan atau sedang dibatalkan — tidak dihitung sebagai penjualan.'],
+        ['label' => 'Return / Refund', 'value' => $o['return'], 'tone' => 'text-red-700', 'def' => 'Sedang dikembalikan — tidak dihitung sebagai penjualan.'],
     ];
 
     $distTones = ['unpaid' => 'bg-amber-500', 'pending' => 'bg-sky-500', 'shipping' => 'bg-violet-500', 'completed' => 'bg-emerald-500', 'cancelled' => 'bg-red-500', 'return' => 'bg-rose-400', 'other' => 'bg-ink-400'];
@@ -37,7 +37,7 @@
                     Toko <span class="font-semibold">{{ $selectedShop->name }}</span> {{ $selectedShop->is_mock ? 'adalah toko simulasi' : 'bukan toko Shopee' }}. Analytics hanya menghitung data dari toko Shopee nyata.
                     <a href="{{ route('analytics.index', ['shop' => 'all']) }}" class="font-semibold underline">Tampilkan semua toko Shopee</a>.
                 @else
-                    Belum ada toko Shopee nyata yang terhubung. <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan akun Shopee</a> lalu jalankan sinkronisasi.
+                    Belum ada toko Shopee nyata yang terhubung. <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan akun Shopee</a> lalu perbarui data.
                 @endif
             </x-ui.alert>
         @endif
@@ -53,7 +53,7 @@
                         @else
                             Semua toko Shopee nyata &middot;
                         @endif
-                        Tanggal mengikuti <span class="mono">create_time</span> pesanan Shopee.
+                        Tanggal mengikuti tanggal pesanan dibuat di Shopee.
                     </p>
                 </div>
                 <form method="POST" action="{{ route('sync.run') }}">
@@ -114,7 +114,7 @@
                                 <p class="text-[22px] font-extrabold leading-tight tracking-tight text-ink-900">{{ $fmt($amount, $currency) }}</p>
                             @endforeach
                         </div>
-                        <p class="mt-2 text-xs leading-relaxed text-ink-500">Σ <span class="mono">total_amount</span> pesanan sukses. <span class="font-semibold text-ink-700">Bukan net revenue</span> — komisi &amp; biaya layanan tidak termasuk data Order API.</p>
+                        <p class="mt-2 text-xs leading-relaxed text-ink-500"><span class="font-semibold text-ink-700">Bukan omzet bersih</span> — biaya layanan dan komisi marketplace belum dikurangkan.</p>
                     @endif
                 </div>
 
@@ -124,7 +124,7 @@
                         <span class="icon-tile bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/10"><i data-lucide="shopping-bag" class="h-5 w-5" aria-hidden="true"></i></span>
                     </div>
                     <p class="mt-4 text-3xl font-extrabold tracking-tight text-ink-900">{{ $fmtCount($s['total_sales']) }}</p>
-                    <p class="mt-2 text-xs leading-relaxed text-ink-500">Pending + Shipping + Completed. Cancelled, unpaid, dan return/refund dikecualikan.</p>
+                    <p class="mt-2 text-xs leading-relaxed text-ink-500">Pesanan yang sudah dibayar dan tidak dibatalkan atau dikembalikan.</p>
                 </div>
 
                 <div class="card card-pad">
@@ -133,7 +133,7 @@
                         <span class="icon-tile bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/10"><i data-lucide="package" class="h-5 w-5" aria-hidden="true"></i></span>
                     </div>
                     <p class="mt-4 text-3xl font-extrabold tracking-tight text-ink-900">{{ $fmtCount($s['items_sold']) }}</p>
-                    <p class="mt-2 text-xs leading-relaxed text-ink-500">Σ kuantitas item dari pesanan sukses penjualan.</p>
+                    <p class="mt-2 text-xs leading-relaxed text-ink-500">Jumlah barang dari pesanan yang dihitung sebagai penjualan.</p>
                 </div>
 
                 <div class="card card-pad">
@@ -150,7 +150,7 @@
                             @endforeach
                         </div>
                     @endif
-                    <p class="mt-2 text-xs leading-relaxed text-ink-500">Total Revenue ÷ Successful Orders, dihitung per mata uang.</p>
+                    <p class="mt-2 text-xs leading-relaxed text-ink-500">Rata-rata nilai pesanan per transaksi, dihitung untuk setiap mata uang.</p>
                 </div>
             </div>
         </section>
@@ -176,7 +176,7 @@
             </div>
 
             @if (! $overview['has_sales'])
-                <x-ui.empty icon="chart-column" title="Belum ada penjualan sukses" description="Grafik akan terisi setelah pesanan berstatus sukses penjualan tersinkron dari Shopee pada rentang tanggal yang dipilih." class="py-10" />
+                <x-ui.empty icon="chart-column" title="Belum ada penjualan" description="Grafik akan terisi setelah ada pesanan yang dihitung sebagai penjualan pada rentang tanggal ini." class="py-10" />
             @else
                 @foreach (['day' => $daily, 'week' => $weekly, 'month' => $monthly] as $bucketKey => $series)
                     <div class="mt-5 space-y-6" x-show="bucket === '{{ $bucketKey }}'" @if ($bucketKey !== 'day') x-cloak @endif>
@@ -244,13 +244,13 @@
         <section class="card overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-5 sm:px-6">
                 <div>
-                    <h2 class="section-title">Best-Selling Products</h2>
-                    <p class="section-subtitle">Berdasarkan kuantitas terjual dari pesanan sukses penjualan pada periode terpilih.</p>
+                    <h2 class="section-title">Produk Terlaris</h2>
+                    <p class="section-subtitle">Berdasarkan jumlah terjual dari pesanan yang dihitung sebagai penjualan pada periode terpilih.</p>
                 </div>
                 <a href="{{ route('products.index', array_filter(['shop' => $selectedShop?->id])) }}" class="text-xs font-semibold text-forest-700 hover:text-forest-900">Semua produk</a>
             </div>
             @if ($overview['top_products']->isEmpty())
-                <x-ui.empty icon="package" title="Belum ada produk terjual" description="Produk terlaris dihitung dari item_list pesanan yang dihitung sebagai penjualan." class="py-10" />
+                <x-ui.empty icon="package" title="Belum ada produk terjual" description="Produk terlaris dihitung dari barang pada pesanan yang dihitung sebagai penjualan." class="py-10" />
             @else
                 <div class="overflow-x-auto">
                     <table class="table min-w-[780px]">
@@ -271,7 +271,7 @@
                                         <p class="line-clamp-1 max-w-[340px] text-[13px] font-semibold text-ink-900">{{ $row->item_name }}</p>
                                         <p class="mt-0.5 text-[11px] text-ink-500">
                                             @if ($row->model_name){{ $row->model_name }} &middot; @endif
-                                            Item ID <span class="mono">{{ $row->external_item_id }}</span>
+                                            Kode {{ $row->external_item_id }}
                                         </p>
                                     </td>
                                     <td class="mono text-xs text-ink-700">{{ $row->sku ?: '—' }}</td>
@@ -289,24 +289,24 @@
         <section class="card overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-5 sm:px-6">
                 <div>
-                    <h2 class="section-title">Store Performance Comparison</h2>
-                    <p class="section-subtitle">Perbandingan performa setiap toko pada periode terpilih. Setiap toko memakai token &amp; shop context sendiri.</p>
+                    <h2 class="section-title">Perbandingan Performa Toko</h2>
+                    <p class="section-subtitle">Perbandingan performa setiap toko pada periode terpilih. Data setiap toko diambil terpisah sesuai akunnya.</p>
                 </div>
-                <a href="{{ route('shops.index') }}" class="text-xs font-semibold text-forest-700 hover:text-forest-900">Connected Stores</a>
+                <a href="{{ route('shops.index') }}" class="text-xs font-semibold text-forest-700 hover:text-forest-900">Lihat Toko</a>
             </div>
             @if ($overview['stores'] === [])
-                <x-ui.empty icon="store" title="Tidak ada toko dalam konteks ini" description="Pilih Semua Toko atau toko Shopee nyata pada selector untuk melihat perbandingan toko." class="py-10" />
+                <x-ui.empty icon="store" title="Tidak ada toko yang bisa dibandingkan" description="Pilih Semua Toko atau toko Shopee nyata pada pilihan toko untuk melihat perbandingan." class="py-10" />
             @else
                 <div class="overflow-x-auto">
                     <table class="table min-w-[900px]">
                         <thead>
                             <tr>
                                 <th scope="col">Toko</th>
-                                <th scope="col" class="text-right">Total Orders</th>
-                                <th scope="col" class="text-right">Successful Orders</th>
-                                <th scope="col" class="text-right">Items Sold</th>
-                                <th scope="col" class="text-right">Total Revenue</th>
-                                <th scope="col" class="text-right">Products / Stock</th>
+                                <th scope="col" class="text-right">Total Pesanan</th>
+                                <th scope="col" class="text-right">Pesanan Terjual</th>
+                                <th scope="col" class="text-right">Barang Terjual</th>
+                                <th scope="col" class="text-right">Nilai Pesanan</th>
+                                <th scope="col" class="text-right">Produk / Stok Asli</th>
                                 <th scope="col" class="text-right">Aksi</th>
                             </tr>
                         </thead>
@@ -319,7 +319,7 @@
                                             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest-50 text-forest-700 ring-1 ring-inset ring-forest-600/10"><i data-lucide="store" class="h-4 w-4" aria-hidden="true"></i></span>
                                             <div class="min-w-0">
                                                 <a href="{{ route('shops.show', $st->id) }}" class="block max-w-[200px] truncate font-semibold text-ink-900 hover:text-forest-700">{{ $st->name }}</a>
-                                                <p class="mt-0.5 text-[11px] text-ink-500">Shop ID <span class="mono">{{ $st->external_shop_id }}</span></p>
+                                                <p class="mt-0.5 text-[11px] text-ink-500">{{ $st->region ?: 'Region tidak tersedia' }}</p>
                                             </div>
                                         </div>
                                     </td>
@@ -355,14 +355,14 @@
             </summary>
             <div class="mt-4 grid gap-4 text-[13px] leading-relaxed text-ink-600 md:grid-cols-2">
                 <div class="space-y-2">
-                    <p><span class="font-semibold text-ink-900">Total Revenue</span> — Σ <span class="mono">orders.total_amount</span> dari pesanan sukses penjualan. Nilai ini bukan net revenue: komisi, biaya layanan, dan potongan marketplace lain tidak tersedia di Order API.</p>
-                    <p><span class="font-semibold text-ink-900">Successful Orders</span> — pesanan dengan <span class="mono">status_group</span> pending (READY_TO_SHIP, PROCESSED, RETRY_SHIP), shipping (SHIPPED, TO_CONFIRM_RECEIVE), atau completed (COMPLETED). UNPAID, IN_CANCEL, CANCELLED, TO_RETURN, dan status tak dikenal tidak dihitung.</p>
-                    <p><span class="font-semibold text-ink-900">Total Products Sold</span> — Σ <span class="mono">orders.items_quantity</span> dari pesanan sukses.</p>
+                    <p><span class="font-semibold text-ink-900">Total Revenue (Nilai Pesanan)</span> — jumlah nilai pesanan yang dihitung sebagai penjualan. Angka ini bukan omzet bersih karena biaya layanan dan komisi marketplace belum dikurangkan.</p>
+                    <p><span class="font-semibold text-ink-900">Successful Orders</span> — pesanan yang sudah dibayar dan tidak dibatalkan atau dikembalikan (Perlu Diproses, Dikirim, dan Selesai). Pesanan belum dibayar, batal, dan return tidak dihitung.</p>
+                    <p><span class="font-semibold text-ink-900">Total Products Sold</span> — jumlah barang dari pesanan yang dihitung sebagai penjualan.</p>
                 </div>
                 <div class="space-y-2">
-                    <p><span class="font-semibold text-ink-900">Daily / Weekly / Monthly Sales</span> — agregasi <span class="mono">order_created_at</span> per hari, per minggu (mulai Senin), dan per bulan, dihitung per mata uang.</p>
-                    <p><span class="font-semibold text-ink-900">Average Order Value</span> — Total Revenue ÷ Successful Orders, dihitung terpisah per mata uang.</p>
-                    <p><span class="font-semibold text-ink-900">Store Performance</span> — metrik yang sama dihitung per toko. Snapshot produk &amp; stok ({{ $fmtCount($p['total']) }} produk, {{ $fmtCount($p['stock']) }} stok) mengikuti kondisi terkini, tidak dibatasi periode.</p>
+                    <p><span class="font-semibold text-ink-900">Harian / Mingguan / Bulanan</span> — penjualan dikelompokkan per hari, per minggu (mulai Senin), dan per bulan, dihitung per mata uang.</p>
+                    <p><span class="font-semibold text-ink-900">Average Order Value</span> — Nilai Pesanan ÷ Jumlah Pesanan Terjual, dihitung terpisah untuk setiap mata uang.</p>
+                    <p><span class="font-semibold text-ink-900">Performa Toko</span> — metrik yang sama dihitung per toko. Jumlah produk ({{ $fmtCount($p['total']) }} produk) dan stok asli ({{ $fmtCount($p['stock']) }}) mengikuti kondisi terkini, tidak dibatasi periode.</p>
                 </div>
             </div>
         </details>

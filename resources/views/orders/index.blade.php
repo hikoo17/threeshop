@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Orders')
-@section('subtitle', 'Daftar pesanan semua toko Shopee — data snapshot Shopee Order API')
+@section('subtitle', 'Daftar semua pesanan dari toko Shopee Anda')
 
 @php
     $fmt = fn ($value, $currency = null) => \App\Support\Money::format($value, $currency);
@@ -20,14 +20,14 @@
                     Toko <span class="font-semibold">{{ $selectedShop->name }}</span> {{ $selectedShop->is_mock ? 'adalah toko simulasi' : 'bukan toko Shopee' }}. Orders hanya menampilkan data dari toko Shopee nyata.
                     <a href="{{ route('orders.index', ['shop' => 'all']) }}" class="font-semibold underline">Tampilkan semua toko Shopee</a>.
                 @else
-                    Belum ada toko Shopee nyata yang terhubung. <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan akun Shopee</a> lalu jalankan sinkronisasi.
+                    Belum ada toko Shopee nyata yang terhubung. <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan akun Shopee</a> lalu perbarui data.
                 @endif
             </x-ui.alert>
         @endif
 
         {{-- Filter rentang tanggal --}}
         <section class="card px-5 py-4 sm:px-6">
-            <p class="eyebrow mb-3">Periode pesanan dibuat (<span class="mono normal-case tracking-normal">create_time</span>)</p>
+            <p class="eyebrow mb-3">Periode pesanan dibuat</p>
             @include('partials.range-filter', ['range' => $range])
         </section>
 
@@ -137,7 +137,7 @@
                     <form method="POST" action="{{ route('sync.run') }}">
                         @csrf
                         <input type="hidden" name="shop_id" value="{{ $selectedShop?->id ?? 'all' }}">
-                        <button type="submit" class="btn btn-secondary btn-sm" title="Jadwalkan sinkronisasi pesanan dari Shopee">
+                        <button type="submit" class="btn btn-secondary btn-sm" title="Jadwalkan pembaruan pesanan dari Shopee">
                             <i data-lucide="refresh-cw" class="h-3.5 w-3.5" aria-hidden="true"></i>
                             Refresh data
                         </button>
@@ -149,14 +149,14 @@
                 <x-ui.empty
                     icon="shopping-bag"
                     :title="$filtered ? 'Tidak ada pesanan yang cocok' : 'Belum ada pesanan pada periode ini'"
-                    :description="$filtered ? 'Coba ubah kata kunci, status, atau rentang tanggal.' : ($shopIds === [] ? 'Hubungkan toko Shopee nyata lalu jalankan sinkronisasi.' : 'Data pesanan mengikuti hasil sinkronisasi Shopee Order API. Jika toko belum memiliki pesanan pada periode ini (umum pada akun Sandbox), daftar akan tetap kosong.')"
+                    :description="$filtered ? 'Coba ubah kata kunci, status, atau rentang tanggal.' : ($shopIds === [] ? 'Hubungkan toko Shopee nyata lalu perbarui data.' : 'Data pesanan mengikuti hasil pembaruan terakhir dari Shopee. Jika toko belum memiliki pesanan pada periode ini, daftar akan tetap kosong.')"
                 >
                     <x-slot:action>
                         @if ($filtered)
                             <a href="{{ route('orders.index', $rangeHidden) }}" class="btn btn-secondary">Reset filter</a>
                         @else
-                            <a href="{{ route('shops.index') }}" class="btn btn-secondary">Connected Stores</a>
-                            <a href="{{ route('logs.index') }}" class="btn btn-secondary">Lihat Sync Logs</a>
+                            <a href="{{ route('shops.index') }}" class="btn btn-secondary">Lihat Toko</a>
+                            <a href="{{ route('logs.index') }}" class="btn btn-secondary">Lihat Riwayat Aktivitas</a>
                         @endif
                     </x-slot:action>
                 </x-ui.empty>
@@ -165,15 +165,15 @@
                     <table class="table min-w-[1120px]">
                         <thead>
                             <tr>
-                                <th scope="col">Order SN</th>
-                                <th scope="col">Store</th>
-                                <th scope="col">Buyer</th>
-                                <th scope="col">Product</th>
-                                <th scope="col" class="text-right">Quantity</th>
-                                <th scope="col" class="text-right">Total Amount</th>
-                                <th scope="col">Order Status</th>
-                                <th scope="col">Created At</th>
-                                <th scope="col" class="text-right">Action</th>
+                                <th scope="col">No. Pesanan</th>
+                                <th scope="col">Toko</th>
+                                <th scope="col">Pembeli</th>
+                                <th scope="col">Produk</th>
+                                <th scope="col" class="text-right">Jumlah</th>
+                                <th scope="col" class="text-right">Total Nilai</th>
+                                <th scope="col">Status Pesanan</th>
+                                <th scope="col">Tanggal Dibuat</th>
+                                <th scope="col" class="text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-ink-100 bg-white">
@@ -189,7 +189,7 @@
                                             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-forest-50 text-forest-700 ring-1 ring-inset ring-forest-600/10"><i data-lucide="store" class="h-3.5 w-3.5" aria-hidden="true"></i></span>
                                             <div class="min-w-0">
                                                 <p class="max-w-[150px] truncate text-xs font-semibold text-ink-900">{{ $order->shop?->name ?? '—' }}</p>
-                                                <p class="text-[11px] text-ink-500 mono">{{ $order->shop?->external_shop_id }}</p>
+                                                <p class="text-[11px] text-ink-500">{{ $order->shop?->region ?: 'Region tidak tersedia' }}</p>
                                             </div>
                                         </div>
                                     </td>
@@ -197,7 +197,7 @@
                                         @if ($order->buyer_username)
                                             <span class="font-medium">{{ $order->buyer_username }}</span>
                                         @else
-                                            <span class="text-ink-400" title="API tidak mengembalikan username pembeli">Tidak tersedia</span>
+                                            <span class="text-ink-400" title="Shopee tidak memberikan nama pembeli untuk pesanan ini">Tidak tersedia</span>
                                         @endif
                                     </td>
                                     <td>
@@ -217,7 +217,7 @@
                                     <td class="text-right text-sm font-bold text-ink-900">{{ $fmt($order->total_amount, $order->currency) }}</td>
                                     <td>
                                         <x-ui.badge :tone="$order->statusTone()" dot>{{ $order->statusLabel() }}</x-ui.badge>
-                                        <p class="mt-1 text-[10px] text-ink-400 mono">{{ $order->status }}</p>
+                                        <p class="mt-1 text-[10px] text-ink-400">{{ $order->status }}</p>
                                     </td>
                                     <td class="whitespace-nowrap text-xs text-ink-600">
                                         {{ $order->order_created_at?->format('d M Y') ?? '—' }}
@@ -243,9 +243,8 @@
         </section>
 
         <p class="text-[11px] leading-relaxed text-ink-500">
-            Sumber: <span class="mono">GET /api/v2/order/get_order_list</span> dan <span class="mono">GET /api/v2/order/get_order_detail</span>.
-            Shopee membatasi rentang pencarian Order List maksimal 15 hari per request; sinkronisasi mengambil beberapa jendela waktu dan menyimpannya sebagai snapshot di database.
-            Kolom Buyer mengikuti izin API — sebagian akun/region tidak mengembalikan username pembeli.
+            Data pesanan berasal dari toko Shopee yang terhubung dan diperbarui secara berkala atau saat Anda menekan Refresh data.
+            Kolom Pembeli dapat kosong bila Shopee tidak memberikan informasi tersebut untuk akun atau region toko Anda.
         </p>
     </div>
 @endsection

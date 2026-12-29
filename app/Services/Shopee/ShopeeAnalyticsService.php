@@ -41,7 +41,7 @@ class ShopeeAnalyticsService
         ];
         $productStats = [
             'total' => 0, 'active' => 0, 'inactive' => 0, 'variations' => 0, 'stock' => 0,
-            'low_stock' => 0, 'out_of_stock' => 0,
+            'stock_po' => 0, 'low_stock' => 0, 'out_of_stock' => 0,
         ];
 
         $emptySales = [
@@ -112,11 +112,15 @@ class ShopeeAnalyticsService
         $productStats['inactive'] = max(0, $productStats['total'] - $productStats['active']);
         $productStats['variations'] = (int) (clone $productBase())->sum('variations_count');
         $productStats['stock'] = (int) (clone $productBase())->sum('stock_available');
+        $productStats['stock_po'] = (int) (clone $productBase())->sum('stock_po');
         $productStats['low_stock'] = (clone $productBase())
             ->where('stock_available', '>', 0)
             ->where('stock_available', '<=', max(1, $lowStockThreshold))
             ->count();
-        $productStats['out_of_stock'] = (clone $productBase())->where('stock_available', '<=', 0)->count();
+        $productStats['out_of_stock'] = (clone $productBase())
+            ->where('stock_available', '<=', 0)
+            ->where('stock_po', '<=', 0)
+            ->count();
 
         // ------------------------------------------------------------------
         // Statistik penjualan (hanya pesanan yang dihitung sebagai penjualan)

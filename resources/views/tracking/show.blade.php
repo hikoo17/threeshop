@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Detail Tracking')
-@section('subtitle', 'Pelacakan paket '.$order->external_order_id.' — Shopee Logistics API')
+@section('subtitle', 'Pelacakan paket untuk pesanan '.$order->external_order_id)
 
 @php
     $fmt = fn ($value, $currency = null) => \App\Support\Money::format($value, $currency);
@@ -38,12 +38,8 @@
                     </div>
                     <p class="mt-2 text-[13px] leading-relaxed text-ink-500">
                         Toko <a href="{{ route('shops.show', $shop->id) }}" class="font-semibold text-ink-800 hover:text-forest-700">{{ $shop->name }}</a>
-                        &middot; Shop ID <span class="mono">{{ $shop->external_shop_id }}</span>
                         @if ($shop->region) &middot; Region {{ $shop->region }} @endif
                     </p>
-                    @if ($tracking['raw'])
-                        <p class="mt-1 text-[11px] text-ink-400">Nilai API: <span class="mono">{{ $tracking['raw'] }}</span></p>
-                    @endif
                 </div>
                 <div class="shrink-0 rounded-2xl bg-forest-950 px-5 py-4 text-white">
                     <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-forest-200/70">Nomor Resi</p>
@@ -59,7 +55,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="section-title">Riwayat Perjalanan Paket</h3>
-                        <p class="section-subtitle">Event dari <span class="mono">get_tracking_info.tracking_info[]</span>. Tidak ada status yang ditambahkan di luar respons API.</p>
+                        <p class="section-subtitle">Riwayat status paket berdasarkan informasi yang diberikan Shopee.</p>
                     </div>
                 </div>
 
@@ -67,7 +63,7 @@
                     <x-ui.empty
                         icon="history"
                         title="Riwayat pengiriman belum tersedia"
-                        description="Shopee Logistics API belum mengembalikan tracking_info untuk pesanan ini (umum terjadi bila kurir belum memperbarui status, paket belum di-pickup, atau fitur ini dibatasi pada akun Sandbox). Status di atas hanya menampilkan nilai yang benar-benar dikembalikan API."
+                        description="Shopee belum memberikan riwayat perjalanan paket untuk pesanan ini. Ini umum terjadi bila kurir belum memperbarui status atau paket belum dijemput. Status di atas hanya menampilkan informasi yang benar-benar tersedia."
                         class="py-10"
                     />
                 @else
@@ -83,9 +79,7 @@
                                 @if ($ev->description)
                                     <p class="mt-1 text-[13px] leading-relaxed text-ink-600">{{ $ev->description }}</p>
                                 @endif
-                                @if ($ev->logistics_status)
-                                    <p class="mt-0.5 text-[11px] text-ink-400 mono">{{ $ev->logistics_status }}</p>
-                                @endif
+
                             </li>
                         @endforeach
                     </ol>
@@ -106,19 +100,19 @@
                             <dd class="break-all text-right font-semibold text-ink-900 mono">{{ $order->tracking_number ?: '—' }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3">
-                            <dt class="text-ink-500">Package Number</dt>
+                            <dt class="text-ink-500">Nomor Paket</dt>
                             <dd class="break-all text-right font-medium text-ink-800 mono">{{ $order->package_number ?: '—' }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3">
-                            <dt class="text-ink-500">Status Logistik API</dt>
+                            <dt class="text-ink-500">Status Pengiriman</dt>
                             <dd class="break-all text-right text-xs font-medium text-ink-800 mono">{{ $order->logistics_status ?: '—' }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3">
-                            <dt class="text-ink-500">Fulfillment</dt>
+                            <dt class="text-ink-500">Status Pemenuhan Pesanan</dt>
                             <dd class="text-right font-medium text-ink-800 mono">{{ $order->fulfillment_status ?: '—' }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3">
-                            <dt class="text-ink-500">Pickup Done</dt>
+                            <dt class="text-ink-500">Waktu Dijemput Kurir</dt>
                             <dd class="text-right font-medium text-ink-800">{{ $order->pickup_done_time?->format('d M Y H:i') ?? '—' }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3">
@@ -130,22 +124,22 @@
                             <dd class="text-right font-medium text-ink-800">{{ $deliveryTime?->format('d M Y H:i') ?? '—' }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3">
-                            <dt class="text-ink-500">Terakhir Disinkron</dt>
+                            <dt class="text-ink-500">Terakhir Diperbarui</dt>
                             <dd class="text-right font-medium text-ink-800">{{ $order->synced_at?->format('d M Y H:i') ?? '—' }}</dd>
                         </div>
                     </dl>
                     @if (! empty($meta['tracking_error']))
                         <p class="mt-4 rounded-xl bg-amber-50 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-800 ring-1 ring-inset ring-amber-600/15">
-                            Percobaan terakhir mengambil data logistik: {{ $meta['tracking_error']['message'] ?? 'tidak diketahui' }}
+                            Pembaruan data pengiriman terakhir belum berhasil. Kami akan mencoba lagi saat pembaruan berikutnya.
                         </p>
                     @endif
                 </section>
 
                 <section class="card card-pad">
                     <h3 class="section-title">Tujuan Pengiriman</h3>
-                    <p class="section-subtitle">Sesuai data <span class="mono">recipient_address</span> yang diizinkan API.</p>
+                    <p class="section-subtitle">Alamat tujuan yang tersedia dari Shopee.</p>
                     @if (empty($recipient))
-                        <p class="mt-4 text-[13px] leading-relaxed text-ink-500">Alamat tujuan tidak dikembalikan API untuk pesanan ini (bisa karena izin akses atau kebijakan privasi region).</p>
+                        <p class="mt-4 text-[13px] leading-relaxed text-ink-500">Alamat tujuan tidak tersedia dari Shopee untuk pesanan ini (bisa karena pengaturan privasi atau region toko).</p>
                     @else
                         <dl class="mt-4 space-y-3 text-sm">
                             @if (! empty($recipient['name']))
@@ -176,14 +170,14 @@
                 @if ($packages !== [])
                     <section class="card card-pad">
                         <h3 class="section-title">Daftar Paket</h3>
-                        <p class="section-subtitle">Dari <span class="mono">package_list</span> pada detail pesanan.</p>
+                        <p class="section-subtitle">Daftar paket dalam pesanan ini.</p>
                         <ul class="mt-4 space-y-2.5">
                             @foreach ($packages as $pkg)
                                 <li class="rounded-xl bg-ink-50 px-3.5 py-3 text-xs">
                                     <p class="font-semibold text-ink-900 mono">{{ $pkg['package_number'] ?? 'Package '.($loop->index + 1) }}</p>
                                     <p class="mt-1 text-ink-500">
                                         {{ $pkg['shipping_carrier'] ?? ($order->shipping_carrier ?: 'Kurir —') }}
-                                        @if (! empty($pkg['logistics_status'])) &middot; <span class="mono">{{ $pkg['logistics_status'] }}</span> @endif
+
                                     </p>
                                     @if (! empty($pkg['tracking_number']))
                                         <p class="mt-1 text-ink-700">Resi: <span class="mono font-semibold">{{ $pkg['tracking_number'] }}</span></p>
@@ -206,7 +200,7 @@
                 <a href="{{ route('orders.show', $order->id) }}" class="text-xs font-semibold text-forest-700 hover:text-forest-900">Buka detail pesanan</a>
             </div>
             @if ($order->items->isEmpty())
-                <x-ui.empty icon="package" title="Detail item tidak tersedia" description="Respons API tidak memuat item_list untuk pesanan ini." class="py-8" />
+                <x-ui.empty icon="package" title="Detail produk tidak tersedia" description="Shopee tidak memberikan rincian produk untuk pesanan ini." class="py-8" />
             @else
                 <div class="overflow-x-auto">
                     <table class="table min-w-[680px]">

@@ -6,8 +6,8 @@
     $groups = [
         'Utama' => [
             ['label' => 'Dashboard', 'icon' => 'layout-dashboard', 'route' => 'dashboard', 'active' => request()->routeIs('dashboard')],
-            ['label' => 'Connected Stores', 'icon' => 'store', 'route' => 'shops.index', 'active' => request()->routeIs('shops.*'), 'badge' => $attention],
-            ['label' => 'Marketplace Connections', 'icon' => 'plug-zap', 'route' => 'connections.index', 'active' => request()->routeIs('connections.*') || request()->routeIs('integrations.*') || request()->routeIs('mock.consent*')],
+            ['label' => 'Toko Terhubung', 'icon' => 'store', 'route' => 'shops.index', 'active' => request()->routeIs('shops.*'), 'badge' => $attention],
+            ['label' => 'Koneksi Toko', 'icon' => 'plug-zap', 'route' => 'connections.index', 'active' => request()->routeIs('connections.*') || request()->routeIs('integrations.*') || request()->routeIs('mock.consent*')],
         ],
         'Operasional' => [
             ['label' => 'Orders', 'icon' => 'shopping-bag', 'route' => 'orders.index', 'active' => request()->routeIs('orders.*')],
@@ -17,8 +17,8 @@
             ['label' => 'Analytics', 'icon' => 'chart-column', 'route' => 'analytics.index', 'active' => request()->routeIs('analytics.*')],
         ],
         'Sistem' => [
-            ['label' => 'Sync Logs', 'icon' => 'scroll-text', 'route' => 'logs.index', 'active' => request()->routeIs('logs.*')],
-            ['label' => 'Settings', 'icon' => 'settings', 'route' => 'settings.index', 'active' => request()->routeIs('settings.*')],
+            ['label' => 'Riwayat Aktivitas', 'icon' => 'scroll-text', 'route' => 'logs.index', 'active' => request()->routeIs('logs.*')],
+            ['label' => 'Pengaturan', 'icon' => 'settings', 'route' => 'settings.index', 'active' => request()->routeIs('settings.*')],
         ],
     ];
 @endphp
@@ -73,7 +73,7 @@
                 Mode simulasi
             </div>
             <p class="mt-1.5 text-xs leading-relaxed text-forest-100/60">
-                Tersedia di non-production untuk mencoba alur OAuth. Toko simulasi selalu ditandai &ldquo;Simulasi&rdquo; dan tidak dipakai pada data Orders, Products, Inventory, Tracking, maupun Analytics.
+                Hanya untuk pengujian. Toko simulasi ditandai &ldquo;Simulasi&rdquo; dan tidak dihitung pada data pesanan, produk, stok, pengiriman, maupun analitik.
             </p>
         </div>
 

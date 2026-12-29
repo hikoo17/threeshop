@@ -2,20 +2,30 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreProductRequest;
+use App\Http\Requests\UpdateProductRequest;
 use App\Models\Product;
 use App\Models\Shop;
+use App\Services\Product\ProductCatalogService;
 use App\Support\StoreContext;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class ProductController extends Controller
 {
-    public function index(Request $request, StoreContext $context): View
+    public function __construct(
+        private readonly StoreContext $context,
+        private readonly ProductCatalogService $catalog,
+    ) {}
+
+    public function index(Request $request): View
     {
         $user = $request->user();
-        $shopIds = $context->commerceShopIds($request);
-        $selectedShop = $context->selectedShop($request);
+        $shopIds = $this->context->commerceShopIds($request);
+        $selectedShop = $this->context->selectedShop($request);
 
         $filters = [
             'q' => trim((string) $request->query('q', '')),
@@ -39,10 +49,12 @@ class ProductController extends Controller
             'total' => (clone $base)->count(),
             'active' => (clone $base)->where('status', Product::STATUS_ACTIVE)->count(),
             'inactive' => (clone $base)->where('status', Product::STATUS_INACTIVE)->count(),
+            'stock' => (int) (clone $base)->sum('stock_available'),
+            'stock_po' => (int) (clone $base)->sum('stock_po'),
         ];
 
         $query = (clone $base)
-            ->with(['shop:id,name,external_shop_id,marketplace_id,is_mock,region,currency', 'shop.marketplace:id,code,name', 'variations:id,product_id,external_model_id,name,sku,stock_available,price']);
+            ->with(['shop:id,name,external_shop_id,marketplace_id,is_mock,region,currency', 'shop.marketplace:id,code,name', 'variations:id,product_id,external_model_id,name,sku,stock_available,stock_po,price']);
 
         if ($filters['q'] !== '') {
             $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $filters['q']).'%';
@@ -74,27 +86,106 @@ class ProductController extends Controller
             'counts' => $counts,
             'shopIds' => $shopIds,
             'selectedShop' => $selectedShop,
-            'contextShops' => $context->commerceShops($request),
+            'contextShops' => $this->context->commerceShops($request),
             'lowStockThreshold' => app(\App\Services\Shopee\ShopeeInventoryService::class)->threshold($user->id),
             'filtered' => $filters['q'] !== '' || $filters['status'] !== '',
         ]);
     }
 
-    public function show(Request $request, int $product, StoreContext $context): View
+    public function create(Request $request): View
     {
-        $userId = $request->user()->id;
+        $shops = $this->formShops((int) $request->user()->id);
+        $selectedShop = $this->context->selectedShop($request);
+        $defaultShopId = $selectedShop && $shops->contains('id', $selectedShop->id)
+            ? $selectedShop->id
+            : $shops->first()?->id;
 
-        $productModel = Product::query()
-            ->ownedBy($userId)
-            ->whereHas('shop', fn (Builder $q) => $q->where('user_id', $userId)->where('is_mock', false)->whereHas('marketplace', fn ($m) => $m->where('code', 'shopee')))
-            ->with(['shop.marketplace', 'variations' => fn ($q) => $q->orderByRaw("CASE WHEN external_model_id = '0' THEN 0 ELSE 1 END")->orderBy('id')])
-            ->findOrFail($product);
+        return view('products.form', [
+            'product' => null,
+            'shops' => $shops,
+            'defaultShopId' => $defaultShopId,
+        ]);
+    }
 
+    public function store(StoreProductRequest $request): RedirectResponse
+    {
+        $product = $this->catalog->create($request->validated());
+
+        return redirect()
+            ->route('products.show', $product->id)
+            ->with('success', 'Produk "'.$product->name.'" berhasil ditambahkan.');
+    }
+
+    public function edit(Request $request, int $product): View
+    {
+        $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
+
+        return view('products.form', [
+            'product' => $productModel,
+            'shops' => $this->formShops((int) $request->user()->id),
+            'defaultShopId' => $productModel->shop_id,
+        ]);
+    }
+
+    public function update(UpdateProductRequest $request, int $product): RedirectResponse
+    {
+        $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
+        $this->catalog->update($productModel, $request->validated());
+
+        return redirect()
+            ->route('products.show', $productModel->id)
+            ->with('success', 'Produk "'.$productModel->name.'" berhasil diperbarui.');
+    }
+
+    public function destroy(Request $request, int $product): RedirectResponse
+    {
+        $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
+        $name = $productModel->name;
+        $this->catalog->delete($productModel);
+
+        return redirect()
+            ->route('products.index')
+            ->with('success', 'Produk "'.$name.'" berhasil dihapus.');
+    }
+
+    public function show(Request $request, int $product): View
+    {
+        $userId = (int) $request->user()->id;
+        $productModel = $this->findOwnedProduct($userId, $product, true);
         $threshold = app(\App\Services\Shopee\ShopeeInventoryService::class)->threshold($userId);
 
         return view('products.show', [
             'product' => $productModel,
             'lowStockThreshold' => $threshold,
         ]);
+    }
+
+    /**
+     * Toko Shopee nyata milik user yang bisa dipakai untuk produk.
+     *
+     * @return Collection<int, Shop>
+     */
+    private function formShops(int $userId): Collection
+    {
+        return Shop::query()
+            ->ownedBy($userId)
+            ->where('status', '!=', Shop::STATUS_DISCONNECTED)
+            ->where('is_mock', false)
+            ->whereHas('marketplace', fn (Builder $q) => $q->where('code', 'shopee'))
+            ->with('marketplace:id,code,name')
+            ->orderBy('name')
+            ->get();
+    }
+
+    private function findOwnedProduct(int $userId, int $productId, bool $withDetails = false): Product
+    {
+        return Product::query()
+            ->ownedBy($userId)
+            ->whereHas('shop', fn (Builder $q) => $q->where('user_id', $userId)->where('is_mock', false)->whereHas('marketplace', fn (Builder $m) => $m->where('code', 'shopee')))
+            ->when($withDetails, fn (Builder $q) => $q->with([
+                'shop.marketplace',
+                'variations' => fn ($v) => $v->orderByRaw("CASE WHEN external_model_id = '0' THEN 0 ELSE 1 END")->orderBy('id'),
+            ]))
+            ->findOrFail($productId);
     }
 }

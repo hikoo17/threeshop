@@ -26,6 +26,7 @@ class Product extends Model
         'price',
         'original_price',
         'stock_available',
+        'stock_po',
         'stock_reserved',
         'has_model',
         'status',
@@ -44,6 +45,7 @@ class Product extends Model
             'price' => 'decimal:2',
             'original_price' => 'decimal:2',
             'stock_available' => 'integer',
+            'stock_po' => 'integer',
             'stock_reserved' => 'integer',
             'has_model' => 'boolean',
             'variations_count' => 'integer',
@@ -82,6 +84,14 @@ class Product extends Model
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;
+    }
+
+    /**
+     * Produk yang ditambahkan manual dari web (bukan hasil sinkronisasi Shopee).
+     */
+    public function isLocal(): bool
+    {
+        return is_array($this->metadata) && ($this->metadata['source'] ?? null) === 'local';
     }
 
     public function statusLabel(): string

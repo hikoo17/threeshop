@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Toko')
-@section('subtitle', 'Shop Management — semua toko marketplace milik Anda')
+@section('subtitle', 'Semua toko marketplace milik Anda')
 
 @section('content')
     <div class="space-y-5">
@@ -128,11 +128,11 @@
                         </x-slot:action>
                     </x-ui.empty>
                 @else
-                    <x-ui.empty icon="store" title="Belum ada toko terhubung" description="Hubungkan toko Shopee atau TikTok Shop pertama Anda. Di environment non-production Anda juga bisa mencoba mode simulasi untuk melihat cara kerjanya.">
+                    <x-ui.empty icon="store" title="Belum ada toko terhubung" description="Hubungkan toko Shopee atau TikTok Shop pertama Anda. Jika mode simulasi tersedia, Anda juga dapat mencobanya untuk melihat cara kerjanya.">
                         <x-slot:action>
                             <a href="{{ route('connections.index') }}" class="btn btn-primary btn-sm">
                                 <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i>
-                                Buka Marketplace Connections
+                                Hubungkan Toko
                             </a>
                         </x-slot:action>
                     </x-ui.empty>
@@ -146,7 +146,7 @@
                                 <th scope="col">Marketplace</th>
                                 <th scope="col">Region</th>
                                 <th scope="col">Status</th>
-                                <th scope="col">Sinkron terakhir</th>
+                                <th scope="col">Pembaruan terakhir</th>
                                 <th scope="col" class="text-right">Aksi</th>
                             </tr>
                         </thead>
@@ -165,8 +165,8 @@
                                                         <x-ui.badge tone="mock" icon="flask-conical">Simulasi</x-ui.badge>
                                                     @endif
                                                 </div>
-                                                <p class="mono mt-0.5 text-[11px] text-ink-500">
-                                                    ID {{ $shop->external_shop_id }}@if ($shop->code) &middot; {{ $shop->code }}@endif
+                                                <p class="mt-0.5 text-[11px] text-ink-500">
+                                                    ID Toko {{ $shop->external_shop_id }}
                                                 </p>
                                             </div>
                                         </div>
@@ -181,7 +181,7 @@
                                         <p class="mt-1 truncate text-[11px] text-ink-500">{{ $shop->connection?->name }}</p>
                                     </td>
                                     <td>
-                                        <p class="mono text-xs font-medium text-ink-800">{{ $shop->region ?: '—' }}@if ($shop->currency) &middot; {{ $shop->currency }}@endif</p>
+                                        <p class="text-xs font-medium text-ink-800">{{ $shop->region ?: '—' }}@if ($shop->currency) &middot; {{ $shop->currency }}@endif</p>
                                         <p class="mt-0.5 text-[11px] text-ink-500">{{ $shop->sellerTypeLabel() }}</p>
                                     </td>
                                     <td>
@@ -205,14 +205,14 @@
                                             @if ($shop->status !== 'disconnected')
                                                 <form method="POST" action="{{ route('shops.sync', $shop->id) }}">
                                                     @csrf
-                                                    <button type="submit" class="btn btn-ghost btn-icon" title="Sinkronkan toko" aria-label="Sinkronkan {{ $shop->name }}">
+                                                    <button type="submit" class="btn btn-ghost btn-icon" title="Perbarui data toko" aria-label="Perbarui {{ $shop->name }}">
                                                         <i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i>
                                                     </button>
                                                 </form>
                                                 <form
                                                     method="POST"
                                                     action="{{ route('shops.destroy', $shop->id) }}"
-                                                    data-confirm="Toko &quot;{{ $shop->name }}&quot; akan ditandai terputus di Tutax Commerce. Disconnect bersifat lokal dan tidak mencabut otorisasi di {{ $shop->marketplace?->label() }}. Lanjutkan?"
+                                                    data-confirm="Toko &quot;{{ $shop->name }}&quot; akan diputuskan dari aplikasi ini. Izin di {{ $shop->marketplace?->label() }} tidak ikut dicabut. Lanjutkan?"
                                                     data-confirm-title="Putuskan toko ini?"
                                                     data-confirm-button="Ya, putuskan"
                                                     data-confirm-tone="danger"

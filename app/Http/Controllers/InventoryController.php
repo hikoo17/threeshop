@@ -2,8 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\UpdateVariationStockRequest;
+use App\Models\ProductVariation;
+use App\Services\Product\ProductCatalogService;
 use App\Services\Shopee\ShopeeInventoryService;
 use App\Support\StoreContext;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -48,5 +53,29 @@ class InventoryController extends Controller
             'contextShops' => $this->context->commerceShops($request),
             'filtered' => $filters['q'] !== '' || $filters['indicator'] !== '' || $filters['sort'] !== 'stock_asc',
         ]);
+    }
+
+    public function updateStock(UpdateVariationStockRequest $request, int $variation, ProductCatalogService $catalog): RedirectResponse
+    {
+        $userId = (int) $request->user()->id;
+
+        $variationModel = ProductVariation::query()
+            ->whereKey($variation)
+            ->whereHas('product', fn (Builder $q) => $q
+                ->where('user_id', $userId)
+                ->whereHas('shop', fn (Builder $s) => $s
+                    ->where('user_id', $userId)
+                    ->where('is_mock', false)
+                    ->whereHas('marketplace', fn (Builder $m) => $m->where('code', 'shopee'))))
+            ->firstOrFail();
+
+        $validated = $request->validated();
+        $catalog->updateStock(
+            $variationModel,
+            (int) $validated['stock_available'],
+            (int) $validated['stock_po'],
+        );
+
+        return back()->with('success', 'Stok berhasil diperbarui.');
     }
 }

@@ -33,7 +33,7 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="text-xl font-extrabold tracking-tight text-ink-900">{{ $module['title'] }}</h2>
                             <x-ui.badge tone="neutral" icon="compass">Fondasi modul</x-ui.badge>
-                            <x-ui.badge tone="warning" icon="circle-slash">Belum terhubung API</x-ui.badge>
+                            <x-ui.badge tone="warning" icon="circle-slash">Belum tersedia</x-ui.badge>
                         </div>
                         <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-500">{{ $module['description'] }}</p>
                         <p class="mt-3 text-xs text-ink-500">
@@ -45,7 +45,7 @@
                 <div class="flex shrink-0 flex-wrap items-center gap-2">
                     <a href="{{ route('connections.index') }}" class="btn btn-primary btn-sm">
                         <i data-lucide="plug-zap" class="h-4 w-4" aria-hidden="true"></i>
-                        Marketplace Connections
+                        Koneksi Toko
                     </a>
                     <a href="{{ route('shops.index') }}" class="btn btn-secondary btn-sm">
                         <i data-lucide="store" class="h-4 w-4" aria-hidden="true"></i>
@@ -57,11 +57,11 @@
 
         {{-- Pernyataan jujur tentang status modul --}}
         <x-ui.alert tone="info">
-            <p class="font-semibold">Halaman ini adalah fondasi modul, belum terhubung ke API {{ $module['title'] }} Shopee atau TikTok Shop.</p>
+            <p class="font-semibold">Modul {{ $module['title'] }} belum tersedia untuk toko Shopee atau TikTok Shop.</p>
             <p class="mt-1 text-[13px] leading-relaxed">
                 Tutax Commerce tidak menampilkan data pesanan, produk, stok, atau penjualan yang dibuat-buat. Data di bawah ini adalah
-                ringkasan nyata dari toko dan koneksi yang sudah Anda hubungkan. Isi modul akan tersedia setelah endpoint resmi
-                marketplace terverifikasi dan scope aplikasi disetujui.
+                ringkasan nyata dari toko dan koneksi yang sudah Anda hubungkan. Isi modul akan tersedia setelah integrasi resmi
+                marketplace siap digunakan.
             </p>
         </x-ui.alert>
 
@@ -69,7 +69,7 @@
         <section aria-label="Ringkasan data nyata">
             <div class="mb-3">
                 <h2 class="section-title">Yang sudah bisa dipantau sekarang</h2>
-                <p class="section-subtitle">Angka diambil langsung dari database untuk akun Anda.</p>
+                <p class="section-subtitle">Angka diambil langsung dari data akun Anda.</p>
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -98,7 +98,7 @@
                         <i data-lucide="refresh-cw" class="h-5 w-5" aria-hidden="true"></i>
                     </span>
                     <div class="min-w-0">
-                        <p class="eyebrow">Sinkron Terakhir</p>
+                        <p class="eyebrow">Pembaruan Terakhir</p>
                         @if ($snapshot['last_sync'])
                             <p class="mt-0.5 text-sm font-bold text-ink-900">
                                 <x-ui.datetime :value="$snapshot['last_sync']" relative />
@@ -118,9 +118,9 @@
                         <i data-lucide="scroll-text" class="h-5 w-5" aria-hidden="true"></i>
                     </span>
                     <div class="min-w-0">
-                        <p class="eyebrow">Log Hari Ini</p>
+                        <p class="eyebrow">Aktivitas Hari Ini</p>
                         <p class="mt-0.5 text-2xl font-extrabold tracking-tight text-ink-900">{{ $snapshot['logs_today'] }}</p>
-                        <a href="{{ route('logs.index') }}" class="text-[11px] font-semibold text-forest-700 hover:text-forest-900">Buka Sync Logs</a>
+                        <a href="{{ route('logs.index') }}" class="text-[11px] font-semibold text-forest-700 hover:text-forest-900">Buka Riwayat Aktivitas</a>
                     </div>
                 </div>
             </div>
@@ -132,7 +132,7 @@
                 <div class="flex items-center justify-between gap-2 border-b border-ink-200/70 px-5 py-4 sm:px-6">
                     <div>
                         <h2 class="section-title">Rencana isi modul {{ $module['title'] }}</h2>
-                        <p class="section-subtitle">Fitur yang akan dibangun di atas fondasi ini.</p>
+                        <p class="section-subtitle">Fitur yang direncanakan untuk modul ini.</p>
                     </div>
                     <x-ui.badge tone="neutral" icon="sparkles">Roadmap</x-ui.badge>
                 </div>
@@ -153,8 +153,8 @@
                     <p class="flex items-start gap-2 text-xs leading-relaxed text-ink-500">
                         <i data-lucide="info" class="mt-0.5 h-4 w-4 shrink-0 text-ink-400" aria-hidden="true"></i>
                         <span>
-                            Penarikan data hanya akan diaktifkan setelah endpoint resmi terverifikasi dan tercatat di dokumentasi integrasi.
-                            Sampai saat itu, modul ini tidak menjalankan job sinkronisasi {{ strtolower($module['title']) }} dan tidak menyimpan data contoh.
+                            Pengambilan data untuk modul ini akan diaktifkan setelah integrasi resmi marketplace siap.
+                            Sampai saat itu, modul ini tidak menampilkan data contoh dan tidak mengambil data {{ strtolower($module['title']) }}.
                         </span>
                     </p>
                 </div>
@@ -193,12 +193,12 @@
                 <section class="card card-pad">
                     <h2 class="section-title">Sambil menunggu</h2>
                     <p class="mt-1 text-sm leading-relaxed text-ink-500">
-                        Semua yang sudah berfungsi penuh bisa Anda pakai sekarang: koneksi OAuth, manajemen toko, refresh token, sinkronisasi toko, dan audit log.
+                        Semua yang sudah berfungsi penuh bisa Anda pakai sekarang: koneksi toko, manajemen toko, pembaruan otomatis, pembaruan data, dan riwayat aktivitas.
                     </p>
                     <div class="mt-4 flex flex-col gap-2">
                         <a href="{{ route('connections.index') }}" class="btn btn-primary btn-sm justify-center">
                             <i data-lucide="plug-zap" class="h-4 w-4" aria-hidden="true"></i>
-                            Buka Marketplace Connections
+                            Hubungkan Toko
                         </a>
                         <a href="{{ route('shops.index') }}" class="btn btn-secondary btn-sm justify-center">
                             <i data-lucide="store" class="h-4 w-4" aria-hidden="true"></i>
@@ -206,7 +206,7 @@
                         </a>
                         <a href="{{ route('logs.index') }}" class="btn btn-ghost btn-sm justify-center">
                             <i data-lucide="scroll-text" class="h-4 w-4" aria-hidden="true"></i>
-                            Lihat Sync Logs
+                            Lihat Riwayat Aktivitas
                         </a>
                     </div>
                 </section>

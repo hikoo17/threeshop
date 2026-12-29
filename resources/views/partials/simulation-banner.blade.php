@@ -15,11 +15,7 @@
                     @if ($simulationNotice['products'] > 0)
                         dan <strong>{{ number_format($simulationNotice['products'], 0, ',', '.') }}</strong> produk simulasi lokal
                     @endif
-                    tersimpan untuk pengujian alur (bukan hasil sinkronisasi Shopee Order API). Produk nyata tetap ditarik melalui API.
-                </p>
-                <p class="mt-1 text-amber-900/80">
-                    Hapus data simulasi:
-                    <code class="rounded-md bg-white/80 px-1.5 py-0.5 font-mono text-[12px] text-amber-950 ring-1 ring-inset ring-amber-600/15">php artisan tutax:simulate --clear</code>
+                    tersimpan untuk pengujian alur (bukan data asli dari Shopee). Data toko nyata tetap diambil dari Shopee.
                 </p>
             </div>
         </div>

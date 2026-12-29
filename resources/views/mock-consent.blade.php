@@ -1,6 +1,6 @@
 @extends('layouts.guest')
 
-@section('title', 'Otorisasi Simulasi '.$label)
+@section('title', 'Simulasi Koneksi '.$label)
 
 @section('content')
     @php
@@ -25,8 +25,8 @@
             <div class="min-w-0 text-xs leading-relaxed">
                 <p class="text-[13px] font-bold">Mode simulasi &mdash; bukan koneksi nyata</p>
                 <p class="mt-1 text-violet-900/80">
-                    Halaman ini menggantikan layar otorisasi {{ $label }} untuk pengembangan. Tidak ada permintaan yang dikirim ke
-                    {{ $label }}. Toko dan token yang dibuat hanyalah data simulasi yang disimpan di database lokal Anda.
+                    Halaman ini menggantikan halaman izin {{ $label }} untuk pengujian. Tidak ada data yang dikirim ke
+                    {{ $label }}. Toko dan data yang dibuat hanyalah simulasi yang disimpan di aplikasi ini.
                 </p>
             </div>
         </div>
@@ -39,20 +39,20 @@
                 <i data-lucide="{{ $marketIcon }}" class="h-6 w-6" aria-hidden="true"></i>
             </span>
             <div class="min-w-0">
-                <p class="eyebrow">Otorisasi simulasi</p>
+                <p class="eyebrow">Simulasi koneksi</p>
                 <h1 class="mt-0.5 text-xl font-extrabold tracking-tight text-ink-900 sm:text-2xl">{{ $label }}</h1>
             </div>
         </div>
         <p class="mt-4 text-sm leading-relaxed text-ink-500">
-            Pilih toko simulasi yang akan dihubungkan ke akun Tutax Commerce Anda. Setelah disetujui, alur berlanjut ke callback
-            internal dan koneksi simulasi disimpan seperti koneksi nyata.
+            Pilih toko simulasi yang akan dihubungkan ke akun Tutax Commerce Anda. Setelah disetujui, toko simulasi akan
+            tersimpan dan dikelola seperti toko lainnya.
         </p>
     </div>
 
     {{-- Detail sesi --}}
     <dl class="mt-5 grid gap-3 rounded-2xl border border-ink-200/70 bg-white p-4 text-xs shadow-xs">
         <div class="flex items-start justify-between gap-4">
-            <dt class="text-ink-500">Akun yang mengotorisasi</dt>
+            <dt class="text-ink-500">Akun yang menyetujui</dt>
             <dd class="text-right font-semibold text-ink-900">{{ $accountName }}</dd>
         </div>
         <div class="flex items-start justify-between gap-4">
@@ -67,8 +67,8 @@
             </dd>
         </div>
         <div class="flex items-start justify-between gap-4">
-            <dt class="shrink-0 text-ink-500">State OAuth</dt>
-            <dd class="mono min-w-0 break-all text-right text-[11px] font-medium text-ink-700" title="Nilai state hanya dikirim ke halaman ini dan callback internal">{{ \Illuminate\Support\Str::limit($rawState, 26, '…') }}</dd>
+            <dt class="shrink-0 text-ink-500">Kode Sesi</dt>
+            <dd class="min-w-0 break-all text-right text-[11px] font-medium text-ink-700">{{ \Illuminate\Support\Str::limit($rawState, 18, '…') }}</dd>
         </div>
     </dl>
 
@@ -102,11 +102,10 @@
                                 <span class="text-sm font-semibold text-ink-900">{{ $shop['name'] }}</span>
                                 <x-ui.badge tone="mock">Simulasi</x-ui.badge>
                             </span>
-                            <span class="mono mt-1 block text-[11px] text-ink-500">{{ $shop['code'] }} &middot; {{ $sellerLabels[$shop['seller_type']] ?? $shop['seller_type'] }}</span>
+                            <span class="mt-1 block text-[11px] text-ink-500">{{ $shop['code'] }} &middot; {{ $sellerLabels[$shop['seller_type']] ?? $shop['seller_type'] }}</span>
                         </span>
                         <span class="shrink-0 text-right">
-                            <span class="mono block text-xs font-semibold text-ink-800">{{ $shop['region'] }} &middot; {{ $shop['currency'] }}</span>
-                            <span class="mt-0.5 block text-[11px] text-ink-500">Regional</span>
+                            <span class="block text-xs font-semibold text-ink-800">{{ $shop['region'] }} &middot; {{ $shop['currency'] }}</span>
                         </span>
                     </label>
                 @endforeach
@@ -128,13 +127,13 @@
                 <span class="btn-label">Setujui &amp; hubungkan toko simulasi</span>
             </button>
             <a href="{{ route('connections.index') }}" class="btn btn-ghost w-full" data-no-progress>
-                Batalkan, kembali ke Marketplace Connections
+                Batalkan, kembali ke Koneksi Toko
             </a>
         </div>
     </form>
 
     <p class="mt-6 flex items-start gap-2 text-xs leading-relaxed text-ink-500">
         <i data-lucide="shield-check" class="mt-0.5 h-4 w-4 shrink-0 text-forest-600" aria-hidden="true"></i>
-        <span>State OAuth sekali pakai, terikat pada akun Anda, dan kedaluwarsa otomatis. Menutup halaman ini tidak menghubungkan toko apa pun.</span>
+        <span>Kode sesi hanya berlaku sekali, terikat pada akun Anda, dan kedaluwarsa otomatis. Menutup halaman ini tidak menghubungkan toko apa pun.</span>
     </p>
 @endsection

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Inventory')
-@section('subtitle', 'Monitoring stok per varian/model dari snapshot Product API — hanya baca')
+@section('subtitle', 'Pantau stok asli dan stok PO setiap produk di semua toko Shopee')
 
 @php
     use App\Services\Shopee\ShopeeInventoryService;
@@ -11,36 +11,56 @@
     $indicatorTones = [
         ShopeeInventoryService::INDICATOR_IN => ['badge' => 'success', 'dot' => 'bg-emerald-500'],
         ShopeeInventoryService::INDICATOR_LOW => ['badge' => 'warning', 'dot' => 'bg-amber-500'],
+        ShopeeInventoryService::INDICATOR_PRE_ORDER => ['badge' => 'info', 'dot' => 'bg-sky-500'],
         ShopeeInventoryService::INDICATOR_OUT => ['badge' => 'danger', 'dot' => 'bg-red-500'],
     ];
     $indicatorCards = [
-        ['key' => ShopeeInventoryService::INDICATOR_IN, 'label' => 'In Stock', 'value' => $summary['in_stock'], 'icon' => 'circle-check', 'tile' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/10'],
-        ['key' => ShopeeInventoryService::INDICATOR_LOW, 'label' => 'Low Stock', 'value' => $summary['low_stock'], 'icon' => 'triangle-alert', 'tile' => 'bg-amber-50 text-amber-700 ring-amber-600/10'],
-        ['key' => ShopeeInventoryService::INDICATOR_OUT, 'label' => 'Out of Stock', 'value' => $summary['out_of_stock'], 'icon' => 'circle-alert', 'tile' => 'bg-red-50 text-red-700 ring-red-600/10'],
+        ['key' => ShopeeInventoryService::INDICATOR_IN, 'label' => 'Tersedia', 'value' => $summary['in_stock'], 'icon' => 'circle-check', 'tile' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/10', 'hint' => 'Stok asli > '.$threshold],
+        ['key' => ShopeeInventoryService::INDICATOR_LOW, 'label' => 'Stok Menipis', 'value' => $summary['low_stock'], 'icon' => 'triangle-alert', 'tile' => 'bg-amber-50 text-amber-700 ring-amber-600/10', 'hint' => 'Stok asli 1–'.$threshold],
+        ['key' => ShopeeInventoryService::INDICATOR_PRE_ORDER, 'label' => 'Pre-Order', 'value' => $summary['pre_order'], 'icon' => 'clock', 'tile' => 'bg-sky-50 text-sky-700 ring-sky-600/10', 'hint' => 'Stok asli 0, stok PO tersedia'],
+        ['key' => ShopeeInventoryService::INDICATOR_OUT, 'label' => 'Stok Habis', 'value' => $summary['out_of_stock'], 'icon' => 'circle-alert', 'tile' => 'bg-red-50 text-red-700 ring-red-600/10', 'hint' => 'Stok asli & PO 0'],
     ];
 @endphp
 
 @section('content')
-    <div class="space-y-5">
+    <div
+        class="space-y-5"
+        x-data="{
+            stockModal: false,
+            stockAction: '',
+            stockProduct: '',
+            stockVariant: '',
+            stockAvailable: 0,
+            stockPo: 0,
+            openStock(payload) {
+                this.stockAction = payload.action;
+                this.stockProduct = payload.product;
+                this.stockVariant = payload.variant;
+                this.stockAvailable = payload.available;
+                this.stockPo = payload.po;
+                this.stockModal = true;
+            },
+        }"
+    >
         @if ($shopIds === [])
             <x-ui.alert tone="warning">
                 @if ($selectedShop)
-                    Toko <span class="font-semibold">{{ $selectedShop->name }}</span> {{ $selectedShop->is_mock ? 'adalah toko simulasi' : 'bukan toko Shopee' }}. Inventory hanya menampilkan stok dari toko Shopee nyata.
+                    Toko <span class="font-semibold">{{ $selectedShop->name }}</span> {{ $selectedShop->is_mock ? 'adalah toko simulasi' : 'bukan toko Shopee' }}. Halaman ini hanya menampilkan stok dari toko Shopee nyata.
                     <a href="{{ route('inventory.index', ['shop' => 'all']) }}" class="font-semibold underline">Tampilkan semua toko Shopee</a>.
                 @else
-                    Belum ada toko Shopee nyata yang terhubung. <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan akun Shopee</a> lalu jalankan sinkronisasi.
+                    Belum ada toko Shopee nyata yang terhubung. <a href="{{ route('connections.index') }}" class="font-semibold underline">Hubungkan akun Shopee</a> untuk mulai mengelola stok.
                 @endif
             </x-ui.alert>
         @endif
 
         {{-- Ringkasan stok --}}
-        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan inventory">
+        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Ringkasan inventory">
             <div class="card flex items-center gap-4 p-4 sm:p-5">
                 <span class="icon-tile bg-forest-50 text-forest-700 ring-1 ring-inset ring-forest-600/10"><i data-lucide="warehouse" class="h-5 w-5" aria-hidden="true"></i></span>
                 <div class="min-w-0">
-                    <p class="eyebrow">Total Available Stock</p>
+                    <p class="eyebrow">Total Stok Asli</p>
                     <p class="mt-0.5 text-2xl font-extrabold tracking-tight text-ink-900">{{ $fmtCount($summary['total_stock']) }}</p>
-                    <p class="mt-1 text-[11px] text-ink-500">Σ stok varian &middot; {{ $fmtCount($summary['total_variations']) }} varian dari {{ $fmtCount($summary['products']) }} produk</p>
+                    <p class="mt-1 text-[11px] text-ink-500">Stok PO {{ $fmtCount($summary['total_stock_po']) }} &middot; {{ $fmtCount($summary['total_variations']) }} varian</p>
                 </div>
             </div>
             @foreach ($indicatorCards as $card)
@@ -49,31 +69,24 @@
                     <div class="min-w-0">
                         <p class="eyebrow">{{ $card['label'] }}</p>
                         <p class="mt-0.5 text-2xl font-extrabold tracking-tight text-ink-900">{{ $fmtCount($card['value']) }}</p>
-                        <p class="mt-1 text-[11px] text-ink-500">
-                            @if ($card['key'] === ShopeeInventoryService::INDICATOR_IN)
-                                Stok &gt; {{ $threshold }}
-                            @elseif ($card['key'] === ShopeeInventoryService::INDICATOR_LOW)
-                                Stok 1 – {{ $threshold }}
-                            @else
-                                Stok 0
-                            @endif
-                        </p>
+                        <p class="mt-1 text-[11px] text-ink-500">{{ $card['hint'] }}</p>
                     </div>
                 </a>
             @endforeach
         </section>
 
         <x-ui.alert tone="info">
-            Stok dihitung dari <span class="font-semibold">actual variation/model stock</span> (<span class="mono">product_variations</span>). Produk tanpa variasi disimpan sebagai satu model default <span class="mono">"0"</span>, sehingga stok induk tidak pernah dijumlahkan bersama stok varian. Mode inventory ini <span class="font-semibold">read-only</span> — aplikasi tidak mengubah stok di Shopee.
-            Ambang low stock saat ini: <span class="font-semibold">{{ $threshold }}</span> unit.
-            <a href="{{ route('settings.index') }}#inventory-settings" class="font-semibold underline">Ubah ambang di Settings</a>.
+            <span class="font-semibold">Stok Asli</span> adalah barang siap kirim. <span class="font-semibold">Stok PO</span> adalah stok pre-order dan boleh diisi berapa pun. Jika Stok Asli habis tetapi Stok PO masih ada, status stok menjadi <span class="font-semibold">Pre-Order</span>.
+            Untuk produk Shopee, tombol Refresh dari Shopee memperbarui stok asli, sedangkan stok PO tetap tersimpan.
+            Batas stok menipis saat ini: <span class="font-semibold">{{ $threshold }}</span> unit.
+            <a href="{{ route('settings.index') }}#inventory-settings" class="font-semibold underline">Ubah di Settings</a>.
         </x-ui.alert>
 
         {{-- Filter --}}
         <section class="card px-5 py-4 sm:px-6">
             <form method="GET" action="{{ route('inventory.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
                 <div class="lg:col-span-4">
-                    <label for="inventory-search" class="label">Cari produk / SKU / Product ID</label>
+                    <label for="inventory-search" class="label">Cari produk / SKU / kode</label>
                     <div class="relative">
                         <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true"></i>
                         <input id="inventory-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="mis. Kaos Polos atau SKU-001" class="input pl-9">
@@ -100,9 +113,9 @@
                 <div class="lg:col-span-2">
                     <label for="inventory-sort" class="label">Urutkan</label>
                     <select id="inventory-sort" name="sort" class="input">
-                        <option value="stock_asc" @selected($filters['sort'] === 'stock_asc')>Stok terendah</option>
-                        <option value="stock_desc" @selected($filters['sort'] === 'stock_desc')>Stok tertinggi</option>
-                        <option value="name_asc" @selected($filters['sort'] === 'name_asc')>Nama produk A–Z</option>
+                        <option value="stock_asc" @selected($filters['sort'] === 'stock_asc')>Stok asli terendah</option>
+                        <option value="stock_desc" @selected($filters['sort'] === 'stock_desc')>Stok asli tertinggi</option>
+                        <option value="name_asc" @selected($filters['sort'] === 'name_asc')>Nama produk A-Z</option>
                         <option value="updated_desc" @selected($filters['sort'] === 'updated_desc')>Terakhir diperbarui</option>
                     </select>
                 </div>
@@ -131,14 +144,18 @@
                         @if ($variations->total() > 0) &middot; halaman {{ $variations->currentPage() }} dari {{ $variations->lastPage() }} @endif
                     </p>
                 </div>
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <x-ui.badge tone="amber" icon="triangle-alert">Low stock ≤ {{ $threshold }}</x-ui.badge>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-ui.badge tone="amber" icon="triangle-alert">Stok menipis &le; {{ $threshold }}</x-ui.badge>
+                    <a href="{{ route('products.create') }}" class="btn btn-primary btn-sm">
+                        <i data-lucide="plus" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        Tambah Produk
+                    </a>
                     <form method="POST" action="{{ route('sync.run') }}">
                         @csrf
                         <input type="hidden" name="shop_id" value="{{ $selectedShop?->id ?? 'all' }}">
                         <button type="submit" class="btn btn-secondary btn-sm">
                             <i data-lucide="refresh-cw" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                            Refresh stok
+                            Refresh dari Shopee
                         </button>
                     </form>
                 </div>
@@ -147,40 +164,44 @@
             @if ($variations->isEmpty())
                 <x-ui.empty
                     icon="warehouse"
-                    :title="$filtered ? 'Tidak ada varian yang cocok' : 'Belum ada data stok tersinkron'"
-                    :description="$filtered ? 'Coba ubah kata kunci, status stok, atau toko.' : ($shopIds === [] ? 'Hubungkan toko Shopee nyata lalu jalankan sinkronisasi.' : 'Stok per varian muncul setelah sinkronisasi produk Shopee (get_item_base_info + get_model_list) selesai. Akun Sandbox tanpa produk akan menampilkan keadaan kosong ini.')"
+                    :title="$filtered ? 'Tidak ada varian yang cocok' : 'Belum ada data stok'"
+                    :description="$filtered ? 'Coba ubah kata kunci, status stok, atau toko.' : ($shopIds === [] ? 'Hubungkan toko Shopee nyata terlebih dahulu.' : 'Tambahkan produk atau jalankan Refresh dari Shopee untuk menarik data stok.')"
                 >
                     <x-slot:action>
                         @if ($filtered)
                             <a href="{{ route('inventory.index') }}" class="btn btn-secondary">Reset filter</a>
                         @else
+                            <a href="{{ route('products.create') }}" class="btn btn-primary">Tambah Produk</a>
                             <a href="{{ route('products.index') }}" class="btn btn-secondary">Lihat Products</a>
-                            <a href="{{ route('logs.index') }}" class="btn btn-secondary">Sync Logs</a>
                         @endif
                     </x-slot:action>
                 </x-ui.empty>
             @else
                 <div class="overflow-x-auto">
-                    <table class="table min-w-[1120px]">
+                    <table class="table min-w-[1280px]">
                         <thead>
                             <tr>
-                                <th scope="col">Product</th>
-                                <th scope="col">Variation / Model</th>
+                                <th scope="col">Produk</th>
+                                <th scope="col">Variasi</th>
                                 <th scope="col">SKU</th>
-                                <th scope="col">Store</th>
-                                <th scope="col" class="text-right">Price</th>
-                                <th scope="col" class="text-right">Stock</th>
-                                <th scope="col">Inventory Status</th>
-                                <th scope="col" class="text-right">Action</th>
+                                <th scope="col">Toko</th>
+                                <th scope="col" class="text-right">Harga</th>
+                                <th scope="col" class="text-right">Stok Asli</th>
+                                <th scope="col" class="text-right">Stok PO</th>
+                                <th scope="col">Status</th>
+                                <th scope="col" class="text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-ink-100 bg-white">
                             @foreach ($variations as $variation)
                                 @php
                                     $product = $variation->product;
-                                    $indicator = ShopeeInventoryService::indicator((int) $variation->stock_available, $threshold);
+                                    $available = (int) $variation->stock_available;
+                                    $po = (int) $variation->stock_po;
+                                    $indicator = ShopeeInventoryService::indicator($available, $threshold, $po);
                                     $tone = $indicatorTones[$indicator] ?? $indicatorTones[ShopeeInventoryService::INDICATOR_IN];
                                     $options = is_array($variation->options) ? $variation->options : [];
+                                    $variantLabel = $variation->name ?: ($variation->isDefault() ? 'Default' : 'Varian');
                                 @endphp
                                 <tr>
                                     <td>
@@ -193,7 +214,7 @@
                                             <div class="min-w-0">
                                                 @if ($product)
                                                     <a href="{{ route('products.show', $product->id) }}" class="line-clamp-2 max-w-[230px] text-[13px] font-semibold text-ink-900 hover:text-forest-700">{{ $product->name }}</a>
-                                                    <p class="mt-0.5 text-[11px] text-ink-500">Item ID <span class="mono">{{ $product->external_item_id }}</span></p>
+                                                    <p class="mt-0.5 text-[11px] text-ink-500">Kode {{ $product->external_item_id }}</p>
                                                 @else
                                                     <span class="text-xs text-ink-400">Produk tidak tersedia</span>
                                                 @endif
@@ -201,11 +222,9 @@
                                         </div>
                                     </td>
                                     <td>
-                                        <p class="max-w-[170px] truncate text-xs font-medium text-ink-900">{{ $variation->name ?: ($variation->isDefault() ? 'Default (tanpa variasi)' : 'Varian') }}</p>
+                                        <p class="max-w-[170px] truncate text-xs font-medium text-ink-900">{{ $variantLabel }}</p>
                                         @if ($variation->isDefault())
-                                            <p class="mt-0.5 text-[10px] text-ink-400">Model default · stok tingkat produk</p>
-                                        @else
-                                            <p class="mt-0.5 text-[10px] text-ink-400">Model ID <span class="mono">{{ $variation->external_model_id }}</span></p>
+                                            <p class="mt-0.5 text-[10px] text-ink-400">Tanpa variasi</p>
                                         @endif
                                         @if ($options !== [])
                                             <p class="mt-0.5 max-w-[190px] truncate text-[11px] text-ink-500">
@@ -213,29 +232,40 @@
                                             </p>
                                         @endif
                                     </td>
-                                    <td class="mono text-xs text-ink-700">{{ $variation->sku ?: ($product?->sku ?: '—') }}</td>
+                                    <td class="text-xs text-ink-700">{{ $variation->sku ?: ($product?->sku ?: '—') }}</td>
                                     <td>
-                                        <p class="max-w-[140px] truncate text-xs font-semibold text-ink-900">{{ $variation->shop?->name ?? '—' }}</p>
-                                        <p class="mono text-[11px] text-ink-500">{{ $variation->shop?->external_shop_id }}</p>
+                                        <p class="max-w-[150px] truncate text-xs font-semibold text-ink-900">{{ $variation->shop?->name ?? '—' }}</p>
                                     </td>
                                     <td class="text-right text-xs font-semibold text-ink-900">{{ $fmt($variation->price, $product?->currency) }}</td>
                                     <td class="text-right">
-                                        <span class="text-sm font-bold {{ $indicator === ShopeeInventoryService::INDICATOR_OUT ? 'text-red-700' : ($indicator === ShopeeInventoryService::INDICATOR_LOW ? 'text-amber-700' : 'text-ink-900') }}">{{ $fmtCount($variation->stock_available) }}</span>
+                                        <span class="text-sm font-bold {{ $available <= 0 ? ($po > 0 ? 'text-sky-700' : 'text-red-700') : ($indicator === ShopeeInventoryService::INDICATOR_LOW ? 'text-amber-700' : 'text-ink-900') }}">{{ $fmtCount($available) }}</span>
                                         @if ($variation->stock_reserved > 0)
-                                            <p class="mt-0.5 text-[10px] text-ink-400">{{ $fmtCount($variation->stock_reserved) }} reserved</p>
+                                            <p class="mt-0.5 text-[10px] text-ink-400">{{ $fmtCount($variation->stock_reserved) }} sedang dipesan</p>
                                         @endif
+                                    </td>
+                                    <td class="text-right">
+                                        <span class="text-sm font-bold {{ $po > 0 ? 'text-sky-700' : 'text-ink-300' }}">{{ $fmtCount($po) }}</span>
                                     </td>
                                     <td>
                                         <x-ui.badge :tone="$tone['badge']" dot>{{ $indicatorLabels[$indicator] ?? $indicator }}</x-ui.badge>
                                     </td>
                                     <td class="text-right">
-                                        @if ($product)
-                                            <a href="{{ route('products.show', $product->id) }}" class="btn btn-secondary btn-sm">
-                                                Detail <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                                            </a>
-                                        @else
-                                            <span class="text-[11px] text-ink-400">—</span>
-                                        @endif
+                                        <div class="flex items-center justify-end gap-1">
+                                            <button
+                                                type="button"
+                                                class="btn btn-secondary btn-sm"
+                                                @click="openStock({{ \Illuminate\Support\Js::from([
+                                                    'action' => route('inventory.stock.update', $variation->id),
+                                                    'product' => $product?->name ?? 'Produk',
+                                                    'variant' => $variantLabel,
+                                                    'available' => $available,
+                                                    'po' => $po,
+                                                ]) }})"
+                                            >
+                                                <i data-lucide="pencil" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                                                Atur Stok
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
@@ -248,9 +278,51 @@
             @endif
         </section>
 
-        <p class="text-[11px] leading-relaxed text-ink-500">
-            Sumber stok: <span class="mono">stock_info_v2.seller_stock[].stock</span> pada <span class="mono">get_item_base_info</span> / <span class="mono">get_model_list</span>.
-            Inventory bersifat read-only; tidak ada perubahan stok yang dikirim ke Shopee.
-        </p>
+        {{-- Modal atur stok --}}
+        <div
+            x-show="stockModal"
+            x-cloak
+            x-transition.opacity.duration.150ms
+            class="fixed inset-0 z-[95] flex items-center justify-center bg-forest-950/55 p-4 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="stock-modal-title"
+            @click.self="stockModal = false"
+            @keydown.escape.window="stockModal = false"
+        >
+            <div class="w-full max-w-md rounded-2xl border border-ink-200/70 bg-white p-6 shadow-pop" @click.stop>
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2 id="stock-modal-title" class="text-base font-semibold text-ink-900">Atur Stok</h2>
+                        <p class="mt-1 truncate text-xs text-ink-500" x-text="stockProduct + ' · ' + stockVariant"></p>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-icon -mr-1 -mt-1" @click="stockModal = false" aria-label="Tutup">
+                        <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <form method="POST" :action="stockAction" class="mt-5 space-y-4">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label for="modal-stock-available" class="label">Stok Asli</label>
+                        <input id="modal-stock-available" name="stock_available" type="number" min="0" step="1" required x-model.number="stockAvailable" class="input">
+                        <p class="mt-1 text-[11px] text-ink-500">Barang siap kirim.</p>
+                    </div>
+                    <div>
+                        <label for="modal-stock-po" class="label">Stok PO</label>
+                        <input id="modal-stock-po" name="stock_po" type="number" min="0" step="1" required x-model.number="stockPo" class="input">
+                        <p class="mt-1 text-[11px] text-ink-500">Stok pre-order, boleh diisi berapa pun.</p>
+                    </div>
+                    <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+                        <button type="button" class="btn btn-secondary" @click="stockModal = false">Batal</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i data-lucide="save" class="h-4 w-4" aria-hidden="true"></i>
+                            <span class="btn-label">Simpan Stok</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 @endsection

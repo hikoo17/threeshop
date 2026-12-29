@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Sync Logs')
-@section('subtitle', 'Jejak audit koneksi OAuth, refresh token, sinkronisasi, dan disconnect')
+@section('title', 'Riwayat Aktivitas')
+@section('subtitle', 'Riwayat aktivitas koneksi toko dan pembaruan data')
 
 @section('content')
     @php
@@ -51,7 +51,7 @@
                         <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-ink-400">
                             <i data-lucide="search" class="h-[18px] w-[18px]" aria-hidden="true"></i>
                         </span>
-                        <input id="log-q" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Contoh: invalid_state, token, sinkronisasi" class="input pl-10">
+                        <input id="log-q" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Contoh: koneksi, pembaruan, stok" class="input pl-10">
                     </div>
                 </div>
                 <div class="lg:col-span-2">
@@ -98,7 +98,7 @@
                         @endif
                     </p>
                 </div>
-                <x-ui.badge tone="forest" icon="shield-check">Konteks log dibersihkan dari token &amp; secret</x-ui.badge>
+                <x-ui.badge tone="forest" icon="shield-check">Informasi rahasia tidak ditampilkan di log</x-ui.badge>
             </div>
 
             @if ($logs->isEmpty())
@@ -112,11 +112,11 @@
                         </x-slot:action>
                     </x-ui.empty>
                 @else
-                    <x-ui.empty icon="scroll-text" title="Belum ada aktivitas tercatat" description="Begitu Anda menghubungkan toko atau menjalankan sinkronisasi, setiap langkahnya akan muncul di sini.">
+                    <x-ui.empty icon="scroll-text" title="Belum ada aktivitas tercatat" description="Setelah Anda menghubungkan toko atau memperbarui data, setiap langkahnya akan tercatat di sini.">
                         <x-slot:action>
                             <a href="{{ route('connections.index') }}" class="btn btn-primary btn-sm">
                                 <i data-lucide="plug-zap" class="h-4 w-4" aria-hidden="true"></i>
-                                Buka Marketplace Connections
+                                Hubungkan Toko
                             </a>
                         </x-slot:action>
                     </x-ui.empty>
@@ -169,7 +169,7 @@
                                                     <span>Kode: <span class="mono font-medium text-ink-700">{{ $log->error_code }}</span></span>
                                                 @endif
                                                 @if ($log->request_id)
-                                                    <span>Request ID: <span class="mono font-medium text-ink-700">{{ \Illuminate\Support\Str::limit($log->request_id, 28) }}</span></span>
+                                                    <span>ID Permintaan: <span class="font-medium text-ink-700">{{ \Illuminate\Support\Str::limit($log->request_id, 28) }}</span></span>
                                                 @endif
                                             </p>
                                         @endif

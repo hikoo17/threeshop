@@ -55,9 +55,9 @@
                 <form method="POST" action="{{ route('sync.run') }}">
                     @csrf
                     <input type="hidden" name="shop_id" value="{{ $selectedId ?? 'all' }}">
-                    <button type="submit" class="btn btn-secondary btn-sm" title="Jadwalkan sinkronisasi data dari Shopee Open Platform">
+                    <button type="submit" class="btn btn-secondary btn-sm" title="Jadwalkan pembaruan data dari Shopee">
                         <i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i>
-                        <span class="hidden lg:inline">Sync</span>
+                        <span class="hidden lg:inline">Perbarui</span>
                     </button>
                 </form>
             @endif
@@ -114,15 +114,15 @@
                     <div class="py-1">
                         <a href="{{ route('settings.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900" role="menuitem">
                             <i data-lucide="settings" class="h-4 w-4 text-ink-400" aria-hidden="true"></i>
-                            Settings
+                            Pengaturan
                         </a>
                         <a href="{{ route('logs.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900" role="menuitem">
                             <i data-lucide="scroll-text" class="h-4 w-4 text-ink-400" aria-hidden="true"></i>
-                            Sync Logs
+                            Riwayat Aktivitas
                         </a>
                         <a href="{{ route('connections.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900" role="menuitem">
                             <i data-lucide="plug-zap" class="h-4 w-4 text-ink-400" aria-hidden="true"></i>
-                            Marketplace Connections
+                            Koneksi Toko
                         </a>
                     </div>
                     <div class="border-t border-ink-100 pt-1">

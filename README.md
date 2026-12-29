@@ -35,8 +35,8 @@ Sistem manajemen multi-toko untuk **Shopee Open Platform API** (dan kerangka int
 - **Dashboard** — Order Statistics (Total, Pending, Unpaid, Ready to Ship, Shipping, Completed, Cancelled, Return/Refund), Sales Statistics (Total Revenue, Total Sales, Total Items Sold, AOV), Product Statistics (Total, Active, Inactive, Total Variations, Total Stock, Low Stock, Out of Stock), grafik penjualan per tanggal, grafik order per status, produk terlaris, aktivitas order terbaru, dan ringkasan performa per toko.
 - **Orders** — daftar semua toko nyata, filter toko/status/tanggal, pencarian Order SN/buyer, sorting, pagination; halaman detail berisi pembeli, produk, SKU & variasi, harga, qty, total bayar, status, pengiriman, resi, dan metadata API.
 - **Tracking** — pesanan dengan info pengiriman dari Logistics API: resi, kurir, status pengiriman ter-normalisasi, waktu, dan peristiwa tracking. Status tidak pernah dikarang: hanya dipetakan dari nilai `logistics_status` API.
-- **Products** — daftar produk semua toko nyata, filter toko/status, pencarian nama/SKU, pagination; halaman detail berisi info produk, deskripsi, kategori, harga, variasi/model, SKU, stok per variasi, status listing, dan gambar.
-- **Inventory** — total stok, stok per produk & variasi (read-only monitoring), alert Low Stock & Out of Stock, filter toko/indikator, pencarian, threshold low stock yang dapat diatur di Settings (`PUT /settings/inventory`). Stok selalu dihitung dari `product_variations` sehingga stok induk tidak pernah dijumlahkan dengan stok varian.
+- **Products** — daftar produk semua toko nyata, filter toko/status, pencarian nama/SKU, pagination; **tambah, ubah, dan hapus produk langsung dari web** (`/products/create`, `/products/{product}/edit`) lengkap dengan varian, harga coret, deskripsi, kategori, status, dan unggah gambar (JPG/PNG/WEBP maks. 2 MB). Halaman detail berisi info produk, harga, variasi/model, SKU, stok asli & stok PO per variasi, status listing, dan gambar. Produk baru disimpan lokal sebagai produk milik toko Shopee nyata (`external_item_id` berawalan `LOCAL-`, `metadata.source = local`) dan tidak dibuat di Shopee. Produk hasil sinkronisasi Shopee juga bisa diubah/dihapus di aplikasi; perlu diketahui sinkronisasi berikutnya dapat memperbarui kembali data produk dari Shopee. Menghapus produk hanya menghapus salinan di aplikasi, bukan di Shopee.
+- **Inventory** — total stok asli, total stok PO, ringkasan status (Tersedia, Stok Menipis, Pre-Order, Stok Habis), stok per produk & varian, filter toko/status, pencarian, dan pengaturan stok asli + stok PO per varian lewat tombol **Atur Stok** (`PUT /inventory/variations/{variation}/stock`). Perubahan stok di aplikasi bersifat lokal dan tidak mengubah stok di Shopee. Threshold stok menipis diatur di Settings (`PUT /settings/inventory`). Stok selalu dihitung dari `product_variations` sehingga stok induk tidak pernah dijumlahkan dengan stok varian.
 - **Analytics** — Revenue Overview, Total Orders, Total Products Sold, Daily/Weekly/Monthly Sales, Best Selling Products, Store Performance Comparison, dengan rentang tanggal Today, Yesterday, Last 7 Days, Last 30 Days, This Month, dan Custom Range.
 - **Connected Stores / Marketplace Connections** — status koneksi, token, sinkronisasi per toko, sinkronisasi manual, refresh token, disconnect.
 - **Sync Logs** — riwayat OAuth, refresh token, sinkronisasi data per bagian, error, dan simulasi.
@@ -365,11 +365,16 @@ Pesanan `UNPAID`, `IN_CANCEL`, `CANCELLED`, `TO_RETURN`, dan status tak dikenal 
 
 ### Product Statistics (snapshot terkini, bukan per rentang tanggal)
 
-Total Products, Active (`status = active`, yaitu listing `NORMAL`), Inactive (listing `UNLIST`/`BANNED`/`DELETED`), Total Variations (varian/model non-default), Total Stock (Σ stok varian), Low Stock (stok varian ≤ threshold, default 5), Out of Stock (stok varian = 0).
+Total Products, Active (`status = active`, yaitu listing `NORMAL` atau produk lokal aktif), Inactive (listing `UNLIST`/`BANNED`/`DELETED` atau produk lokal nonaktif), Total Variations (varian/model non-default), Total Stock (Σ `stock_available`), Total Stok PO (Σ `stock_po`), Low Stock (0 < stok asli ≤ threshold, default 5), Out of Stock (stok asli ≤ 0 **dan** stok PO ≤ 0).
 
-### Inventory
+### Inventory & Stok Asli / Stok PO
 
-Stok selalu dihitung dari baris `product_variations` (produk tanpa variasi disimpan sebagai satu model default `external_model_id = "0"`). Stok produk induk = Σ stok varian; tidak pernah menjumlahkan stok induk + stok varian. Threshold low stock diatur di **Settings** (`PUT /settings/inventory`, nilai 1–100000) dan disimpan di `user_settings` (`low_stock_threshold`). Halaman Inventory bersifat monitoring read-only — tidak mengubah stok di Shopee.
+- Setiap varian memiliki dua kolom stok: **`stock_available` (stok asli)** = barang siap kirim, dan **`stock_po` (stok PO / pre-order)** = stok yang diatur manual dan boleh berapa pun (integer ≥ 0, tidak dibatasi oleh stok asli; maksimum input 1.000.000.000).
+- Stok selalu dihitung dari baris `product_variations` (produk tanpa variasi disimpan sebagai satu model default `external_model_id = "0"`). Stok produk induk (`products.stock_available`, `products.stock_po`) adalah total dari baris variannya; tidak pernah menjumlahkan stok induk + stok varian.
+- Indikator stok (`ShopeeInventoryService::indicator`): **Tersedia** bila stok asli > threshold; **Stok Menipis** bila 0 < stok asli ≤ threshold; **Pre-Order** bila stok asli ≤ 0 dan stok PO > 0; **Stok Habis** bila stok asli ≤ 0 dan stok PO ≤ 0.
+- Threshold stok menipis diatur di **Settings** (`PUT /settings/inventory`, nilai 1–100000) dan disimpan di `user_settings` (`low_stock_threshold`).
+- Pada produk hasil sinkronisasi Shopee, `ShopeeProductService::persistProduct` memperbarui `stock_available` dari Shopee tetapi **tidak menimpa `stock_po`**, lalu menghitung ulang total produk. Produk lokal (`LOCAL-*`) tidak disentuh sinkronisasi.
+- Perubahan produk dan stok dari halaman web hanya tersimpan di database aplikasi (tidak mengirim perubahan ke Shopee).
 
 ### Rentang tanggal
 
@@ -403,7 +408,9 @@ tests/                                         # Unit & Feature test
 
 ### Halaman aplikasi
 
-`/dashboard`, `/orders`, `/orders/{order}`, `/tracking`, `/tracking/{order}`, `/products`, `/products/{product}`, `/inventory`, `/analytics`, `/shops`, `/connections`, `/logs`, `/settings`.
+`/dashboard`, `/orders`, `/orders/{order}`, `/tracking`, `/tracking/{order}`, `/products`, `/products/create`, `/products/{product}`, `/products/{product}/edit`, `/inventory`, `/analytics`, `/shops`, `/connections`, `/logs`, `/settings`.
+
+Gambar produk yang diunggah dari form disimpan di `public/uploads/products/` (tidak di-commit ke Git; folder dibuat otomatis). Hapus/ganti gambar akan menghapus file lama secara otomatis.
 
 ---
 
@@ -414,7 +421,7 @@ php artisan test
 ```
 
 - Database test: `tutax_commerce_testing` (diatur di `phpunit.xml`), `QUEUE_CONNECTION=sync`, `CACHE_STORE=array`, session `array`. MySQL harus aktif.
-- Test mencakup: pemetaan status order & definisi penjualan, format uang per mata uang, rentang tanggal, halaman login, serta simulasi alur penuh (pembuatan produk/varian lokal, pembuatan pesanan semua status, event tracking, isolasi data per toko, dan pembersihan tanpa menghapus produk nyata).
+- Test mencakup: pemetaan status order & definisi penjualan, format uang per mata uang, rentang tanggal, halaman login, manajemen produk web (tambah/ubah/hapus produk lokal, varian, unggah gambar, stok asli & PO, indikator Pre-Order/Stok Habis, otorisasi toko lain & toko simulasi), serta simulasi alur penuh (pembuatan produk/varian lokal, pembuatan pesanan semua status, event tracking, isolasi data per toko, dan pembersihan tanpa menghapus produk nyata).
 
 ---
 

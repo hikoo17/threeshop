@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', $shop->name)
-@section('subtitle', 'Detail toko, status koneksi, token, dan riwayat sinkronisasi')
+@section('subtitle', 'Detail toko, status koneksi, dan riwayat aktivitas')
 
 @section('content')
     @php
@@ -36,14 +36,14 @@
                                 <x-ui.badge tone="mock" icon="flask-conical">Simulasi &middot; bukan koneksi nyata</x-ui.badge>
                             @endif
                         </div>
-                        <p class="mono mt-1.5 text-xs text-ink-500">
-                            External ID {{ $shop->external_shop_id }}@if ($shop->code) &middot; {{ $shop->code }}@endif
+                        <p class="mt-1.5 text-xs text-ink-500">
+                            ID Toko {{ $shop->external_shop_id }}
                         </p>
                         <div class="mt-3 flex flex-wrap items-center gap-2">
                             <x-ui.status-badge :status="$shop->status" />
                             <x-ui.status-badge :status="$tokenStatus" />
                             @if ($isDisconnected)
-                                <span class="text-xs text-ink-500">Toko ini sudah diputuskan secara lokal. Riwayat dan log tetap tersimpan.</span>
+                                <span class="text-xs text-ink-500">Toko ini sudah diputuskan dari aplikasi. Riwayat aktivitas tetap tersimpan.</span>
                             @endif
                         </div>
                     </div>
@@ -55,13 +55,13 @@
                             @csrf
                             <button type="submit" class="btn btn-secondary btn-sm">
                                 <i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i>
-                                <span class="btn-label">Sinkronkan toko</span>
+                                <span class="btn-label">Perbarui Data</span>
                             </button>
                         </form>
                         <form
                             method="POST"
                             action="{{ route('shops.destroy', $shop->id) }}"
-                            data-confirm="Toko &quot;{{ $shop->name }}&quot; akan ditandai terputus di Tutax Commerce. Disconnect bersifat lokal dan tidak mencabut otorisasi di {{ $shop->marketplace?->label() }}. Lanjutkan?"
+                            data-confirm="Toko &quot;{{ $shop->name }}&quot; akan diputuskan dari aplikasi ini. Izin di {{ $shop->marketplace?->label() }} tidak ikut dicabut. Lanjutkan?"
                             data-confirm-title="Putuskan toko ini?"
                             data-confirm-button="Ya, putuskan"
                             data-confirm-tone="danger"
@@ -99,7 +99,7 @@
                 <section class="card">
                     <div class="border-b border-ink-200/70 px-5 py-4 sm:px-6">
                         <h3 class="section-title">Informasi toko</h3>
-                        <p class="section-subtitle">Metadata yang tersimpan dari otorisasi dan sinkronisasi terakhir.</p>
+                        <p class="section-subtitle">Informasi toko dari koneksi dan pembaruan terakhir.</p>
                     </div>
                     <dl class="grid gap-x-8 gap-y-5 p-5 sm:grid-cols-2 sm:p-6">
                         <div>
@@ -112,7 +112,7 @@
                             </dd>
                         </div>
                         <div>
-                            <dt class="eyebrow">Tipe seller</dt>
+                            <dt class="eyebrow">Tipe penjual</dt>
                             <dd class="mt-1.5 text-sm font-semibold text-ink-900">{{ $shop->sellerTypeLabel() }}</dd>
                         </div>
                         <div>
@@ -125,8 +125,8 @@
                             </dd>
                         </div>
                         <div>
-                            <dt class="eyebrow">External shop ID</dt>
-                            <dd class="mono mt-1.5 text-xs font-medium text-ink-900">{{ $shop->external_shop_id }}</dd>
+                            <dt class="eyebrow">ID Toko</dt>
+                            <dd class="mt-1.5 text-xs font-medium text-ink-900">{{ $shop->external_shop_id }}</dd>
                         </div>
                         <div>
                             <dt class="eyebrow">Otorisasi berlaku hingga</dt>
@@ -134,12 +134,12 @@
                                 @if ($shop->authorization_expires_at)
                                     <x-ui.datetime :value="$shop->authorization_expires_at" />
                                 @else
-                                    <span class="font-normal text-ink-400">Tidak dicantumkan marketplace</span>
+                                    <span class="font-normal text-ink-400">Tidak dicantumkan oleh marketplace</span>
                                 @endif
                             </dd>
                         </div>
                         <div>
-                            <dt class="eyebrow">Terakhir sinkron</dt>
+                            <dt class="eyebrow">Terakhir diperbarui</dt>
                             <dd class="mt-1.5 text-sm font-semibold text-ink-900">
                                 <x-ui.datetime :value="$shop->last_synced_at" fallback="Belum pernah" />
                             </dd>
@@ -163,8 +163,8 @@
                 <section class="card">
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ink-200/70 px-5 py-4 sm:px-6">
                         <div>
-                            <h3 class="section-title">Koneksi &amp; token</h3>
-                            <p class="section-subtitle">Status token koneksi induk. Nilai token tidak pernah ditampilkan.</p>
+                            <h3 class="section-title">Koneksi &amp; Akses</h3>
+                            <p class="section-subtitle">Status akses untuk toko ini. Data akses tidak pernah ditampilkan.</p>
                         </div>
                         @if ($connection)
                             <a href="{{ route('connections.index') }}#koneksi-{{ $connection->id }}" class="btn btn-ghost btn-sm">
@@ -191,18 +191,18 @@
 
                             <dl class="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">
                                 <div>
-                                    <dt class="eyebrow">Access token kedaluwarsa</dt>
+                                    <dt class="eyebrow">Akses berlaku hingga</dt>
                                     <dd class="mt-1.5 text-sm font-semibold text-ink-900">
                                         @if ($tokenExpiresAt)
                                             <x-ui.datetime :value="$tokenExpiresAt" />
                                             <span class="block text-xs font-normal text-ink-500"><x-ui.datetime :value="$tokenExpiresAt" relative /></span>
                                         @else
-                                            <span class="font-normal text-ink-400">Tidak ada token</span>
+                                            <span class="font-normal text-ink-400">Tidak tersedia</span>
                                         @endif
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt class="eyebrow">Refresh token kedaluwarsa</dt>
+                                    <dt class="eyebrow">Perpanjangan akses berlaku hingga</dt>
                                     <dd class="mt-1.5 text-sm font-semibold text-ink-900">
                                         @if ($token?->refresh_token_expires_at)
                                             <x-ui.datetime :value="$token->refresh_token_expires_at" />
@@ -213,13 +213,13 @@
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt class="eyebrow">Terakhir di-refresh</dt>
+                                    <dt class="eyebrow">Akses terakhir diperpanjang</dt>
                                     <dd class="mt-1.5 text-sm font-semibold text-ink-900">
                                         <x-ui.datetime :value="$token?->last_refreshed_at" relative fallback="Belum tercatat" />
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt class="eyebrow">Sinkron terakhir koneksi</dt>
+                                    <dt class="eyebrow">Pembaruan terakhir koneksi</dt>
                                     <dd class="mt-1.5 text-sm font-semibold text-ink-900">
                                         <x-ui.datetime :value="$connection->last_synced_at" relative fallback="Belum pernah" />
                                     </dd>
@@ -242,7 +242,7 @@
 
                             <p class="mt-6 flex items-start gap-2 rounded-xl bg-ink-50 px-3.5 py-3 text-xs leading-relaxed text-ink-500">
                                 <i data-lucide="shield-check" class="mt-0.5 h-4 w-4 shrink-0 text-forest-600" aria-hidden="true"></i>
-                                <span>Access token dan refresh token disimpan terenkripsi di server. Untuk {{ $isShopee ? 'Shopee' : 'TikTok Shop' }}, refresh otomatis dijalankan scheduler saat token mendekati kedaluwarsa.</span>
+                                <span>Data akses toko disimpan terenkripsi di server dan diperpanjang otomatis sebelum masa berlakunya habis.</span>
                             </p>
                         </div>
                     @endif
@@ -256,10 +256,10 @@
                         <h3 class="section-title">Riwayat aktivitas</h3>
                         <p class="section-subtitle">Log untuk toko ini.</p>
                     </div>
-                    <a href="{{ route('logs.index') }}" class="btn btn-ghost btn-sm">Semua log</a>
+                    <a href="{{ route('logs.index') }}" class="btn btn-ghost btn-sm">Semua aktivitas</a>
                 </div>
                 @if ($logs->isEmpty())
-                    <x-ui.empty icon="scroll-text" title="Belum ada aktivitas" description="Aktivitas sinkronisasi dan disconnect untuk toko ini akan tercatat di sini." class="py-10" />
+                    <x-ui.empty icon="scroll-text" title="Belum ada aktivitas" description="Aktivitas pembaruan data dan koneksi untuk toko ini akan tercatat di sini." class="py-10" />
                 @else
                     <ol class="relative space-y-0 p-5">
                         @foreach ($logs as $log)

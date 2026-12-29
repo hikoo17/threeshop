@@ -4,19 +4,23 @@ namespace App\Services\Shopee;
 
 use App\Models\Product;
 use App\Models\ProductVariation;
-use App\Models\Shop;
 use App\Models\UserSetting;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Inventory monitoring dari snapshot produk yang sudah disinkronkan.
+ * Inventory monitoring dari data produk yang sudah disinkronkan.
  *
  * Stok selalu dihitung dari baris varian/model (product_variations):
  * - produk dengan variasi: setiap model adalah satu baris,
  * - produk tanpa variasi: satu baris default (external_model_id "0").
  * Dengan begitu stok produk induk tidak pernah dijumlahkan bersama stok
  * variasinya (tidak ada perhitungan ganda).
+ *
+ * Ada dua jenis stok per varian:
+ * - stock_available = stok asli (barang siap kirim; untuk produk Shopee
+ *   mengikuti hasil sinkronisasi),
+ * - stock_po = stok pre-order (PO) yang diatur manual dan boleh berapa pun.
  */
 class ShopeeInventoryService
 {
@@ -24,13 +28,16 @@ class ShopeeInventoryService
 
     public const INDICATOR_LOW = 'low_stock';
 
+    public const INDICATOR_PRE_ORDER = 'pre_order';
+
     public const INDICATOR_OUT = 'out_of_stock';
 
     /** @var array<string, string> */
     public const INDICATOR_LABELS = [
-        self::INDICATOR_IN => 'In Stock',
-        self::INDICATOR_LOW => 'Low Stock',
-        self::INDICATOR_OUT => 'Out of Stock',
+        self::INDICATOR_IN => 'Tersedia',
+        self::INDICATOR_LOW => 'Stok Menipis',
+        self::INDICATOR_PRE_ORDER => 'Pre-Order',
+        self::INDICATOR_OUT => 'Stok Habis',
     ];
 
     public function threshold(int $userId): int
@@ -38,10 +45,16 @@ class ShopeeInventoryService
         return UserSetting::lowStockThreshold($userId);
     }
 
-    public static function indicator(int $stock, int $threshold): string
+    /**
+     * Status stok berdasarkan stok asli dan stok PO.
+     *
+     * Stok asli 0 tetapi stok PO masih ada dianggap tetap tersedia
+     * (Pre-Order), bukan habis.
+     */
+    public static function indicator(int $stock, int $threshold, int $stockPo = 0): string
     {
         if ($stock <= 0) {
-            return self::INDICATOR_OUT;
+            return $stockPo > 0 ? self::INDICATOR_PRE_ORDER : self::INDICATOR_OUT;
         }
 
         if ($stock <= $threshold) {
@@ -53,13 +66,13 @@ class ShopeeInventoryService
 
     /**
      * @param  list<int>  $shopIds
-     * @return array{total_stock:int, total_variations:int, low_stock:int, out_of_stock:int, in_stock:int, products:int, low_stock_products:int, out_of_stock_products:int, avg_stock_per_variation:float}
+     * @return array{total_stock:int, total_stock_po:int, total_variations:int, low_stock:int, pre_order:int, out_of_stock:int, in_stock:int, products:int, low_stock_products:int, out_of_stock_products:int, avg_stock_per_variation:float}
      */
     public function summary(int $userId, array $shopIds, int $threshold): array
     {
         if ($shopIds === []) {
             return [
-                'total_stock' => 0, 'total_variations' => 0, 'low_stock' => 0, 'out_of_stock' => 0, 'in_stock' => 0,
+                'total_stock' => 0, 'total_stock_po' => 0, 'total_variations' => 0, 'low_stock' => 0, 'pre_order' => 0, 'out_of_stock' => 0, 'in_stock' => 0,
                 'products' => 0, 'low_stock_products' => 0, 'out_of_stock_products' => 0, 'avg_stock_per_variation' => 0.0,
             ];
         }
@@ -73,14 +86,21 @@ class ShopeeInventoryService
 
         $totalVariations = (clone $variationBase())->count();
         $totalStock = (int) (clone $variationBase())->sum('product_variations.stock_available');
+        $totalStockPo = (int) (clone $variationBase())->sum('product_variations.stock_po');
 
         $lowStock = (clone $variationBase())
             ->where('product_variations.stock_available', '>', 0)
             ->where('product_variations.stock_available', '<=', $threshold)
             ->count();
 
+        $preOrder = (clone $variationBase())
+            ->where('product_variations.stock_available', '<=', 0)
+            ->where('product_variations.stock_po', '>', 0)
+            ->count();
+
         $outOfStock = (clone $variationBase())
             ->where('product_variations.stock_available', '<=', 0)
+            ->where('product_variations.stock_po', '<=', 0)
             ->count();
 
         $productBase = fn () => Product::query()->where('user_id', $userId)->whereIn('shop_id', $shopIds);
@@ -90,14 +110,19 @@ class ShopeeInventoryService
             ->where('stock_available', '>', 0)
             ->where('stock_available', '<=', $threshold)
             ->count();
-        $outOfStockProducts = (clone $productBase())->where('stock_available', '<=', 0)->count();
+        $outOfStockProducts = (clone $productBase())
+            ->where('stock_available', '<=', 0)
+            ->where('stock_po', '<=', 0)
+            ->count();
 
         return [
             'total_stock' => $totalStock,
+            'total_stock_po' => $totalStockPo,
             'total_variations' => $totalVariations,
             'low_stock' => $lowStock,
+            'pre_order' => $preOrder,
             'out_of_stock' => $outOfStock,
-            'in_stock' => max(0, $totalVariations - $lowStock - $outOfStock),
+            'in_stock' => max(0, $totalVariations - $lowStock - $preOrder - $outOfStock),
             'products' => $products,
             'low_stock_products' => $lowStockProducts,
             'out_of_stock_products' => $outOfStockProducts,
@@ -114,7 +139,7 @@ class ShopeeInventoryService
         $query = ProductVariation::query()
             ->select('product_variations.*')
             ->join('products', 'products.id', '=', 'product_variations.product_id')
-            ->with(['shop:id,name,external_shop_id,marketplace_id,is_mock', 'shop.marketplace:id,code,name', 'product:id,name,external_item_id,status,raw_status,category_id,image_url,currency'])
+            ->with(['shop:id,name,external_shop_id,marketplace_id,is_mock', 'shop.marketplace:id,code,name', 'product:id,name,external_item_id,status,raw_status,category_id,image_url,currency,metadata'])
             ->where('products.user_id', $userId)
             ->when($shopIds === [], fn (Builder $q) => $q->whereRaw('1 = 0'), fn (Builder $q) => $q->whereIn('products.shop_id', $shopIds));
 
@@ -134,7 +159,11 @@ class ShopeeInventoryService
         $indicator = (string) ($filters['indicator'] ?? $filters['stock'] ?? '');
 
         if ($indicator === self::INDICATOR_OUT) {
-            $query->where('product_variations.stock_available', '<=', 0);
+            $query->where('product_variations.stock_available', '<=', 0)
+                ->where('product_variations.stock_po', '<=', 0);
+        } elseif ($indicator === self::INDICATOR_PRE_ORDER) {
+            $query->where('product_variations.stock_available', '<=', 0)
+                ->where('product_variations.stock_po', '>', 0);
         } elseif ($indicator === self::INDICATOR_LOW) {
             $query->where('product_variations.stock_available', '>', 0)
                 ->where('product_variations.stock_available', '<=', $threshold);

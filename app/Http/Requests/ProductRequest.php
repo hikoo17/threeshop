@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Models\Product;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+abstract class ProductRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user() !== null;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $variants = $this->input('variants');
+
+        if (is_array($variants)) {
+            foreach ($variants as $index => $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+
+                $variants[$index] = [
+                    'id' => ($row['id'] ?? null) !== '' ? ($row['id'] ?? null) : null,
+                    'name' => $this->nullableTrim($row['name'] ?? null),
+                    'sku' => $this->nullableTrim($row['sku'] ?? null),
+                    'price' => $row['price'] ?? null,
+                    'stock_available' => $row['stock_available'] ?? 0,
+                    'stock_po' => $row['stock_po'] ?? 0,
+                ];
+            }
+        }
+
+        $this->merge([
+            'name' => trim((string) $this->input('name')),
+            'category_id' => $this->nullableTrim($this->input('category_id')),
+            'description' => $this->nullableTrim($this->input('description')),
+            'original_price' => $this->input('original_price') === '' || $this->input('original_price') === null
+                ? null
+                : $this->input('original_price'),
+            'variants' => $variants,
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'category_id' => ['nullable', 'string', 'max:64'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'original_price' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'status' => ['required', Rule::in([Product::STATUS_ACTIVE, Product::STATUS_INACTIVE])],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'remove_image' => ['nullable', 'boolean'],
+
+            'variants' => ['required', 'array', 'min:1', 'max:50'],
+            'variants.*.id' => ['nullable', 'integer', 'distinct'],
+            'variants.*.name' => ['nullable', 'string', 'max:255'],
+            'variants.*.sku' => ['nullable', 'string', 'max:191'],
+            'variants.*.price' => ['required', 'numeric', 'min:0', 'max:999999999999'],
+            'variants.*.stock_available' => ['required', 'integer', 'min:0', 'max:1000000000'],
+            'variants.*.stock_po' => ['required', 'integer', 'min:0', 'max:1000000000'],
+        ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $variants = $this->input('variants');
+
+            if (! is_array($variants) || count($variants) <= 1) {
+                return;
+            }
+
+            foreach ($variants as $index => $row) {
+                $name = is_array($row) ? trim((string) ($row['name'] ?? '')) : '';
+
+                if ($name === '') {
+                    $validator->errors()->add(
+                        "variants.{$index}.name",
+                        'Nama variasi wajib diisi bila produk memiliki lebih dari satu variasi.',
+                    );
+                }
+            }
+        });
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'name.required' => 'Nama produk wajib diisi.',
+            'name.max' => 'Nama produk maksimal 255 karakter.',
+            'category_id.max' => 'Kategori maksimal 64 karakter.',
+            'description.max' => 'Deskripsi maksimal 5.000 karakter.',
+            'original_price.numeric' => 'Harga coret harus berupa angka.',
+            'original_price.min' => 'Harga coret tidak boleh negatif.',
+            'status.required' => 'Status produk wajib dipilih.',
+            'status.in' => 'Status produk tidak valid.',
+            'image.image' => 'File gambar tidak valid.',
+            'image.mimes' => 'Gambar harus berformat JPG, PNG, atau WEBP.',
+            'image.max' => 'Ukuran gambar maksimal 2 MB.',
+            'variants.required' => 'Data varian/stok wajib diisi.',
+            'variants.min' => 'Minimal harus ada satu varian/stok.',
+            'variants.max' => 'Maksimal 50 varian per produk.',
+            'variants.*.name.max' => 'Nama variasi maksimal 255 karakter.',
+            'variants.*.sku.max' => 'SKU varian maksimal 191 karakter.',
+            'variants.*.price.required' => 'Harga wajib diisi.',
+            'variants.*.price.numeric' => 'Harga harus berupa angka.',
+            'variants.*.price.min' => 'Harga tidak boleh negatif.',
+            'variants.*.stock_available.required' => 'Stok asli wajib diisi.',
+            'variants.*.stock_available.integer' => 'Stok asli harus berupa angka bulat.',
+            'variants.*.stock_available.min' => 'Stok asli tidak boleh negatif.',
+            'variants.*.stock_po.required' => 'Stok PO wajib diisi.',
+            'variants.*.stock_po.integer' => 'Stok PO harus berupa angka bulat.',
+            'variants.*.stock_po.min' => 'Stok PO tidak boleh negatif.',
+        ];
+    }
+
+    private function nullableTrim(mixed $value): ?string
+    {
+        if (is_array($value) || is_object($value)) {
+            return null;
+        }
+
+        $text = trim((string) ($value ?? ''));
+
+        return $text !== '' ? $text : null;
+    }
+}
