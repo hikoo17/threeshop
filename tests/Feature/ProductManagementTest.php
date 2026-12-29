@@ -75,6 +75,9 @@ class ProductManagementTest extends TestCase
             'category_id' => '100012',
             'description' => 'Bahan katun nyaman.',
             'original_price' => 90000,
+            'is_po' => true,
+            'po_days' => 7,
+            'po_note' => 'Estimasi produksi 7 hari kerja',
             'variants' => [
                 ['name' => 'Merah L', 'sku' => 'KAOS-MRL', 'price' => 75000, 'stock_available' => 8, 'stock_po' => 100],
                 ['name' => 'Biru M', 'sku' => 'KAOS-BRM', 'price' => 70000, 'stock_available' => 0, 'stock_po' => 250000],
@@ -96,6 +99,9 @@ class ProductManagementTest extends TestCase
         $this->assertEquals(90000, (float) $product->original_price);
         $this->assertSame('local', $product->metadata['source'] ?? null);
         $this->assertNull($product->synced_at);
+        $this->assertTrue((bool) $product->is_po);
+        $this->assertSame(7, (int) $product->po_days);
+        $this->assertSame('Estimasi produksi 7 hari kerja', $product->po_note);
 
         $variations = $product->variations()->orderBy('name')->get();
         $this->assertCount(2, $variations);
@@ -271,6 +277,7 @@ class ProductManagementTest extends TestCase
         $product = $this->createProduct($user, $shop, [
             ['name' => 'Merah L', 'sku' => 'KAOS-MRL', 'price' => 75000, 'stock_available' => 8, 'stock_po' => 100],
         ]);
+        $product->forceFill(['is_po' => true, 'po_days' => 7])->save();
         $variation = $product->variations()->firstOrFail();
 
         $response = $this->actingAs($user)->put(route('inventory.stock.update', $variation->id), [
@@ -369,6 +376,31 @@ class ProductManagementTest extends TestCase
         $this->assertDatabaseMissing('products', ['name' => 'Produk Toko Lain']);
     }
 
+    public function test_stock_po_is_optional_and_po_can_be_enabled_with_estimate(): void
+    {
+        $user = User::factory()->create();
+        $shop = $this->makeShop($user);
+
+        $this->actingAs($user)->post(route('products.store'), [
+            'shop_id' => $shop->id,
+            'name' => 'Produk Pre-Order',
+            'status' => Product::STATUS_ACTIVE,
+            'is_po' => 1,
+            'po_days' => 5,
+            'variants' => [
+                ['name' => 'Default', 'price' => 50000, 'stock_available' => 0],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $product = Product::query()->firstOrFail();
+        $this->assertTrue((bool) $product->is_po);
+        $this->assertSame(5, (int) $product->po_days);
+        $this->assertSame(0, (int) $product->stock_po);
+        $this->actingAs($user)->get(route('products.show', $product->id))
+            ->assertOk()
+            ->assertSee('Pre-Order')
+            ->assertSee('5 hari');
+    }
     public function test_product_validation_rejects_incomplete_or_invalid_variants(): void
     {
         $user = User::factory()->create();

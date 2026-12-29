@@ -30,13 +30,19 @@ abstract class ProductRequest extends FormRequest
                     'sku' => $this->nullableTrim($row['sku'] ?? null),
                     'price' => $row['price'] ?? null,
                     'stock_available' => $row['stock_available'] ?? 0,
-                    'stock_po' => $row['stock_po'] ?? 0,
+                    'stock_po' => ($row['stock_po'] ?? null) === '' || ($row['stock_po'] ?? null) === null ? 0 : $row['stock_po'],
                 ];
             }
         }
 
+        $isPo = filter_var($this->input('is_po'), FILTER_VALIDATE_BOOLEAN);
+        $poDays = $this->input('po_days');
+
         $this->merge([
             'name' => trim((string) $this->input('name')),
+            'is_po' => $isPo,
+            'po_days' => $isPo ? (($poDays === null || $poDays === '') ? 7 : $poDays) : null,
+            'po_note' => $isPo ? $this->nullableTrim($this->input('po_note')) : null,
             'category_id' => $this->nullableTrim($this->input('category_id')),
             'description' => $this->nullableTrim($this->input('description')),
             'original_price' => $this->input('original_price') === '' || $this->input('original_price') === null
@@ -66,7 +72,10 @@ abstract class ProductRequest extends FormRequest
             'variants.*.sku' => ['nullable', 'string', 'max:191'],
             'variants.*.price' => ['required', 'numeric', 'min:0', 'max:999999999999'],
             'variants.*.stock_available' => ['required', 'integer', 'min:0', 'max:1000000000'],
-            'variants.*.stock_po' => ['required', 'integer', 'min:0', 'max:1000000000'],
+            'variants.*.stock_po' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'is_po' => ['nullable', 'boolean'],
+            'po_days' => ['nullable', 'integer', 'min:1', 'max:30'],
+            'po_note' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -120,7 +129,9 @@ abstract class ProductRequest extends FormRequest
             'variants.*.stock_available.required' => 'Stok asli wajib diisi.',
             'variants.*.stock_available.integer' => 'Stok asli harus berupa angka bulat.',
             'variants.*.stock_available.min' => 'Stok asli tidak boleh negatif.',
-            'variants.*.stock_po.required' => 'Stok PO wajib diisi.',
+            'po_days.min' => 'Estimasi P.O. minimal 1 hari.',
+            'po_days.max' => 'Estimasi P.O. maksimal 30 hari.',
+            'po_note.max' => 'Catatan P.O. maksimal 255 karakter.',
             'variants.*.stock_po.integer' => 'Stok PO harus berupa angka bulat.',
             'variants.*.stock_po.min' => 'Stok PO tidak boleh negatif.',
         ];

@@ -87,6 +87,9 @@ class ShopeeProductPublisher
             'item_name' => Str::limit(trim((string) $product->name), 120, ''),
             'description' => trim((string) ($product->description ?: $product->name)),
             'weight' => self::DEFAULT_WEIGHT,
+            'pre_order' => $product->is_po
+                ? ['is_pre_order' => true, 'days_to_ship' => $product->poEstimateDays()]
+                : ['is_pre_order' => false],
         ]);
 
         $variations = $product->variations()->get();
@@ -234,6 +237,10 @@ class ShopeeProductPublisher
             'brand' => ['brand_id' => 0, 'original_brand_name' => 'No Brand'],
             'seller_stock' => [['location_id' => '', 'stock' => $stock]],
         ];
+
+        if ($product->is_po) {
+            $payload['pre_order'] = ['is_pre_order' => true, 'days_to_ship' => $product->poEstimateDays()];
+        }
 
         if ($variations->count() > 1) {
             $payload['tier_variation'] = [[

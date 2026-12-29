@@ -12,7 +12,8 @@
     $meta = is_array($product->metadata) ? $product->metadata : [];
     $variations = $product->variations;
     $threshold = (int) $lowStockThreshold;
-    $stockIndicator = ShopeeInventoryService::indicator((int) $product->stock_available, $threshold, (int) $product->stock_po);
+    $activePoStock = $product->is_po ? (int) $product->stock_po : 0;
+    $stockIndicator = ShopeeInventoryService::indicator((int) $product->stock_available, $threshold, $activePoStock);
     $stockTones = [
         ShopeeInventoryService::INDICATOR_IN => ['badge' => 'success', 'text' => 'text-emerald-700'],
         ShopeeInventoryService::INDICATOR_LOW => ['badge' => 'warning', 'text' => 'text-amber-700'],
@@ -92,6 +93,9 @@
                         @if ($product->isLocal())
                             <x-ui.badge tone="info">Produk manual</x-ui.badge>
                         @endif
+                        @if ($product->is_po)
+                            <x-ui.badge tone="info" icon="clock">Pre-Order · {{ $product->poEstimateDays() }} hari</x-ui.badge>
+                        @endif
                     </div>
 
                     <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-500">
@@ -107,6 +111,10 @@
                             </span>
                         @endif
                     </div>
+
+                    @if ($product->is_po && $product->po_note)
+                        <div class="mt-3 rounded-xl bg-sky-50 px-3.5 py-2.5 text-xs text-sky-900 ring-1 ring-inset ring-sky-600/15"><span class="font-semibold">Catatan P.O.:</span> {{ $product->po_note }}</div>
+                    @endif
 
                     <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                         <div class="rounded-xl bg-ink-50 px-3.5 py-3">
@@ -128,8 +136,14 @@
                         </div>
                         <div class="rounded-xl bg-ink-50 px-3.5 py-3">
                             <p class="eyebrow">Stok PO</p>
-                            <p class="mt-1 text-base font-extrabold tracking-tight {{ $product->stock_po > 0 ? 'text-sky-700' : 'text-ink-400' }}">{{ $fmtCount($product->stock_po) }}</p>
-                            <p class="mt-0.5 text-[10px] text-ink-400">Stok pre-order</p>
+                            <p class="mt-1 text-base font-extrabold tracking-tight {{ $product->is_po && $product->stock_po > 0 ? 'text-sky-700' : 'text-ink-400' }}">{{ $fmtCount($product->stock_po) }}</p>
+                            <p class="mt-0.5 text-[10px] text-ink-400">
+                                @if ($product->is_po)
+                                    Pre-order · estimasi {{ $product->poEstimateDays() }} hari
+                                @else
+                                    P.O. tidak aktif
+                                @endif
+                            </p>
                         </div>
                         <div class="rounded-xl bg-ink-50 px-3.5 py-3">
                             <p class="eyebrow">Status Stok</p>
@@ -187,7 +201,7 @@
                                         @php
                                             $variationStock = (int) $variation->stock_available;
                                             $variationPo = (int) $variation->stock_po;
-                                            $variationIndicator = ShopeeInventoryService::indicator($variationStock, $threshold, $variationPo);
+                                            $variationIndicator = ShopeeInventoryService::indicator($variationStock, $threshold, $product->is_po ? $variationPo : 0);
                                             $variationTone = $stockTones[$variationIndicator] ?? $stockTones[ShopeeInventoryService::INDICATOR_IN];
                                             $variationOptions = $formatVariationOptions($variation->options);
                                         @endphp

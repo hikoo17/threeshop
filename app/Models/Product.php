@@ -27,6 +27,9 @@ class Product extends Model
         'original_price',
         'stock_available',
         'stock_po',
+        'is_po',
+        'po_days',
+        'po_note',
         'stock_reserved',
         'has_model',
         'status',
@@ -46,6 +49,8 @@ class Product extends Model
             'original_price' => 'decimal:2',
             'stock_available' => 'integer',
             'stock_po' => 'integer',
+            'is_po' => 'boolean',
+            'po_days' => 'integer',
             'stock_reserved' => 'integer',
             'has_model' => 'boolean',
             'variations_count' => 'integer',
@@ -84,6 +89,11 @@ class Product extends Model
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;
+    }
+
+    public function poEstimateDays(): int
+    {
+        return max(1, (int) ($this->po_days ?: 7));
     }
 
     /**

@@ -11,7 +11,7 @@
             return ['label' => 'Stok menipis', 'class' => 'text-amber-600'];
         }
         if ($product->stock_available <= 0) {
-            return $product->stock_po > 0
+            return $product->is_po && $product->stock_po > 0
                 ? ['label' => 'Pre-Order', 'class' => 'text-sky-600']
                 : ['label' => 'Stok habis', 'class' => 'text-red-600'];
         }
@@ -213,6 +213,9 @@
                                             @if ($product->isLocal())
                                                 <x-ui.badge tone="info">Produk manual</x-ui.badge>
                                             @endif
+                                            @if ($product->is_po)
+                                                <x-ui.badge tone="info">P.O. {{ $product->poEstimateDays() }} hari</x-ui.badge>
+                                            @endif
                                             @if ($product->category_id) <span>&middot; {{ $product->category_id }}</span> @endif
                                         </p>
                                     </td>
@@ -246,7 +249,12 @@
                                         @endif
                                     </td>
                                     <td class="text-right">
-                                        <span class="text-sm font-bold {{ $product->stock_po > 0 ? 'text-sky-700' : 'text-ink-300' }}">{{ $fmtCount($product->stock_po) }}</span>
+                                        @if ($product->is_po)
+                                            <span class="text-sm font-bold {{ $product->stock_po > 0 ? 'text-sky-700' : 'text-ink-300' }}">{{ $fmtCount($product->stock_po) }}</span>
+                                            <p class="mt-0.5 text-[10px] font-semibold text-sky-600">P.O. {{ $product->poEstimateDays() }} hari</p>
+                                        @else
+                                            <span class="text-xs text-ink-300">—</span>
+                                        @endif
                                     </td>
                                     <td>
                                         <x-ui.badge :tone="$product->isActive() ? 'success' : 'neutral'" dot>{{ $product->statusLabel() }}</x-ui.badge>
@@ -343,7 +351,7 @@
                                             type="number"
                                             min="0"
                                             step="1"
-                                            required
+                                            placeholder="0"
                                             x-model.number="variant.stock_po"
                                             :name="'variants[' + variant.id + '][stock_po]'"
                                             class="input text-right"
@@ -355,7 +363,7 @@
                     </div>
 
                     <p class="text-[11px] leading-relaxed text-ink-500">
-                        Stok PO adalah stok pre-order dan boleh diisi berapa pun. Menyimpan di sini hanya mengubah stok PO; stok asli tidak diubah.
+                        Stok PO sifatnya opsional dan boleh diisi berapa pun. Menyimpan di sini hanya mengubah stok PO; stok asli tidak diubah. Aktifkan P.O. dan atur estimasi harinya dari halaman Edit Produk.
                     </p>
 
                     <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">

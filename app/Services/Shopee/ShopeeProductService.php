@@ -202,6 +202,9 @@ class ShopeeProductService
         $image = $this->stringOrNull($base['image']['image_url_list'][0] ?? $base['image_url'] ?? null);
         $hasModel = (bool) ($base['has_model'] ?? false);
 
+        $preOrder = is_array($base['pre_order'] ?? null) ? $base['pre_order'] : [];
+        $isPo = filter_var($preOrder['is_pre_order'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
         $metadata = array_filter([
             'weight' => $base['weight'] ?? null,
             'dimension' => $base['dimension'] ?? null,
@@ -225,6 +228,8 @@ class ShopeeProductService
             'original_price' => $originalPrice,
             'stock_available' => $stock,
             'stock_reserved' => $reserved,
+            'is_po' => $isPo,
+            'po_days' => $isPo ? max(1, (int) ($preOrder['days_to_ship'] ?? 7)) : null,
             'has_model' => $hasModel,
             'status' => $rawStatus === 'NORMAL' ? Product::STATUS_ACTIVE : Product::STATUS_INACTIVE,
             'raw_status' => $this->limit($rawStatus, 32),
