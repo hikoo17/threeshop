@@ -20,8 +20,8 @@
                     <i data-lucide="store" class="h-5 w-5" aria-hidden="true"></i>
                 </span>
                 <span class="leading-none">
-                    <span class="block text-lg font-extrabold tracking-tight text-ink-900">Tutax</span>
-                    <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-500">Solutions</span>
+                    <span class="block text-base font-extrabold tracking-tight text-ink-900">Tutax Solutions</span>
+                    <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-500">Commerce</span>
                 </span>
             </a>
 

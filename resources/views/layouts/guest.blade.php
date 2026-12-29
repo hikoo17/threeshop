@@ -19,8 +19,8 @@
         <a href="{{ url('/') }}" class="relative flex items-center gap-3 self-start rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-400">
             <img src="{{ asset('images/tutax-logo.png') }}" alt="Tutax" class="h-12 w-auto object-contain">
             <span class="leading-none">
-                <span class="block text-lg font-extrabold tracking-tight text-forest-800">Tutax</span>
-                <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-forest-600/70">Solutions</span>
+                <span class="block text-base font-extrabold tracking-tight text-forest-800">Tutax Solutions</span>
+                <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-forest-600/70">Commerce</span>
             </span>
         </a>
 
@@ -79,8 +79,8 @@
             <a href="{{ url('/') }}" class="mb-8 inline-flex items-center gap-3 rounded-xl lg:hidden">
                 <img src="{{ asset('images/tutax-logo.png') }}" alt="Tutax" class="h-10 w-auto object-contain">
                 <span class="leading-none">
-                    <span class="block text-base font-extrabold tracking-tight text-forest-800">Tutax</span>
-                    <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-500">Solutions</span>
+                    <span class="block text-sm font-extrabold tracking-tight text-forest-800">Tutax Solutions</span>
+                    <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-500">Commerce</span>
                 </span>
             </a>
 
