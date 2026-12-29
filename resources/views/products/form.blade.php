@@ -16,10 +16,13 @@
                 'price' => (string) $variation->price,
                 'stock_available' => (string) $variation->stock_available,
                 'stock_po' => (string) $variation->stock_po,
+                'is_po' => (bool) $variation->is_po,
+                'po_days' => (string) ($variation->po_days ?? '7'),
+                'po_note' => (string) ($variation->po_note ?? ''),
             ])->values()->all();
         }
         if (! is_array($initialVariants) || $initialVariants === []) {
-            $initialVariants = [['id' => '', 'name' => '', 'sku' => '', 'price' => '', 'stock_available' => '0', 'stock_po' => '0']];
+            $initialVariants = [['id' => '', 'name' => '', 'sku' => '', 'price' => '', 'stock_available' => '0', 'stock_po' => '0', 'is_po' => false, 'po_days' => '7', 'po_note' => '']];
         }
     }
     $initialVariants = array_map(fn ($variant) => [
@@ -29,6 +32,9 @@
         'price' => (string) ($variant['price'] ?? ''),
         'stock_available' => (string) ($variant['stock_available'] ?? '0'),
         'stock_po' => (string) ($variant['stock_po'] ?? '0'),
+        'is_po' => filter_var($variant['is_po'] ?? false, FILTER_VALIDATE_BOOLEAN),
+        'po_days' => (string) ($variant['po_days'] ?? '7'),
+        'po_note' => (string) ($variant['po_note'] ?? ''),
     ], array_values($initialVariants));
 @endphp
 
@@ -52,12 +58,11 @@
                 enctype="multipart/form-data"
                 class="space-y-5"
                 x-data="{
-                    po: {{ old('is_po', $product?->is_po) ? 'true' : 'false' }},
                     variants: {!! \Illuminate\Support\Js::from($initialVariants) !!}.map((variant, index) => ({ ...variant, key: 'v' + index })),
                     addVariant() {
                         this.variants.push({
                             key: 'v' + Date.now() + Math.random().toString(16).slice(2),
-                            id: '', name: '', sku: '', price: '', stock_available: '0', stock_po: '0',
+                            id: '', name: '', sku: '', price: '', stock_available: '0', stock_po: '0', is_po: false, po_days: '7', po_note: '',
                         });
                     },
                     removeVariant(index) {
@@ -108,32 +113,6 @@
                                     @error('description')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
                                 </div>
                             </div>
-                        <section class="card card-pad">
-                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                <div>
-                                    <h2 class="section-title">Pre-Order (P.O.)</h2>
-                                    <p class="section-subtitle">Aktifkan jika produk dijual pre-order. Status P.O. ini juga dikirim ke Shopee.</p>
-                                </div>
-                                <label class="inline-flex items-center gap-2 pt-1 text-sm font-semibold text-ink-800">
-                                    <input type="checkbox" name="is_po" value="1" x-model="po" @checked(old('is_po', $product?->is_po)) class="h-4 w-4 rounded border-ink-300 text-forest-600 focus:ring-forest-500">
-                                    Aktifkan P.O.
-                                </label>
-                            </div>
-
-                            <div x-show="po" x-cloak class="mt-4 grid gap-4 sm:grid-cols-2">
-                                <div>
-                                    <label for="product-po-days" class="label">Estimasi P.O. (hari) <span class="text-red-500">*</span></label>
-                                    <input id="product-po-days" name="po_days" type="number" min="1" max="30" value="{{ old('po_days', $product?->po_days ?? 7) }}" placeholder="7" class="input @error('po_days') input-error @enderror" x-bind:required="po">
-                                    <p class="mt-1 text-[11px] text-ink-500">Dikirim ke Shopee sebagai estimasi lama pre-order (days_to_ship).</p>
-                                    @error('po_days')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
-                                </div>
-                                <div>
-                                    <label for="product-po-note" class="label">Catatan P.O. <span class="font-normal text-ink-400">(opsional)</span></label>
-                                    <input id="product-po-note" name="po_note" type="text" maxlength="255" value="{{ old('po_note', $product?->po_note) }}" placeholder="mis. Estimasi produksi 7 hari kerja" class="input @error('po_note') input-error @enderror">
-                                    @error('po_note')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
-                                </div>
-                            </div>
-                        </section>
                         </section>
 
                         <section class="card card-pad">
@@ -194,6 +173,20 @@
                                             <div class="lg:col-span-2">
                                                 <label :for="`variant-po-${index}`" class="label">Stok PO <span class="font-normal text-ink-400">(opsional)</span></label>
                                                 <input :id="`variant-po-${index}`" :name="`variants[${index}][stock_po]`" x-model.number="variant.stock_po" type="number" min="0" step="1" placeholder="0" class="input">
+                                            </div>                                            <div class="lg:col-span-3">
+                                                <label class="label">Pre-Order</label>
+                                                <label class="inline-flex h-[42px] items-center gap-2 text-xs font-semibold text-ink-800">
+                                                    <input type="checkbox" :name="`variants[${index}][is_po]`" value="1" x-model="variant.is_po" class="h-4 w-4 rounded border-ink-300 text-forest-600 focus:ring-forest-500">
+                                                    Aktifkan P.O. varian ini
+                                                </label>
+                                            </div>
+                                            <div class="lg:col-span-3">
+                                                <label :for="`variant-po-days-${index}`" class="label">Estimasi P.O. (hari)</label>
+                                                <input :id="`variant-po-days-${index}`" :name="`variants[${index}][po_days]`" x-model="variant.po_days" type="number" min="1" max="30" placeholder="7" :disabled="!variant.is_po" class="input disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-400">
+                                            </div>
+                                            <div class="lg:col-span-6">
+                                                <label :for="`variant-po-note-${index}`" class="label">Catatan P.O. <span class="font-normal text-ink-400">(opsional)</span></label>
+                                                <input :id="`variant-po-note-${index}`" :name="`variants[${index}][po_note]`" x-model="variant.po_note" type="text" maxlength="255" placeholder="mis. estimasi produksi 7 hari kerja" :disabled="!variant.is_po" class="input disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-400">
                                             </div>
                                         </div>
                                     </div>
@@ -201,7 +194,7 @@
                             </div>
 
                             <div class="mt-4 rounded-xl bg-sky-50 px-4 py-3 text-xs leading-relaxed text-sky-900 ring-1 ring-inset ring-sky-600/15">
-                                <span class="font-semibold">Stok Asli</span> adalah barang yang siap dikirim. <span class="font-semibold">Stok PO</span> adalah stok pre-order dan boleh diisi berapa pun. Stok PO tidak wajib diisi. Bila P.O. diaktifkan dan Stok Asli habis tetapi Stok PO masih ada, produk tetap tersedia dengan status Pre-Order. Status P.O. dan estimasi harinya akan dikirim ke Shopee.
+                                <span class="font-semibold">Stok Asli</span> adalah barang yang siap dikirim. <span class="font-semibold">Stok PO</span> adalah stok pre-order dan boleh diisi berapa pun. Stok PO tidak wajib diisi. P.O. diatur per varian: centang "Aktifkan P.O." pada varian yang dijual pre-order, lalu isi estimasi harinya. Status P.O. per varian ini dikirim ke Shopee.
                             </div>
                         </section>
                     </div>

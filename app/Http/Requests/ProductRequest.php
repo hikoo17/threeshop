@@ -24,6 +24,8 @@ abstract class ProductRequest extends FormRequest
                     continue;
                 }
 
+                $variantIsPo = filter_var($row['is_po'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                $variantPoDays = $row['po_days'] ?? null;
                 $variants[$index] = [
                     'id' => ($row['id'] ?? null) !== '' ? ($row['id'] ?? null) : null,
                     'name' => $this->nullableTrim($row['name'] ?? null),
@@ -31,6 +33,9 @@ abstract class ProductRequest extends FormRequest
                     'price' => $row['price'] ?? null,
                     'stock_available' => $row['stock_available'] ?? 0,
                     'stock_po' => ($row['stock_po'] ?? null) === '' || ($row['stock_po'] ?? null) === null ? 0 : $row['stock_po'],
+                    'is_po' => $variantIsPo,
+                    'po_days' => $variantIsPo ? (($variantPoDays === null || $variantPoDays === '') ? 7 : $variantPoDays) : null,
+                    'po_note' => $variantIsPo ? $this->nullableTrim($row['po_note'] ?? null) : null,
                 ];
             }
         }
@@ -76,6 +81,9 @@ abstract class ProductRequest extends FormRequest
             'is_po' => ['nullable', 'boolean'],
             'po_days' => ['nullable', 'integer', 'min:1', 'max:30'],
             'po_note' => ['nullable', 'string', 'max:255'],
+            'variants.*.is_po' => ['nullable', 'boolean'],
+            'variants.*.po_days' => ['nullable', 'integer', 'min:1', 'max:30'],
+            'variants.*.po_note' => ['nullable', 'string', 'max:255'],
         ];
     }
 

@@ -27,6 +27,8 @@ class ShopeeProductPublisher
 
     public const PATH_DELETE_ITEM = '/api/v2/product/delete_item';
 
+    public const PATH_UPDATE_MODEL = '/api/v2/product/update_model';
+
     public const DEFAULT_CATEGORY_ID = 300332;
 
     public const DEFAULT_WEIGHT = 0.3;
@@ -82,18 +84,26 @@ class ShopeeProductPublisher
             return $product;
         }
 
-        $this->client->post($shop, self::PATH_UPDATE_ITEM, [], [
+        $variations = $product->variations()->get();
+        $models = $variations->filter(fn (ProductVariation $variation) => ctype_digit((string) $variation->external_model_id) && (int) $variation->external_model_id > 0);
+        $firstVariation = $variations->first();
+
+        $itemPayload = [
             'item_id' => (int) $itemId,
             'item_name' => Str::limit(trim((string) $product->name), 120, ''),
             'description' => trim((string) ($product->description ?: $product->name)),
             'weight' => self::DEFAULT_WEIGHT,
-            'pre_order' => $product->is_po
-                ? ['is_pre_order' => true, 'days_to_ship' => $product->poEstimateDays()]
-                : ['is_pre_order' => false],
-        ]);
+        ];
 
-        $variations = $product->variations()->get();
-        $models = $variations->filter(fn (ProductVariation $variation) => ctype_digit((string) $variation->external_model_id) && (int) $variation->external_model_id > 0);
+        if ($models->isEmpty()) {
+            $itemPayload['pre_order'] = $firstVariation
+                ? $this->preOrderPayload($firstVariation)
+                : ($product->is_po
+                    ? ['is_pre_order' => true, 'days_to_ship' => $product->poEstimateDays()]
+                    : ['is_pre_order' => false]);
+        }
+
+        $this->client->post($shop, self::PATH_UPDATE_ITEM, [], $itemPayload);
 
         if ($models->isEmpty()) {
             $price = max(1, (int) round((float) $product->price));
@@ -109,6 +119,14 @@ class ShopeeProductPublisher
                 'stock_list' => [['seller_stock' => [['stock' => $stock]]]],
             ]);
         } else {
+            $this->client->post($shop, self::PATH_UPDATE_MODEL, [], [
+                'item_id' => (int) $itemId,
+                'model' => $models->map(fn (ProductVariation $variation) => [
+                    'model_id' => (int) $variation->external_model_id,
+                    'pre_order' => $this->preOrderPayload($variation),
+                ])->values()->all(),
+            ]);
+
             $this->client->post($shop, self::PATH_UPDATE_PRICE, [], [
                 'item_id' => (int) $itemId,
                 'price_list' => $models->map(fn (ProductVariation $variation) => [
@@ -130,7 +148,6 @@ class ShopeeProductPublisher
 
         return $product->refresh();
     }
-
     public function delete(Product $product): void
     {
         $product->loadMissing('shop.marketplace');
@@ -146,6 +163,20 @@ class ShopeeProductPublisher
         ]);
     }
 
+    /**
+     * @return array{is_pre_order: bool, days_to_ship?: int}
+     */
+    private function preOrderPayload(ProductVariation $variation): array
+    {
+        if (! $variation->is_po) {
+            return ['is_pre_order' => false];
+        }
+
+        return [
+            'is_pre_order' => true,
+            'days_to_ship' => $variation->poEstimateDays(),
+        ];
+    }
     /**
      * @return list<string>
      */
@@ -238,8 +269,8 @@ class ShopeeProductPublisher
             'seller_stock' => [['location_id' => '', 'stock' => $stock]],
         ];
 
-        if ($product->is_po) {
-            $payload['pre_order'] = ['is_pre_order' => true, 'days_to_ship' => $product->poEstimateDays()];
+        if ($variations->count() <= 1) {
+            $payload['pre_order'] = $this->preOrderPayload($variations->first() ?? new ProductVariation());
         }
 
         if ($variations->count() > 1) {
@@ -255,6 +286,7 @@ class ShopeeProductPublisher
                 'seller_stock' => [['location_id' => '', 'stock' => max(0, (int) $variation->stock_available)]],
                 'original_price' => max(1, (int) round((float) $variation->price)),
                 'model_sku' => Str::limit((string) ($variation->sku ?: 'SKU-'.$product->id.'-'.($index + 1)), 60, ''),
+                'pre_order' => $this->preOrderPayload($variation),
             ])->all();
 
             $payload['seller_stock'] = [['location_id' => '', 'stock' => $variations->sum('stock_available')]];

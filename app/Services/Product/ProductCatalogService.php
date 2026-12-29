@@ -39,6 +39,8 @@ class ProductCatalogService
             $price = $prices !== [] ? min($prices) : 0.0;
             $original = $this->originalPrice($price, $data['original_price'] ?? null);
 
+            $poRows = array_values(array_filter($rows, fn (array $row) => $row['is_po']));
+
             $product = Product::query()->create([
                 'user_id' => $shop->user_id,
                 'marketplace_id' => $shop->marketplace_id,
@@ -53,9 +55,9 @@ class ProductCatalogService
                 'original_price' => $original,
                 'stock_available' => 0,
                 'stock_po' => 0,
-                'is_po' => (bool) ($data['is_po'] ?? false),
-                'po_days' => ! empty($data['is_po']) ? max(1, (int) ($data['po_days'] ?? 7)) : null,
-                'po_note' => ! empty($data['is_po']) ? $this->stringOrNull($data['po_note'] ?? null) : null,
+                'is_po' => $poRows !== [],
+                'po_days' => $poRows !== [] ? max(array_map(fn (array $row) => $row['po_days'] ?? 7, $poRows)) : null,
+                'po_note' => $poRows !== [] ? ($poRows[0]['po_note'] ?? null) : null,
                 'stock_reserved' => 0,
                 'has_model' => ! $singleUnnamed,
                 'status' => $status,
@@ -82,6 +84,9 @@ class ProductCatalogService
                     'original_price' => $this->originalPrice($price, $data['original_price'] ?? null),
                     'stock_available' => $row['stock_available'],
                     'stock_po' => $row['stock_po'],
+                    'is_po' => $row['is_po'],
+                    'po_days' => $row['po_days'],
+                    'po_note' => $row['po_note'],
                     'stock_reserved' => 0,
                     'status' => 'LOCAL',
                     'image_url' => null,
@@ -137,6 +142,9 @@ class ProductCatalogService
                     'original_price' => $this->originalPrice($row['price'], $data['original_price'] ?? null),
                     'stock_available' => $row['stock_available'],
                     'stock_po' => $row['stock_po'],
+                    'is_po' => $row['is_po'],
+                    'po_days' => $row['po_days'],
+                    'po_note' => $row['po_note'],
                 ];
 
                 if ($current) {
@@ -190,9 +198,6 @@ class ProductCatalogService
                 'sku' => $rows[0]['sku'] ?? null,
                 'status' => (string) ($data['status'] ?? $product->status),
                 'image_url' => $imageUrl,
-                'is_po' => array_key_exists('is_po', $data) ? (bool) $data['is_po'] : (bool) $product->is_po,
-                'po_days' => (array_key_exists('is_po', $data) ? (bool) $data['is_po'] : (bool) $product->is_po) ? max(1, (int) ($data['po_days'] ?? $product->po_days ?? 7)) : null,
-                'po_note' => (array_key_exists('is_po', $data) ? (bool) $data['is_po'] : (bool) $product->is_po) ? $this->stringOrNull($data['po_note'] ?? $product->po_note) : null,
                 'metadata' => $metadata,
                 'item_updated_at' => now(),
             ]);
@@ -300,6 +305,8 @@ class ProductCatalogService
             ? (float) $variations->min('price')
             : (float) $product->price;
 
+        $poVariations = $variations->filter(fn (ProductVariation $variation) => (bool) $variation->is_po);
+
         $product->forceFill([
             'price' => $price,
             'original_price' => $baseOriginal !== null
@@ -310,6 +317,9 @@ class ProductCatalogService
             'stock_reserved' => (int) $variations->sum('stock_reserved'),
             'has_model' => $real->isNotEmpty(),
             'variations_count' => $real->count(),
+            'is_po' => $poVariations->isNotEmpty(),
+            'po_days' => $poVariations->isNotEmpty() ? (int) $poVariations->max('po_days') : null,
+            'po_note' => $poVariations->isNotEmpty() ? $poVariations->first()->po_note : null,
         ])->save();
     }
 
@@ -333,6 +343,9 @@ class ProductCatalogService
                 'price' => round(max(0, (float) ($row['price'] ?? 0)), 2),
                 'stock_available' => max(0, (int) ($row['stock_available'] ?? 0)),
                 'stock_po' => max(0, (int) ($row['stock_po'] ?? 0)),
+                'is_po' => filter_var($row['is_po'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'po_days' => filter_var($row['is_po'] ?? false, FILTER_VALIDATE_BOOLEAN) ? max(1, (int) ($row['po_days'] ?? 7)) : null,
+                'po_note' => filter_var($row['is_po'] ?? false, FILTER_VALIDATE_BOOLEAN) ? $this->stringOrNull($row['po_note'] ?? null) : null,
             ];
         }
 

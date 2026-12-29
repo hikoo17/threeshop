@@ -75,12 +75,9 @@ class ProductManagementTest extends TestCase
             'category_id' => '100012',
             'description' => 'Bahan katun nyaman.',
             'original_price' => 90000,
-            'is_po' => true,
-            'po_days' => 7,
-            'po_note' => 'Estimasi produksi 7 hari kerja',
             'variants' => [
                 ['name' => 'Merah L', 'sku' => 'KAOS-MRL', 'price' => 75000, 'stock_available' => 8, 'stock_po' => 100],
-                ['name' => 'Biru M', 'sku' => 'KAOS-BRM', 'price' => 70000, 'stock_available' => 0, 'stock_po' => 250000],
+                ['name' => 'Biru M', 'sku' => 'KAOS-BRM', 'price' => 70000, 'stock_available' => 0, 'stock_po' => 250000, 'is_po' => 1, 'po_days' => 7, 'po_note' => 'Estimasi produksi 7 hari kerja'],
             ],
         ]);
 
@@ -108,6 +105,10 @@ class ProductManagementTest extends TestCase
         $this->assertSame('Biru M', $variations[0]->name);
         $this->assertSame(0, (int) $variations[0]->stock_available);
         $this->assertSame(250000, (int) $variations[0]->stock_po);
+        $this->assertTrue((bool) $variations[0]->is_po);
+        $this->assertSame(7, (int) $variations[0]->po_days);
+        $this->assertSame('Estimasi produksi 7 hari kerja', $variations[0]->po_note);
+        $this->assertFalse((bool) $variations[1]->is_po);
         $this->assertStringStartsWith('LOC-M-', $variations[0]->external_model_id);
         $this->assertSame('Merah L', $variations[1]->name);
         $this->assertSame(8, (int) $variations[1]->stock_available);
@@ -278,6 +279,7 @@ class ProductManagementTest extends TestCase
             ['name' => 'Merah L', 'sku' => 'KAOS-MRL', 'price' => 75000, 'stock_available' => 8, 'stock_po' => 100],
         ]);
         $product->forceFill(['is_po' => true, 'po_days' => 7])->save();
+        $product->variations()->update(['is_po' => true, 'po_days' => 7]);
         $variation = $product->variations()->firstOrFail();
 
         $response = $this->actingAs($user)->put(route('inventory.stock.update', $variation->id), [
@@ -385,17 +387,18 @@ class ProductManagementTest extends TestCase
             'shop_id' => $shop->id,
             'name' => 'Produk Pre-Order',
             'status' => Product::STATUS_ACTIVE,
-            'is_po' => 1,
-            'po_days' => 5,
             'variants' => [
-                ['name' => 'Default', 'price' => 50000, 'stock_available' => 0],
+                ['name' => 'Default', 'price' => 50000, 'stock_available' => 0, 'is_po' => 1, 'po_days' => 5],
             ],
         ])->assertSessionHasNoErrors();
 
         $product = Product::query()->firstOrFail();
+        $variation = $product->variations()->firstOrFail();
         $this->assertTrue((bool) $product->is_po);
         $this->assertSame(5, (int) $product->po_days);
         $this->assertSame(0, (int) $product->stock_po);
+        $this->assertTrue((bool) $variation->is_po);
+        $this->assertSame(5, (int) $variation->po_days);
         $this->actingAs($user)->get(route('products.show', $product->id))
             ->assertOk()
             ->assertSee('Pre-Order')

@@ -216,6 +216,9 @@
                                                         @if ($variationOptions !== '')
                                                             <p class="mt-0.5 max-w-[240px] truncate text-[11px] text-ink-500" title="{{ $variationOptions }}">{{ $variationOptions }}</p>
                                                         @endif
+                                                        @if ($variation->is_po)
+                                                            <p class="mt-1 text-[10px] font-semibold text-sky-600">P.O. {{ $variation->poEstimateDays() }} hari{{ $variation->po_note ? ' · '.$variation->po_note : '' }}</p>
+                                                        @endif
                                                     </div>
                                                 </div>
                                             </td>
