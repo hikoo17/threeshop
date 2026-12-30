@@ -101,6 +101,7 @@ class ShopeeAnalyticsService
         $orderStats['ready_to_ship'] = (clone $base())
             ->where('orders.status', 'READY_TO_SHIP')
             ->count();
+        $orderStats['pending'] = max(0, $orderStats['pending'] - $orderStats['ready_to_ship']);
 
         // ------------------------------------------------------------------
         // Statistik produk (snapshot terkini)
