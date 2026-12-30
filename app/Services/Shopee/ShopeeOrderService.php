@@ -369,6 +369,9 @@ class ShopeeOrderService
             }
         }
 
+        $order->load('items');
+        app(\App\Services\Product\OrderStockService::class)->syncOrder($order);
+
         return $order;
     }
 

@@ -17,6 +17,7 @@ class StockMovement extends Model
         'product_id',
         'variation_id',
         'type',
+        'source',
         'quantity',
         'unit_cost',
         'unit_price',

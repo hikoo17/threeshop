@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\Marketplace;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\MarketplaceConnection;
 use App\Models\Product;
 use App\Models\ProductVariation;
 use App\Models\Shop;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\Product\OrderStockService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -120,5 +123,62 @@ class StockManagementTest extends TestCase
         $this->actingAs($user)->delete(route('stock.movements.destroy', $outgoing->id))->assertRedirect();
         $this->assertSame(15, (int) $variation->refresh()->stock_available);
         $this->assertDatabaseMissing('stock_movements', ['id' => $outgoing->id]);
+    }
+
+    public function test_synced_order_creates_outgoing_stock_and_cancelled_order_restores_it(): void
+    {
+        $user = User::factory()->create();
+        $variation = $this->makeStockProduct($user);
+        $product = $variation->product;
+        $product->update(['external_item_id' => '1001']);
+
+        $order = Order::query()->create([
+            'user_id' => $user->id,
+            'marketplace_id' => $product->marketplace_id,
+            'shop_id' => $product->shop_id,
+            'external_order_id' => 'ORDER-1001',
+            'status' => 'READY_TO_SHIP',
+            'status_group' => 'pending',
+            'currency' => 'IDR',
+            'total_amount' => 80000,
+            'items_count' => 1,
+            'items_quantity' => 4,
+        ]);
+
+        OrderItem::query()->create([
+            'order_id' => $order->id,
+            'shop_id' => $product->shop_id,
+            'external_item_id' => '1001',
+            'external_model_id' => '0',
+            'item_name' => 'Produk Stok',
+            'quantity' => 4,
+            'unit_price' => 20000,
+            'original_price' => 20000,
+            'line_total' => 80000,
+            'currency' => 'IDR',
+        ]);
+
+        $service = app(OrderStockService::class);
+        $service->syncOrder($order->refresh()->load('items'));
+        $this->assertSame(6, (int) $variation->refresh()->stock_available);
+        $this->assertDatabaseHas('stock_movements', [
+            'variation_id' => $variation->id,
+            'type' => 'out',
+            'source' => 'order',
+            'reference_no' => 'ORDER-1001',
+            'quantity' => 4,
+        ]);
+
+        $service->syncOrder($order->refresh()->load('items'));
+        $this->assertSame(6, (int) $variation->refresh()->stock_available);
+
+        $order->update(['status' => 'CANCELLED', 'status_group' => 'cancelled']);
+        $service->syncOrder($order->refresh()->load('items'));
+        $this->assertSame(10, (int) $variation->refresh()->stock_available);
+        $this->assertDatabaseMissing('stock_movements', [
+            'variation_id' => $variation->id,
+            'source' => 'order',
+            'reference_no' => 'ORDER-1001',
+        ]);
     }
 }
