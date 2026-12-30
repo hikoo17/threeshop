@@ -24,7 +24,7 @@
 
     @include('partials.sidebar')
 
-    <div class="flex min-h-screen flex-col lg:pl-[272px]">
+    <div class="flex min-h-screen flex-col lg:pl-[260px]">
         @include('partials.topbar')
 
         <main class="flex-1 px-4 pb-14 pt-6 sm:px-6 lg:px-8">
