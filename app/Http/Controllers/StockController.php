@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Order;
 use App\Models\ProductVariation;
 use App\Models\StockMovement;
 use App\Services\Product\ProductCatalogService;
 use App\Services\Product\StockService;
+use App\Support\OrderStatus;
 use App\Support\StoreContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -61,7 +63,9 @@ class StockController extends Controller
             ->get()
             ->groupBy('variation_id');
 
-        $reportRows = $allVariations->map(function (ProductVariation $variation) use ($movementsByVariation) {
+        $manualSalesTotal = 0.0;
+
+        $reportRows = $allVariations->map(function (ProductVariation $variation) use ($movementsByVariation, &$manualSalesTotal) {
             $movements = $movementsByVariation->get($variation->id, collect());
             $incoming = $movements->where('type', StockMovement::TYPE_IN);
             $outgoing = $movements->where('type', StockMovement::TYPE_OUT);
@@ -72,9 +76,46 @@ class StockController extends Controller
             $hpp = (float) $variation->cost_price;
             $price = (float) $variation->price;
 
-            $purchaseTotal = (float) $incoming->sum(fn (StockMovement $movement) => (float) ($movement->total_amount ?? ((float) $movement->unit_cost * $movement->quantity)));
-            $salesTotal = (float) $outgoing->sum(fn (StockMovement $movement) => (float) ($movement->total_amount ?? ((float) $movement->unit_price * $movement->quantity)));
-            $cogsTotal = (float) $outgoing->sum(fn (StockMovement $movement) => (float) ($movement->unit_cost ?? $hpp) * $movement->quantity);
+            $purchaseTotal = (float) $incoming->sum(function (StockMovement $movement) use ($hpp) {
+                $unitCost = (float) ($movement->unit_cost ?? 0);
+                if ($unitCost <= 0) {
+                    $unitCost = $hpp;
+                }
+                $total = (float) ($movement->total_amount ?? 0);
+
+                return $total > 0 ? $total : (float) $movement->quantity * $unitCost;
+            });
+
+            $salesTotal = (float) $outgoing->sum(function (StockMovement $movement) use ($price) {
+                $unitPrice = (float) ($movement->unit_price ?? 0);
+                if ($unitPrice <= 0) {
+                    $unitPrice = $price;
+                }
+                $total = (float) ($movement->total_amount ?? 0);
+
+                return $total > 0 ? $total : (float) $movement->quantity * $unitPrice;
+            });
+
+            $manualSalesTotal += (float) $outgoing
+                ->where('source', '!=', 'order')
+                ->sum(function (StockMovement $movement) use ($price) {
+                    $unitPrice = (float) ($movement->unit_price ?? 0);
+                    if ($unitPrice <= 0) {
+                        $unitPrice = $price;
+                    }
+                    $total = (float) ($movement->total_amount ?? 0);
+
+                    return $total > 0 ? $total : (float) $movement->quantity * $unitPrice;
+                });
+
+            $cogsTotal = (float) $outgoing->sum(function (StockMovement $movement) use ($hpp) {
+                $unitCost = (float) ($movement->unit_cost ?? 0);
+                if ($unitCost <= 0) {
+                    $unitCost = $hpp;
+                }
+
+                return $unitCost * (int) $movement->quantity;
+            });
 
             return [
                 'variation' => $variation,
@@ -115,14 +156,24 @@ class StockController extends Controller
             ->where('user_id', $user->id)
             ->whereIn('variation_id', $variationIds);
 
+        $orderSales = (float) Order::query()
+            ->where('user_id', $user->id)
+            ->when($shopIds !== [], fn (Builder $q) => $q->whereIn('shop_id', $shopIds), fn (Builder $q) => $q->whereRaw('1 = 0'))
+            ->whereIn('status_group', OrderStatus::SALES_GROUPS)
+            ->sum('total_amount');
+
+        $totalPurchase = (float) $reportRows->sum('purchase_total');
+        $totalSales = $orderSales + $manualSalesTotal;
+
         $summary = [
             'total_stock' => $allVariations->sum('stock_available'),
             'total_po' => $allVariations->sum('stock_po'),
             'total_in' => (int) (clone $allMovementQuery)->where('type', StockMovement::TYPE_IN)->sum('quantity'),
             'total_out' => (int) (clone $allMovementQuery)->where('type', StockMovement::TYPE_OUT)->sum('quantity'),
             'total_value' => (float) $allVariations->sum(fn (ProductVariation $variation) => (float) $variation->stock_available * (float) $variation->cost_price),
-            'total_sales' => (float) (clone $allMovementQuery)->where('type', StockMovement::TYPE_OUT)->sum('total_amount'),
-            'total_purchase' => (float) (clone $allMovementQuery)->where('type', StockMovement::TYPE_IN)->sum('total_amount'),
+            'total_sales' => $totalSales,
+            'total_purchase' => $totalPurchase,
+            'total_profit' => $totalSales - $totalPurchase,
         ];
 
         $initialVariationId = (int) $request->query('variation', $variationOptions->first()['id'] ?? 0);

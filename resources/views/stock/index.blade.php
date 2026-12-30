@@ -90,6 +90,24 @@
                     <p class="mt-0.5 text-2xl font-extrabold tracking-tight text-ink-900">{{ $fmt($summary['total_sales']) }}</p>
                 </div>
             </div>
+            <div class="card flex items-center gap-4 p-4 sm:p-5">
+                <span class="icon-tile bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/10">
+                    <i data-lucide="shopping-cart" class="h-5 w-5" aria-hidden="true"></i>
+                </span>
+                <div class="min-w-0">
+                    <p class="eyebrow">Total Pembelian</p>
+                    <p class="mt-0.5 text-2xl font-extrabold tracking-tight text-ink-900">{{ $fmt($summary['total_purchase']) }}</p>
+                </div>
+            </div>
+            <div class="card flex items-center gap-4 p-4 sm:p-5">
+                <span class="icon-tile bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/10">
+                    <i data-lucide="chart-no-axes-combined" class="h-5 w-5" aria-hidden="true"></i>
+                </span>
+                <div class="min-w-0">
+                    <p class="eyebrow">Laba Total</p>
+                    <p class="mt-0.5 text-2xl font-extrabold tracking-tight {{ $summary['total_profit'] >= 0 ? 'text-emerald-700' : 'text-red-700' }}">{{ $fmt($summary['total_profit']) }}</p>
+                </div>
+            </div>
         </section>
 
         {{-- Filter & Pencarian --}}
