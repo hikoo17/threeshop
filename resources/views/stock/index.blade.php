@@ -130,27 +130,6 @@
             </form>
         </section>
 
-        <nav class="flex flex-wrap items-center gap-1.5" aria-label="Tab laporan stok">
-            <a href="{{ route('stock.index', array_filter(['q' => $filters['q'] ?: null, 'status' => $filters['status'] ?: null])) }}"
-               @if ($filters['tab'] === 'rekap') aria-current="page" @endif
-               class="btn btn-sm {{ $filters['tab'] === 'rekap' ? 'btn-primary' : 'btn-secondary' }}">
-                <i data-lucide="table-2" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                Rekap Stok
-            </a>
-            <a href="{{ route('stock.index', array_filter(['tab' => 'masuk', 'q' => $filters['q'] ?: null, 'status' => $filters['status'] ?: null])) }}"
-               @if ($filters['tab'] === 'masuk') aria-current="page" @endif
-               class="btn btn-sm {{ $filters['tab'] === 'masuk' ? 'btn-primary' : 'btn-secondary' }}">
-                <i data-lucide="arrow-down-to-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                Barang Masuk
-            </a>
-            <a href="{{ route('stock.index', array_filter(['tab' => 'keluar', 'q' => $filters['q'] ?: null, 'status' => $filters['status'] ?: null])) }}"
-               @if ($filters['tab'] === 'keluar') aria-current="page" @endif
-               class="btn btn-sm {{ $filters['tab'] === 'keluar' ? 'btn-primary' : 'btn-secondary' }}">
-                <i data-lucide="arrow-up-from-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                Barang Keluar
-            </a>
-        </nav>
-
         {{-- Tabel stok --}}
         @if ($filters['tab'] === 'rekap')
             <section class="card overflow-hidden">
