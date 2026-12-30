@@ -231,7 +231,6 @@
                                     </td>
                                     <td class="text-right">
                                         <div class="flex items-center justify-end gap-1">
-                                            <a href="{{ route('products.show', $product->id) }}" class="btn btn-secondary btn-sm">Detail</a>
                                             <a href="{{ route('products.edit', $product->id) }}" class="btn btn-ghost btn-icon" title="Edit produk" aria-label="Edit {{ $product->name }}">
                                                 <i data-lucide="pencil" class="h-4 w-4" aria-hidden="true"></i>
                                             </a>
