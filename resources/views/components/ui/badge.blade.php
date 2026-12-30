@@ -15,9 +15,7 @@
 @endphp
 
 <span {{ $attributes->merge(['class' => "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset {$toneClasses}"]) }}>
-    @if ($dot)
-        <span class="h-1.5 w-1.5 rounded-full bg-current opacity-70" aria-hidden="true"></span>
-    @elseif ($icon)
+    @if ($icon)
         <i data-lucide="{{ $icon }}" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
     @endif
     {{ $slot }}
