@@ -25,13 +25,13 @@
         ['label' => 'Dikirim', 'value' => $o['shipping'], 'icon' => 'truck', 'tone' => 'violet', 'link' => $ordersLink(['group' => 'shipping'])],
         ['label' => 'Selesai', 'value' => $o['completed'], 'icon' => 'check', 'tone' => 'emerald', 'link' => $ordersLink(['group' => 'completed'])],
         ['label' => 'Dibatalkan', 'value' => $o['cancelled'], 'icon' => 'circle-slash', 'tone' => 'red', 'link' => $ordersLink(['group' => 'cancelled'])],
-        ['label' => 'Return / Refund', 'value' => $o['return'], 'icon' => 'rotate-cw', 'tone' => 'red', 'link' => $ordersLink(['group' => 'return'])],
+        ['label' => 'Pengembalian', 'value' => $o['return'], 'icon' => 'rotate-cw', 'tone' => 'red', 'link' => $ordersLink(['group' => 'return'])],
     ];
 
     $toneMap = [
-        'amber' => ['bg-amber-50 text-amber-700 ring-amber-600/10', 'border-amber-200'],
-        'sky' => ['bg-sky-50 text-sky-700 ring-sky-600/10', 'border-sky-200'],
-        'blue' => ['bg-forest-50 text-forest-700 ring-forest-600/10', 'border-forest-200'],
+        'amber' => ['bg-amber-50 text-amber-700 ring-amber-600/10', '!border-amber-200'],
+        'sky' => ['bg-sky-50 text-sky-700 ring-sky-600/10', '!border-sky-200'],
+        'blue' => ['bg-forest-50 text-forest-700 ring-forest-600/10', '!border-forest-200'],
         'violet' => ['bg-violet-50 text-violet-700 ring-violet-600/10', 'border-violet-200'],
         'emerald' => ['bg-emerald-50 text-emerald-700 ring-emerald-600/10', 'border-emerald-200'],
         'red' => ['bg-red-50 text-red-700 ring-red-600/10', 'border-red-200'],
@@ -43,59 +43,8 @@
 @endphp
 
 @section('content')
-    <div class="space-y-5">
-        {{-- Header ringkas + filter tanggal --}}
-        <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-forest-600 via-forest-600 to-forest-500 p-4 text-white shadow-pop sm:p-5">
-            <div class="pointer-events-none absolute inset-0 bg-dots opacity-60" aria-hidden="true"></div>
-            <div class="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-white/10 blur-3xl" aria-hidden="true"></div>
-            <div class="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-forest-300/20 blur-3xl" aria-hidden="true"></div>
-
-            <div class="relative flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                <div class="min-w-0">
-                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                        <h2 class="text-xl font-extrabold tracking-tight text-white sm:text-2xl">{{ $greeting }}, {{ $firstName }}.</h2>
-                        <span class="text-xs text-forest-50/80">{{ now()->locale('id')->translatedFormat('l, d F Y') }}</span>
-                    </div>
-                    <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-forest-50/85">
-                        <span class="inline-flex items-center gap-1.5 font-medium text-white">
-                            <i data-lucide="store" class="h-3.5 w-3.5 text-forest-100" aria-hidden="true"></i>
-                            @if ($selectedShop)
-                                {{ $selectedShop->name }}
-                                <span class="font-normal text-forest-50/70">({{ $selectedShop->marketplace?->name ?? 'Marketplace' }}{{ $selectedShop->is_mock ? ' · simulasi' : '' }})</span>
-                            @else
-                                Semua toko nyata
-                            @endif
-                        </span>
-                        <span class="text-white/40">·</span>
-                        <span>Diperbarui {{ $commerceLastSync ? $commerceLastSync->locale('id')->diffForHumans() : 'belum pernah' }}</span>
-                        @if ($excludedMock > 0)
-                            <span class="text-white/40">·</span>
-                            <span>{{ $excludedMock }} toko simulasi tidak dihitung</span>
-                        @endif
-                    </div>
-                </div>
-
-                <div class="flex shrink-0 flex-wrap items-center gap-2">
-                    <a href="#koneksi" class="btn btn-sm border border-white/20 bg-white/10 text-white hover:bg-white/15 focus-visible:ring-white/40">
-                        <i data-lucide="shield-check" class="h-4 w-4" aria-hidden="true"></i>
-                        Status Koneksi
-                        @if ($issuesCount > 0)
-                            <span class="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold text-white">{{ $issuesCount }}</span>
-                        @endif
-                    </a>
-                    <a href="{{ route('logs.index') }}" class="btn btn-sm border border-white/20 bg-white/10 text-white hover:bg-white/15 focus-visible:ring-white/40">
-                        <i data-lucide="scroll-text" class="h-4 w-4" aria-hidden="true"></i>
-                        Aktivitas
-                    </a>
-                </div>
-            </div>
-
-            <div class="relative mt-4 border-t border-white/15 pt-4">
-                <div class="rounded-xl bg-white/95 p-3">
-                    @include('partials.range-filter', ['range' => $range, 'presets' => \App\Support\DateRange::PRESETS])
-                </div>
-            </div>
-        </section>
+    <div class="space-y-6">
+        {{-- Header ringkasan dihilangkan agar dashboard lebih ringkas. --}}
 
         @if (! $hasCommerceShops)
             <x-ui.alert tone="warning">
@@ -110,10 +59,10 @@
 
         {{-- KPI utama --}}
         <section aria-label="Ringkasan bisnis">
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <div class="card p-4 sm:p-5">
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div class="card rounded-2xl p-5 sm:p-6">
                     <div class="flex items-center justify-between gap-2">
-                        <p class="eyebrow">Total Revenue</p>
+                        <p class="eyebrow">Total Pendapatan</p>
                         <span class="icon-tile h-9 w-9 bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/10"><i data-lucide="coins" class="h-4 w-4" aria-hidden="true"></i></span>
                     </div>
                     <div class="mt-3 space-y-0.5">
@@ -123,30 +72,30 @@
                             <p class="text-2xl font-extrabold tracking-tight text-ink-400">—</p>
                         @endforelse
                     </div>
-                    <p class="mt-1.5 text-[11px] text-ink-500">Nilai pesanan, bukan omzet bersih.</p>
+                    <p class="mt-1.5 text-[11px] text-ink-500">Total nilai pesanan, bukan omzet bersih.</p>
                 </div>
 
-                <a href="{{ $ordersLink() }}" class="card p-4 transition hover:border-forest-300 hover:shadow-pop sm:p-5">
+                <a href="{{ $ordersLink() }}" class="card group rounded-2xl p-5 transition duration-200 hover:-translate-y-0.5 hover:border-forest-300 hover:shadow-pop sm:p-6">
                     <div class="flex items-center justify-between gap-2">
-                        <p class="eyebrow">Total Orders</p>
+                        <p class="eyebrow">Total Pesanan</p>
                         <span class="icon-tile h-9 w-9 bg-forest-50 text-forest-700 ring-1 ring-inset ring-forest-600/10"><i data-lucide="shopping-bag" class="h-4 w-4" aria-hidden="true"></i></span>
                     </div>
                     <p class="mt-3 text-3xl font-extrabold leading-none tracking-tight text-ink-900">{{ $fmtCount($o['total']) }}</p>
-                    <p class="mt-1.5 text-[11px] text-ink-500">Semua status pesanan</p>
+                    <p class="mt-1.5 text-[11px] text-ink-500">Seluruh status pesanan</p>
                 </a>
 
-                <div class="card p-4 sm:p-5">
+                <div class="card rounded-2xl p-5 sm:p-6">
                     <div class="flex items-center justify-between gap-2">
-                        <p class="eyebrow">Total Sales</p>
+                        <p class="eyebrow">Total Penjualan</p>
                         <span class="icon-tile h-9 w-9 bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/10"><i data-lucide="badge-check" class="h-4 w-4" aria-hidden="true"></i></span>
                     </div>
                     <p class="mt-3 text-3xl font-extrabold leading-none tracking-tight text-ink-900">{{ $fmtCount($s['total_sales']) }}</p>
                     <p class="mt-1.5 text-[11px] text-ink-500">{{ $fmtCount($s['items_sold']) }} item terjual</p>
                 </div>
 
-                <div class="card p-4 sm:p-5">
+                <div class="card rounded-2xl p-5 sm:p-6">
                     <div class="flex items-center justify-between gap-2">
-                        <p class="eyebrow">Average Order Value</p>
+                        <p class="eyebrow">Rata-rata Nilai Pesanan</p>
                         <span class="icon-tile h-9 w-9 bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/10"><i data-lucide="chart-column" class="h-4 w-4" aria-hidden="true"></i></span>
                     </div>
                     <div class="mt-3 space-y-0.5">
@@ -156,23 +105,23 @@
                             <p class="text-2xl font-extrabold tracking-tight text-ink-400">—</p>
                         @endforelse
                     </div>
-                    <p class="mt-1.5 text-[11px] text-ink-500">Per transaksi yang tercatat</p>
+                    <p class="mt-1.5 text-[11px] text-ink-500">Rata-rata nilai setiap transaksi</p>
                 </div>
             </div>
         </section>
 
         {{-- Status pesanan --}}
         <section aria-labelledby="order-stats-title">
-            <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-2">
                 <h2 id="order-stats-title" class="section-title">Status Pesanan</h2>
                 <a href="{{ $ordersLink() }}" class="inline-flex items-center gap-1 text-xs font-semibold text-forest-700 hover:text-forest-900">
                     Semua pesanan <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
                 </a>
             </div>
-            <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
                 @foreach ($orderTiles as $tile)
                     @php [$toneClass, $borderClass] = $toneMap[$tile['tone']] ?? $toneMap['blue']; @endphp
-                    <a href="{{ $tile['link'] }}" class="card group relative overflow-hidden p-3.5 transition hover:-translate-y-0.5 hover:border-forest-300 hover:shadow-pop {{ ! empty($tile['priority']) ? 'ring-1 ring-inset '.$borderClass : '' }}" title="{{ $tile['label'] }}">
+                    <a href="{{ $tile['link'] }}" class="card group relative overflow-hidden rounded-2xl border p-4 transition duration-200 hover:-translate-y-0.5 hover:!border-forest-300 hover:shadow-pop {{ ! empty($tile['priority']) ? 'ring-1 ring-inset '.$borderClass : '' }}" title="{{ $tile['label'] }}">
                         <div class="flex items-start justify-between gap-2">
                             <p class="text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-500">{{ $tile['label'] }}</p>
                             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset {{ $toneClass }}">
@@ -186,18 +135,18 @@
         </section>
 
         {{-- Grafik penjualan + distribusi status --}}
-        <section class="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]" aria-label="Analitik penjualan">
-            <div class="card p-4 sm:p-5" x-data="{ metric: 'revenue' }">
+        <section class="grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]" aria-label="Analitik penjualan">
+            <div class="card rounded-2xl p-5 sm:p-6" x-data="{ metric: 'revenue' }">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2 class="section-title">Tren Penjualan</h2>
-                    <div class="inline-flex rounded-lg bg-ink-100 p-0.5">
-                        <button type="button" class="rounded-md px-2.5 py-1 text-xs font-semibold transition" :class="metric === 'revenue' ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'" @click="metric = 'revenue'">Revenue</button>
-                        <button type="button" class="rounded-md px-2.5 py-1 text-xs font-semibold transition" :class="metric === 'orders' ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'" @click="metric = 'orders'">Orders</button>
+                    <div class="inline-flex rounded-xl bg-ink-100 p-1 ring-1 ring-inset ring-ink-200/70">
+                        <button type="button" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition" :class="metric === 'revenue' ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'" @click="metric = 'revenue'">Pendapatan</button>
+                        <button type="button" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition" :class="metric === 'orders' ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'" @click="metric = 'orders'">Pesanan</button>
                     </div>
                 </div>
 
                 @if ($daily['labels'] === [] || $s['by_currency'] === [])
-                    <x-ui.empty icon="chart-column" title="Belum ada penjualan pada periode ini" description="Grafik akan terisi setelah ada pesanan tercatat." class="py-10" />
+                    <x-ui.empty icon="chart-column" title="Belum ada penjualan pada periode ini" description="Grafik akan terisi setelah pesanan tercatat." class="py-10" />
                 @else
                     <div class="mt-4 space-y-5">
                         @foreach ($s['by_currency'] as $row)
@@ -219,7 +168,7 @@
                 @endif
             </div>
 
-            <div class="card p-4 sm:p-5">
+            <div class="card rounded-2xl p-5 sm:p-6">
                 <h2 class="section-title">Distribusi Pesanan</h2>
                 @if (! $commerce['has_orders'])
                     <x-ui.empty icon="shopping-bag" title="Belum ada pesanan" description="Tidak ada pesanan pada rentang tanggal ini." class="py-10" />
@@ -235,7 +184,7 @@
                                     <span class="font-semibold text-ink-700">{{ $entry['label'] }}</span>
                                     <span class="text-ink-500"><span class="font-semibold text-ink-900">{{ $fmtCount($entry['count']) }}</span> &middot; {{ $entry['percent'] }}%</span>
                                 </div>
-                                <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink-100">
+                                <div class="mt-2 h-2 overflow-hidden rounded-full bg-ink-100">
                                     <div class="h-full rounded-full {{ $distTones[$entry['group']] ?? 'bg-ink-400' }}" style="width: {{ max(0, min(100, $entry['percent'])) }}%"></div>
                                 </div>
                             </li>
@@ -246,8 +195,8 @@
         </section>
 
         {{-- Produk & inventori --}}
-        <section class="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" aria-label="Produk dan inventori">
-            <div class="card p-4 sm:p-5">
+        <section class="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" aria-label="Produk dan inventori">
+            <div class="card rounded-2xl p-5 sm:p-6">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="section-title">Katalog Produk</h2>
                     <a href="{{ $productsLink() }}" class="inline-flex items-center gap-1 text-xs font-semibold text-forest-700 hover:text-forest-900">Semua produk <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i></a>
@@ -272,7 +221,7 @@
                 </div>
             </div>
 
-            <div class="card p-4 sm:p-5">
+            <div class="card rounded-2xl p-5 sm:p-6">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="section-title">Stok</h2>
                     <a href="{{ route('inventory.index') }}" class="inline-flex items-center gap-1 text-xs font-semibold text-forest-700 hover:text-forest-900">Inventori <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i></a>
@@ -298,7 +247,7 @@
         </section>
 
         {{-- Produk terlaris & pesanan terbaru --}}
-        <section class="grid gap-4 xl:grid-cols-2">
+        <section class="grid gap-5 xl:grid-cols-2">
             <div class="card overflow-hidden">
                 <div class="flex items-center justify-between gap-2 px-5 pb-3 pt-4 sm:px-6">
                     <h2 class="section-title">Produk Terlaris</h2>
@@ -312,14 +261,14 @@
                             <thead>
                                 <tr>
                                     <th scope="col">Produk</th>
-                                    <th scope="col">SKU</th>
+                                    <th scope="col">Kode SKU</th>
                                     <th scope="col" class="text-right">Qty</th>
                                     <th scope="col" class="text-right">Nilai</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-ink-100 bg-white">
                                 @foreach ($commerce['top_products'] as $row)
-                                    <tr>
+                                    <tr class="transition-colors hover:bg-forest-50/40">
                                         <td class="max-w-[260px]">
                                             <p class="truncate font-semibold text-ink-900" title="{{ $row->item_name }}">{{ $row->item_name }}</p>
                                             @if ($row->model_name)
@@ -358,7 +307,7 @@
                             </thead>
                             <tbody class="divide-y divide-ink-100 bg-white">
                                 @foreach ($commerce['recent_orders'] as $recent)
-                                    <tr>
+                                    <tr class="transition-colors hover:bg-forest-50/40">
                                         <td>
                                             <a href="{{ route('orders.show', $recent->id) }}" class="mono text-xs font-semibold text-forest-700 hover:text-forest-900">{{ $recent->external_order_id }}</a>
                                         </td>
@@ -384,7 +333,7 @@
                 </a>
             </div>
 
-            <div class="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+            <div class="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div class="card p-4">
                         <div class="flex items-center justify-between">
@@ -454,7 +403,7 @@
                         <ul class="divide-y divide-ink-100">
                             @foreach ($recentLogs->take(6) as $log)
                                 @php $logTone = match ($log->status) { 'success' => 'success', 'warning' => 'warning', 'error' => 'danger', default => 'neutral' }; @endphp
-                                <li class="flex items-center gap-3 px-5 py-3 sm:px-6">
+                                <li class="flex items-center gap-3 px-5 py-3.5 transition hover:bg-ink-50/70 sm:px-6">
                                     <span class="h-2 w-2 shrink-0 rounded-full {{ $log->status === 'success' ? 'bg-emerald-500' : ($log->status === 'error' ? 'bg-red-500' : ($log->status === 'warning' ? 'bg-amber-500' : 'bg-ink-300')) }}"></span>
                                     <div class="min-w-0 flex-1">
                                         <p class="truncate text-xs font-semibold text-ink-800">{{ $log->typeLabel() }}</p>
@@ -472,7 +421,7 @@
         {{-- Performa per toko --}}
         <section class="card overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-4 sm:px-6">
-                <h2 class="section-title">Performa per Toko</h2>
+                <h2 class="section-title">Performa Tiap Toko</h2>
                 <a href="{{ route('shops.index') }}" class="inline-flex items-center gap-1 text-xs font-semibold text-forest-700 hover:text-forest-900">
                     Lihat Toko <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
                 </a>
@@ -487,7 +436,7 @@
                                 <th scope="col">Toko</th>
                                 <th scope="col">Sinkronisasi</th>
                                 <th scope="col" class="text-right">Pesanan</th>
-                                <th scope="col" class="text-right">Barang Terjual</th>
+                                <th scope="col" class="text-right">Produk Terjual</th>
                                 <th scope="col" class="text-right">Nilai Pesanan</th>
                                 <th scope="col" class="text-right">Produk / Stok</th>
                                 <th scope="col" class="text-right"></th>
@@ -499,7 +448,7 @@
                                     $st = $store['shop'];
                                     $syncTone = match ($st->last_sync_status) { 'success' => 'success', 'partial' => 'warning', 'error' => 'danger', 'running' => 'info', default => 'neutral' };
                                 @endphp
-                                <tr>
+                                <tr class="transition-colors hover:bg-forest-50/40">
                                     <td>
                                         <a href="{{ route('shops.show', $st->id) }}" class="block max-w-[190px] truncate font-semibold text-ink-900 hover:text-forest-700">{{ $st->name }}</a>
                                         <p class="mt-0.5 text-[11px] text-ink-500">{{ $st->marketplace?->label() ?? 'Marketplace' }}{{ $st->region ? ' · '.$st->region : '' }}</p>
@@ -519,7 +468,7 @@
                                     </td>
                                     <td class="text-right text-xs text-ink-600">{{ $fmtCount($store['products']) }} / {{ $fmtCount($store['stock']) }}</td>
                                     <td class="text-right">
-                                        <a href="{{ $ordersLink(['shop' => $st->id]) }}" class="btn btn-secondary btn-sm">Orders</a>
+                                        <a href="{{ $ordersLink(['shop' => $st->id]) }}" class="btn btn-secondary btn-sm">Pesanan</a>
                                     </td>
                                 </tr>
                             @endforeach
