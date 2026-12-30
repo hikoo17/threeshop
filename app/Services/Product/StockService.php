@@ -85,6 +85,45 @@ class StockService
         return $movement;
     }
 
+    public function deleteMovement(StockMovement $movement): void
+    {
+        $variation = DB::transaction(function () use ($movement) {
+            $variation = ProductVariation::query()
+                ->with('product')
+                ->lockForUpdate()
+                ->find($movement->variation_id);
+
+            if ($variation) {
+                $quantity = (int) $movement->quantity;
+
+                if ($movement->type === StockMovement::TYPE_IN) {
+                    if ((int) $variation->stock_available < $quantity) {
+                        throw ValidationException::withMessages([
+                            'quantity' => 'Transaksi tidak dapat dihapus karena stok utama sudah terpakai.',
+                        ]);
+                    }
+                    $variation->stock_available = (int) $variation->stock_available - $quantity;
+                } else {
+                    $variation->stock_available = (int) $variation->stock_available + $quantity;
+                }
+
+                $variation->save();
+            }
+
+            $movement->delete();
+
+            if ($variation?->product) {
+                $variation->product->forceFill([
+                    'stock_available' => (int) ProductVariation::query()->where('product_id', $variation->product_id)->sum('stock_available'),
+                ])->save();
+            }
+
+            return $variation;
+        });
+
+        $this->pushToShopee($variation?->refresh()->product);
+    }
+
     private function pushToShopee(?Product $product): void
     {
         if (! $product) {

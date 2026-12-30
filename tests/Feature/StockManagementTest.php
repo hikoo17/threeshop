@@ -115,5 +115,10 @@ class StockManagementTest extends TestCase
         ])->assertSessionHasErrors('quantity');
 
         $this->assertSame(12, (int) $variation->refresh()->stock_available);
+
+        $outgoing = StockMovement::query()->where('type', 'out')->firstOrFail();
+        $this->actingAs($user)->delete(route('stock.movements.destroy', $outgoing->id))->assertRedirect();
+        $this->assertSame(15, (int) $variation->refresh()->stock_available);
+        $this->assertDatabaseMissing('stock_movements', ['id' => $outgoing->id]);
     }
 }

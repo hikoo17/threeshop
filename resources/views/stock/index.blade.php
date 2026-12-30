@@ -215,6 +215,7 @@
                                     @if ($filters['tab'] === 'keluar')
                                         <th class="text-right">Laba</th>
                                     @endif
+                                    <th class="text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-ink-100 bg-white">
@@ -242,6 +243,15 @@
                                         @if ($filters['tab'] === 'keluar')
                                             <td class="text-right text-xs font-semibold {{ $profit >= 0 ? 'text-emerald-700' : 'text-red-700' }}">{{ $fmt($profit) }}</td>
                                         @endif
+                                        <td class="text-right">
+                                            <form method="POST" action="{{ route('stock.movements.destroy', $movement->id) }}" data-confirm="Hapus transaksi stok ini? Stok utama akan disesuaikan kembali." data-confirm-title="Hapus transaksi stok" data-confirm-button="Ya, hapus">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50" title="Hapus transaksi">
+                                                    <i data-lucide="trash-2" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>

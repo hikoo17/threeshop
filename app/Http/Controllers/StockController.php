@@ -146,6 +146,18 @@ class StockController extends Controller
         return back()->with('success', 'HPP produk berhasil diperbarui.');
     }
 
+    public function destroyMovement(Request $request, int $movement): RedirectResponse
+    {
+        $stockMovement = StockMovement::query()
+            ->whereKey($movement)
+            ->whereHas('product', fn (Builder $q) => $q->where('user_id', $request->user()->id))
+            ->firstOrFail();
+
+        $this->stock->deleteMovement($stockMovement);
+
+        return back()->with('success', 'Transaksi stok berhasil dihapus dan stok utama disesuaikan.');
+    }
+
     public function storeMovement(Request $request): RedirectResponse
     {
         $validated = $request->validate([

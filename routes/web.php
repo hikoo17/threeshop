@@ -143,6 +143,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/stock', [StockController::class, 'index'])->name('stock.index');
     Route::post('/stock/movements', [StockController::class, 'storeMovement'])->name('stock.movements.store');
     Route::put('/stock/cost', [StockController::class, 'updateCost'])->name('stock.cost.update');
+    Route::delete('/stock/movements/{movement}', [StockController::class, 'destroyMovement'])->whereNumber('movement')->name('stock.movements.destroy');
 
     // Analytics penjualan
     Route::get('/analytics', AnalyticsController::class)->name('analytics.index');
