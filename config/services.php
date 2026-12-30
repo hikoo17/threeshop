@@ -79,7 +79,7 @@ return [
         'service_id' => (string) env('TIKTOK_SERVICE_ID', ''),
         'redirect_url' => (string) env('TIKTOK_REDIRECT_URL', ''),
         'api_base_url' => rtrim((string) env('TIKTOK_API_BASE_URL', 'https://open-api.tiktokglobalshop.com'), '/'),
-        'auth_base_url' => rtrim((string) env('TIKTOK_AUTH_BASE_URL', 'https://partner.tiktokshop.com'), '/'),
+        'auth_base_url' => rtrim((string) env('TIKTOK_AUTH_BASE_URL', 'https://services.tiktokshop.com'), '/'),
         'token_base_url' => rtrim((string) env('TIKTOK_TOKEN_BASE_URL', 'https://auth.tiktok-shops.com'), '/'),
         'mock_enabled' => filter_var($tiktokMockDefault, FILTER_VALIDATE_BOOLEAN),
         'timeout' => (int) env('TIKTOK_HTTP_TIMEOUT', 20),
