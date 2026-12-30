@@ -106,6 +106,11 @@
                         @if ($product->isLocal())
                             <x-ui.badge tone="info">Produk manual</x-ui.badge>
                         @endif
+                        @foreach ($product->channels as $channel)
+                            <x-ui.badge :tone="$channel->isActive() ? 'success' : ($channel->status === 'failed' ? 'danger' : 'neutral')" :icon="$channel->marketplace?->code === 'shopee' ? 'store' : 'link-2'">
+                                {{ $channel->marketplace?->name ?? ucfirst($channel->channel_code) }}: {{ $channel->isActive() ? 'Terkirim' : ucfirst($channel->status) }}
+                            </x-ui.badge>
+                        @endforeach
                         @if ($product->is_po)
                             <x-ui.badge tone="info" icon="clock">Pre-Order · {{ $product->poEstimateDays() }} hari</x-ui.badge>
                         @endif

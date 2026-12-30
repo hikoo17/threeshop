@@ -132,6 +132,7 @@
                 }"
             >
                 @csrf
+                <input type="hidden" name="channels_present" value="1">
                 @if ($editing)
                     @method('PUT')
                 @endif
@@ -392,38 +393,43 @@
                     {{-- Sidebar Sticky --}}
                     <div class="space-y-5 lg:sticky lg:top-5">
                         <section class="card card-pad">
-                            <h2 class="section-title">Status &amp; Toko</h2>
+                            <h2 class="section-title">Status &amp; Channel Ecommerce</h2>
 
                             <div class="mt-4 space-y-4">
-                                <div>
-                                    <label for="product-status" class="label">Status <span class="text-red-500">*</span></label>
-                                    <select id="product-status" name="status" class="input @error('status') input-error @enderror" required>
-                                        <option value="active" @selected(old('status', $product?->status ?? 'active') === 'active')>Aktif</option>
-                                        <option value="inactive" @selected(old('status', $product?->status ?? 'active') === 'inactive')>Nonaktif</option>
-                                    </select>
-                                    @error('status')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                <input type="hidden" name="status" value="{{ old('status', $product?->status ?? 'inactive') }}">
+
+                                <div class="rounded-xl border border-ink-200/80 bg-ink-50/60 px-3.5 py-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <p class="text-xs font-semibold text-ink-700">Status publikasi</p>
+                                        @if (($product?->status ?? 'inactive') === 'active')
+                                            <x-ui.badge tone="success" dot>Aktif</x-ui.badge>
+                                        @else
+                                            <x-ui.badge tone="neutral" dot>Nonaktif</x-ui.badge>
+                                        @endif
+                                    </div>
+                                    <p class="mt-1.5 text-[11px] leading-relaxed text-ink-500">Aktif otomatis jika produk sudah terkirim ke minimal satu channel ecommerce. Nonaktif berarti produk masih draft di web.</p>
                                 </div>
 
                                 <div>
-                                    <label class="label">Toko</label>
-                                    @if ($editing)
-                                        <div class="flex items-center gap-3 rounded-xl border border-ink-200/80 bg-ink-50/60 px-3.5 py-2.5">
-                                            <span class="icon-tile bg-white text-forest-700 ring-1 ring-inset ring-forest-600/10">
-                                                <i data-lucide="store" class="h-4 w-4" aria-hidden="true"></i>
-                                            </span>
-                                            <div class="min-w-0">
-                                                <p class="truncate text-sm font-semibold text-ink-900">{{ $product->shop?->name ?? 'Toko' }}</p>
-                                                <p class="text-[11px] text-ink-500">{{ $product->shop?->marketplace?->name ?? 'Shopee' }}</p>
-                                            </div>
-                                        </div>
-                                    @else
-                                        <select name="shop_id" class="input @error('shop_id') input-error @enderror" required>
-                                            @foreach ($shops as $shop)
-                                                <option value="{{ $shop->id }}" @selected(old('shop_id') == $shop->id)>{{ $shop->name }}</option>
-                                            @endforeach
-                                        </select>
-                                        @error('shop_id')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
-                                    @endif
+                                    <label class="label">Upload ke Ecommerce</label>
+                                    <div class="space-y-2">
+                                        @foreach ($channelOptions as $channel)
+                                            @php
+                                                $checked = in_array($channel['shop_id'], array_map('intval', (array) old('channels', $selectedChannels ?? [])), true);
+                                            @endphp
+                                            <label class="flex items-center gap-2.5 rounded-xl border border-ink-200/80 bg-white px-3 py-2.5 {{ $channel['available'] ? 'cursor-pointer hover:border-forest-300' : 'cursor-not-allowed opacity-60' }}">
+                                                <input type="checkbox" name="channels[]" value="{{ $channel['shop_id'] }}" @checked($channel['available'] && $checked) @disabled(! $channel['available']) class="checkbox">
+                                                <span class="min-w-0">
+                                                    <span class="block text-xs font-semibold text-ink-900">{{ $channel['label'] }}</span>
+                                                    <span class="block text-[11px] text-ink-500">{{ $channel['available'] ? $channel['shop_name'] : 'Belum terhubung' }}</span>
+                                                </span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    <input type="hidden" name="shop_id" value="{{ old('shop_id', $defaultShopId) }}">
+                                    @error('channels')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                    @error('channels.*')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                    @error('shop_id')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
                                 </div>
                             </div>
 

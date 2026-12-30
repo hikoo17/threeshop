@@ -6,6 +6,7 @@ use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductPoRequest;
 use App\Http\Requests\UpdateProductRequest;
 use App\Models\Product;
+use App\Models\ProductChannel;
 use App\Models\Shop;
 use App\Services\Product\ProductCatalogService;
 use App\Services\Shopee\ShopeeProductPublisher;
@@ -106,33 +107,55 @@ class ProductController extends Controller
             'product' => null,
             'shops' => $shops,
             'defaultShopId' => $defaultShopId,
+            'channelOptions' => $this->channelOptions((int) $request->user()->id),
+            'selectedChannels' => array_map('intval', (array) old('channels', [])),
         ]);
     }
 
     public function store(StoreProductRequest $request): RedirectResponse
     {
-        $product = $this->catalog->create($request->validated());
+        $data = $request->validated();
+        $channelIds = array_values(array_filter(array_map('intval', (array) $request->input('channels', []))));
+        $isChannelFlow = $request->boolean('channels_present');
+        unset($data['channels']);
+
+        if ($channelIds !== []) {
+            $primaryShop = Shop::query()->with('marketplace')->whereIn('id', $channelIds)->get()
+                ->sortBy(fn (Shop $shop) => $shop->marketplace?->code === 'shopee' ? 0 : 1)
+                ->first();
+            if ($primaryShop) {
+                $data['shop_id'] = $primaryShop->id;
+            }
+        }
+
+        if ($isChannelFlow && $channelIds === []) {
+            $data['status'] = Product::STATUS_INACTIVE;
+        }
+
+        $product = $this->catalog->create($data);
         $product->loadMissing('shop.marketplace');
 
         $published = false;
-        $warning = null;
+        $warnings = [];
 
-        if ($product->isLocal() && $product->shop?->supportsCommerceSync()) {
+        if ($isChannelFlow) {
+            [$published, $warnings] = $this->publishSelectedChannels($product, $channelIds, true);
+        } elseif ($product->isLocal() && $product->shop?->supportsCommerceSync()) {
             try {
                 app(ShopeeProductPublisher::class)->publish($product);
                 $published = true;
             } catch (\Throwable $e) {
-                $warning = 'Produk tersimpan di web, tetapi gagal dikirim ke Shopee: '.$e->getMessage();
+                $warnings[] = 'Produk tersimpan di web, tetapi gagal dikirim ke Shopee: '.$e->getMessage();
             }
         }
 
         $response = redirect()
             ->route('products.show', $product->id)
             ->with('success', $published
-                ? 'Produk "'.$product->name.'" berhasil ditambahkan dan dikirim ke Shopee.'
-                : 'Produk "'.$product->name.'" berhasil ditambahkan.');
+                ? 'Produk "'.$product->name.'" berhasil ditambahkan dan dikirim ke channel ecommerce.'
+                : 'Produk "'.$product->name.'" berhasil ditambahkan sebagai draft.');
 
-        return $warning !== null ? $response->with('warning', $warning) : $response;
+        return $warnings !== [] ? $response->with('warning', implode(' ', $warnings)) : $response;
     }
 
     public function publish(Request $request, int $product): RedirectResponse
@@ -155,29 +178,44 @@ class ProductController extends Controller
     {
         $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
 
+        $productModel->loadMissing('channels');
+
         return view('products.form', [
             'product' => $productModel,
             'shops' => $this->formShops((int) $request->user()->id),
             'defaultShopId' => $productModel->shop_id,
+            'channelOptions' => $this->channelOptions((int) $request->user()->id),
+            'selectedChannels' => $productModel->channels->pluck('shop_id')->filter()->map(fn ($id) => (int) $id)->all(),
         ]);
     }
 
     public function update(UpdateProductRequest $request, int $product): RedirectResponse
     {
         $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
-        $this->catalog->update($productModel, $request->validated());
+        $data = $request->validated();
+        unset($data['channels']);
+        $channelIds = array_values(array_filter(array_map('intval', (array) $request->input('channels', []))));
+        $isChannelFlow = $request->boolean('channels_present');
+
+        if ($isChannelFlow) {
+            $data['status'] = $productModel->status;
+        }
+
+        $this->catalog->update($productModel, $data);
         $productModel->refresh()->loadMissing('shop.marketplace');
 
         $warning = null;
 
-        if (! $productModel->isLocal() && $productModel->shop?->supportsCommerceSync()) {
+        if ($isChannelFlow) {
+            [, $warnings] = $this->publishSelectedChannels($productModel, $channelIds, true);
+            $warning = $warnings !== [] ? implode(' ', $warnings) : null;
+        } elseif (! $productModel->isLocal() && $productModel->shop?->supportsCommerceSync()) {
             try {
                 app(ShopeeProductPublisher::class)->update($productModel);
             } catch (\Throwable $e) {
                 $warning = 'Perubahan tersimpan di web, tetapi gagal dikirim ke Shopee: '.$e->getMessage();
             }
         }
-
         $response = redirect()
             ->route('products.show', $productModel->id)
             ->with('success', 'Produk "'.$productModel->name.'" berhasil diperbarui.');
@@ -231,6 +269,96 @@ class ProductController extends Controller
     }
 
     /**
+     * @return list<array{code:string,label:string,shop_id:?int,shop_name:?string,available:bool}>
+     */
+    private function channelOptions(int $userId): array
+    {
+        $shops = Shop::query()
+            ->ownedBy($userId)
+            ->where('is_mock', false)
+            ->where('status', '!=', Shop::STATUS_DISCONNECTED)
+            ->with('marketplace:id,code,name')
+            ->orderBy('name')
+            ->get();
+
+        $options = [];
+
+        foreach (['shopee' => 'Shopee', 'tiktok' => 'TikTok Shop', 'lazada' => 'Lazada'] as $code => $label) {
+            $shop = $shops->first(fn (Shop $shop) => $shop->marketplace?->code === $code);
+
+            $options[] = [
+                'code' => $code,
+                'label' => $label,
+                'shop_id' => $shop?->id,
+                'shop_name' => $shop?->name,
+                'available' => $shop !== null,
+            ];
+        }
+
+        return $options;
+    }
+
+    /**
+     * @param  list<int>  $shopIds
+     * @return array{0:bool,1:list<string>}
+     */
+    private function publishSelectedChannels(Product $product, array $shopIds, bool $isChannelFlow): array
+    {
+        $published = false;
+        $warnings = [];
+        $shops = Shop::query()->with('marketplace')->whereIn('id', $shopIds)->get();
+
+        foreach ($shops as $shop) {
+            $code = $shop->marketplace?->code ?: 'unknown';
+            $channel = ProductChannel::query()->updateOrCreate(
+                ['product_id' => $product->id, 'channel_code' => $code],
+                ['marketplace_id' => $shop->marketplace_id, 'shop_id' => $shop->id, 'status' => ProductChannel::STATUS_PENDING, 'error' => null],
+            );
+
+            if ($code === 'shopee') {
+                if ($shop->id !== $product->shop_id) {
+                    $channel->update(['status' => ProductChannel::STATUS_FAILED, 'error' => 'Hanya satu toko Shopee yang didukung per produk.']);
+                    $warnings[] = 'Channel Shopee tambahan belum didukung untuk produk ini.';
+
+                    continue;
+                }
+
+                try {
+                    if ($product->isLocal()) {
+                        app(ShopeeProductPublisher::class)->publish($product);
+                    } else {
+                        app(ShopeeProductPublisher::class)->update($product);
+                    }
+
+                    $product->refresh();
+                    $channel->update([
+                        'status' => ProductChannel::STATUS_ACTIVE,
+                        'external_item_id' => $product->external_item_id,
+                        'published_at' => now(),
+                        'error' => null,
+                    ]);
+                    $published = true;
+                } catch (\Throwable $e) {
+                    $channel->update(['status' => ProductChannel::STATUS_FAILED, 'error' => $e->getMessage()]);
+                    $warnings[] = 'Gagal mengirim ke Shopee: '.$e->getMessage();
+                }
+            } elseif ($code === 'tiktok') {
+                $channel->update(['status' => ProductChannel::STATUS_PENDING, 'error' => 'Publisher TikTok belum tersedia; produk disimpan sebagai draft.']);
+                $warnings[] = 'Produk tersimpan, tetapi publikasi TikTok belum tersedia dari aplikasi ini.';
+            } else {
+                $channel->update(['status' => ProductChannel::STATUS_PENDING, 'error' => 'Integrasi publish '.$code.' belum tersedia.']);
+                $warnings[] = 'Integrasi publish '.$code.' belum tersedia.';
+            }
+        }
+
+        if ($isChannelFlow) {
+            $product->forceFill(['status' => $published ? Product::STATUS_ACTIVE : Product::STATUS_INACTIVE])->save();
+        }
+
+        return [$published, $warnings];
+    }
+
+    /**
      * Toko nyata milik user yang bisa dipakai untuk produk.
      *
      * @return Collection<int, Shop>
@@ -253,6 +381,8 @@ class ProductController extends Controller
             ->whereHas('shop', fn (Builder $q) => $q->where('user_id', $userId)->where('is_mock', false))
             ->when($withDetails, fn (Builder $q) => $q->with([
                 'shop.marketplace',
+                'channels.marketplace',
+                'channels.shop',
                 'variations' => fn ($v) => $v->orderByRaw("CASE WHEN external_model_id = '0' THEN 0 ELSE 1 END")->orderBy('id'),
             ]))
             ->findOrFail($productId);

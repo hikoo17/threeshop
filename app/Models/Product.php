@@ -85,6 +85,11 @@ class Product extends Model
         return $this->belongsTo(Marketplace::class);
     }
 
+    public function channels(): HasMany
+    {
+        return $this->hasMany(ProductChannel::class);
+    }
+
     public function variations(): HasMany
     {
         return $this->hasMany(ProductVariation::class);
