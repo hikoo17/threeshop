@@ -18,7 +18,7 @@
             modalOpen: {{ $initialMovement !== '' ? 'true' : 'false' }},
             costModal: false,
             poModal: false,
-            movementType: '{{ $initialMovement ?: 'in' }}',
+            movementType: '{{ $filters['tab'] === 'masuk' ? 'in' : ($filters['tab'] === 'keluar' ? 'out' : ($initialMovement ?: 'in')) }}',
             defaultVariationId: '{{ $defaultVariationId }}',
             variationId: '{{ $defaultVariationId }}',
             quantity: 1,
@@ -59,6 +59,7 @@
             </x-ui.alert>
         @endif
 
+        @if ($filters['tab'] === 'rekap')
         {{-- Ringkasan --}}
         <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Ringkasan stok">
             <div class="card flex items-center gap-4 p-4 sm:p-5">
@@ -163,6 +164,8 @@
             </form>
         </section>
 
+        @endif
+
         {{-- Tabel stok --}}
         @if ($filters['tab'] === 'rekap')
             <section class="card overflow-hidden">
@@ -255,50 +258,111 @@
                 @endif
             </section>
         @else
+            <section class="card p-5 sm:p-6">
+                <div class="mb-4">
+                    <h2 class="section-title">{{ $filters['tab'] === 'masuk' ? 'Catat Barang Masuk' : 'Catat Barang Keluar' }}</h2>
+                    <p class="section-subtitle">HPP dan harga jual otomatis mengikuti data produk. Stok utama langsung diperbarui setelah transaksi disimpan.</p>
+                </div>
+
+                <form method="POST" action="{{ route('stock.movements.store') }}" class="space-y-4">
+                    @csrf
+                    <input type="hidden" name="type" value="{{ $filters['tab'] === 'masuk' ? 'in' : 'out' }}">
+
+                    <div class="grid gap-4 lg:grid-cols-2">
+                        <div>
+                            <label for="stock-variation" class="label">Produk / Variasi</label>
+                            <select id="stock-variation" name="variation_id" x-model="variationId" required class="input">
+                                @foreach ($variationOptions as $option)
+                                    <option value="{{ $option['id'] }}">{{ $option['label'] }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div x-show="preview" class="rounded-xl border border-ink-200/70 bg-ink-50/60 p-3">
+                            <div class="flex gap-3">
+                                <template x-if="preview && preview.image_url">
+                                    <img :src="preview.image_url" :alt="preview.name" class="h-14 w-14 shrink-0 rounded-lg border border-ink-200 bg-white object-cover" referrerpolicy="no-referrer">
+                                </template>
+                                <template x-if="preview && ! preview.image_url">
+                                    <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-400">
+                                        <i data-lucide="package" class="h-5 w-5" aria-hidden="true"></i>
+                                    </span>
+                                </template>
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate text-sm font-bold text-ink-900" x-text="preview?.name"></p>
+                                    <p class="text-[11px] text-ink-500"><span x-text="preview?.variation"></span> &middot; <span x-text="preview?.sku"></span></p>
+                                    <div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-ink-600">
+                                        <span>HPP: <b class="text-ink-900" x-text="rupiah(preview?.hpp)"></b></span>
+                                        <span>Harga jual: <b class="text-ink-900" x-text="rupiah(preview?.price)"></b></span>
+                                        <span>Stok: <b class="text-ink-900" x-text="preview?.stock"></b></span>
+                                        <span>Toko: <b class="truncate text-ink-900" x-text="preview?.shop"></b></span>
+                                    </div>
+                                </div>
+                            </div>
+                            <p class="mt-2 border-t border-ink-200/70 pt-2 text-[11px] text-ink-600">
+                                Total <span x-text="movementType === 'in' ? 'pembelian' : 'penjualan'"></span>:
+                                <b class="text-sm text-ink-900" x-text="rupiah(previewTotal)"></b>
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                            <label for="stock-quantity" class="label">Jumlah</label>
+                            <input id="stock-quantity" name="quantity" x-model="quantity" type="number" min="1" step="1" required placeholder="1" class="input">
+                        </div>
+                        <div>
+                            <label for="stock-date" class="label">Tanggal</label>
+                            <input id="stock-date" name="occurred_at" type="date" value="{{ now()->toDateString() }}" class="input">
+                        </div>
+                        <div>
+                            <label for="stock-reference" class="label">No. pesanan</label>
+                            <input id="stock-reference" name="reference_no" type="text" maxlength="191" placeholder="No. pesanan / surat jalan" class="input">
+                        </div>
+                        <div>
+                            <label for="stock-channel" class="label">Kanal / sumber</label>
+                            <select id="stock-channel" name="channel" class="input">
+                                <option value="">—</option>
+                                <option value="Shopee">Shopee</option>
+                                <option value="TikTok">TikTok</option>
+                                <option value="Manual">Manual</option>
+                                <option value="Supplier">Supplier</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="stock-note" class="label">Catatan</label>
+                            <input id="stock-note" name="note" type="text" maxlength="500" placeholder="Catatan tambahan" class="input">
+                        </div>
+                        <div class="flex items-end justify-end gap-2">
+                            <a href="{{ route('stock.index') }}" class="btn btn-secondary">Kembali</a>
+                            <button type="submit" class="btn btn-primary">
+                                <i data-lucide="save" class="h-4 w-4" aria-hidden="true"></i>
+                                Simpan {{ $filters['tab'] === 'masuk' ? 'Barang Masuk' : 'Barang Keluar' }}
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
             <section class="card overflow-hidden">
                 <div class="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-5 sm:px-6">
                     <div>
-                        <h2 class="section-title">{{ $filters['tab'] === 'masuk' ? 'Laporan Barang Masuk' : 'Laporan Barang Keluar' }}</h2>
+                        <h2 class="section-title">{{ $filters['tab'] === 'masuk' ? 'Riwayat Barang Masuk' : 'Riwayat Barang Keluar' }}</h2>
                         <p class="section-subtitle">
                             {{ $filters['tab'] === 'masuk' ? 'Riwayat penambahan stok utama' : 'Riwayat pengurangan stok utama' }} &middot; {{ $num($movements?->total() ?? 0) }} transaksi ditemukan
                         </p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <a href="{{ route('stock.index') }}" class="btn btn-secondary btn-sm">
-                            <i data-lucide="table-2" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                            Rekap Stok
-                        </a>
-                        <button type="button" class="btn btn-secondary btn-sm" @click="openCost()">
-                            <i data-lucide="badge-dollar-sign" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                            Atur HPP
-                        </button>
-                        <button type="button" class="btn btn-secondary btn-sm" @click="openPo()">
-                            <i data-lucide="clock" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                            Atur Stok PO
-                        </button>
-                        <button type="button" class="btn btn-primary btn-sm" @click="openMovement('{{ $filters['tab'] === 'masuk' ? 'in' : 'out' }}')">
-                            <i data-lucide="{{ $filters['tab'] === 'masuk' ? 'plus' : 'minus' }}" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                            Catat {{ $filters['tab'] === 'masuk' ? 'Barang Masuk' : 'Barang Keluar' }}
-                        </button>
                     </div>
                 </div>
 
                 @if (! $movements || $movements->isEmpty())
                     <x-ui.empty
                         icon="clipboard-list"
-                        :title="$filtered ? 'Tidak ada transaksi yang cocok' : 'Belum ada transaksi'"
-                        :description="$filtered ? 'Coba ubah kata kunci pencarian.' : 'Catat ' . ($filters['tab'] === 'masuk' ? 'barang masuk' : 'barang keluar') . ' lewat tombol di atas.'"
-                    >
-                        <x-slot:action>
-                            @if ($filtered)
-                                <a href="{{ route($currentRoute) }}" class="btn btn-secondary">Atur ulang filter</a>
-                            @else
-                                <button type="button" class="btn btn-primary" @click="openMovement('{{ $filters['tab'] === 'masuk' ? 'in' : 'out' }}')">
-                                    Catat {{ $filters['tab'] === 'masuk' ? 'Barang Masuk' : 'Barang Keluar' }}
-                                </button>
-                            @endif
-                        </x-slot:action>
-                    </x-ui.empty>
+                        title="Belum ada transaksi"
+                        :description="'Catat ' . ($filters['tab'] === 'masuk' ? 'barang masuk' : 'barang keluar') . ' lewat form di atas.'"
+                    />
                 @else
                     <div class="overflow-x-auto">
                         <table class="table min-w-[1050px]">
@@ -388,105 +452,6 @@
         {{-- Modals --}}
         <template x-teleport="body">
             <div>
-                {{-- Modal transaksi stok --}}
-                <div x-show="modalOpen" x-cloak role="dialog" aria-modal="true"
-                     class="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 p-4 backdrop-blur-sm"
-                     @keydown.escape.window="modalOpen = false">
-                    <div class="w-full max-w-lg rounded-2xl border border-ink-200/70 bg-white p-5 shadow-pop" @click.outside="modalOpen = false">
-                        <div class="flex items-center justify-between gap-3">
-                            <div>
-                                <h3 class="section-title" x-text="movementType === 'in' ? 'Catat Barang Masuk' : 'Catat Barang Keluar'"></h3>
-                                <p class="section-subtitle">Stok utama otomatis bertambah atau berkurang, lalu dikirim ke Shopee.</p>
-                            </div>
-                            <button type="button" class="btn btn-ghost btn-icon" @click="modalOpen = false" aria-label="Tutup">
-                                <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
-                            </button>
-                        </div>
-
-                        <form method="POST" action="{{ route('stock.movements.store') }}" class="mt-4 space-y-3">
-                            @csrf
-                            <input type="hidden" name="type" :value="movementType">
-
-                            <div>
-                                <label for="stock-variation" class="label">Produk / Variasi</label>
-                                <select id="stock-variation" name="variation_id" x-model="variationId" required class="input">
-                                    @foreach ($variationOptions as $option)
-                                        <option value="{{ $option['id'] }}">{{ $option['label'] }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            <div x-show="preview" class="rounded-xl border border-ink-200/70 bg-ink-50/60 p-3">
-                                <div class="flex gap-3">
-                                    <template x-if="preview && preview.image_url">
-                                        <img :src="preview.image_url" :alt="preview.name" class="h-14 w-14 shrink-0 rounded-lg border border-ink-200 bg-white object-cover" referrerpolicy="no-referrer">
-                                    </template>
-                                    <template x-if="preview && ! preview.image_url">
-                                        <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-400">
-                                            <i data-lucide="package" class="h-5 w-5" aria-hidden="true"></i>
-                                        </span>
-                                    </template>
-                                    <div class="min-w-0 flex-1">
-                                        <p class="truncate text-sm font-bold text-ink-900" x-text="preview?.name"></p>
-                                        <p class="text-[11px] text-ink-500"><span x-text="preview?.variation"></span> &middot; <span x-text="preview?.sku"></span></p>
-                                        <div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-ink-600">
-                                            <span>HPP: <b class="text-ink-900" x-text="rupiah(preview?.hpp)"></b></span>
-                                            <span>Harga jual: <b class="text-ink-900" x-text="rupiah(preview?.price)"></b></span>
-                                            <span>Stok: <b class="text-ink-900" x-text="preview?.stock"></b></span>
-                                            <span>Toko: <b class="truncate text-ink-900" x-text="preview?.shop"></b></span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <p class="mt-2 border-t border-ink-200/70 pt-2 text-[11px] text-ink-600">
-                                    Total <span x-text="movementType === 'in' ? 'pembelian' : 'penjualan'"></span>:
-                                    <b class="text-sm text-ink-900" x-text="rupiah(previewTotal)"></b>
-                                </p>
-                            </div>
-
-                            <div class="grid gap-3 sm:grid-cols-2">
-                                <div>
-                                    <label for="stock-quantity" class="label">Jumlah</label>
-                                    <input id="stock-quantity" name="quantity" x-model="quantity" type="number" min="1" step="1" required placeholder="1" class="input">
-                                </div>
-                                <div>
-                                    <label for="stock-date" class="label">Tanggal</label>
-                                    <input id="stock-date" name="occurred_at" type="date" value="{{ now()->toDateString() }}" class="input">
-                                </div>
-                            </div>
-
-                            <div>
-                                <label for="stock-reference" class="label">No. pesanan</label>
-                                <input id="stock-reference" name="reference_no" type="text" maxlength="191" placeholder="No. pesanan / surat jalan" class="input">
-                            </div>
-
-                            <div class="grid gap-3 sm:grid-cols-2">
-                                <div>
-                                    <label for="stock-channel" class="label">Channel / sumber</label>
-                                    <select id="stock-channel" name="channel" class="input">
-                                        <option value="">—</option>
-                                        <option value="Shopee">Shopee</option>
-                                        <option value="TikTok">TikTok</option>
-                                        <option value="Manual">Manual</option>
-                                        <option value="Supplier">Supplier</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label for="stock-note" class="label">Catatan</label>
-                                    <input id="stock-note" name="note" type="text" maxlength="500" placeholder="Catatan tambahan" class="input">
-                                </div>
-                            </div>
-
-                            <div class="flex justify-end gap-2 pt-2">
-                                <button type="button" class="btn btn-secondary" @click="modalOpen = false">Batal</button>
-                                <button type="submit" class="btn btn-primary">
-                                    <i data-lucide="save" class="h-4 w-4" aria-hidden="true"></i>
-                                    Simpan
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
                 {{-- Modal atur HPP --}}
                 <div x-show="costModal" x-cloak role="dialog" aria-modal="true"
                      class="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 p-4 backdrop-blur-sm"
@@ -521,6 +486,7 @@
                     </div>
                 </div>
 
+                @if ($filters['tab'] === 'rekap')
                 {{-- Modal atur Stok PO --}}
                 <div x-show="poModal" x-cloak role="dialog" aria-modal="true"
                      class="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 p-4 backdrop-blur-sm"
@@ -554,6 +520,7 @@
                         </form>
                     </div>
                 </div>
+                @endif
             </div>
         </template>
     </div>
