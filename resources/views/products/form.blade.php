@@ -221,7 +221,7 @@
                                                 <div class="relative" x-show="!removedExisting.includes(@js($img))">
                                                     <img src="{{ $img }}" alt="{{ $product->name }}" class="h-12 w-12 rounded-lg border border-ink-100 bg-ink-50 object-cover" referrerpolicy="no-referrer">
                                                     <span class="absolute left-1 top-1 rounded bg-ink-900/80 px-1 py-0.5 text-[8px] font-semibold text-white">{{ $loop->iteration + 1 }}/9</span>
-                                                    <button type="button" class="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white shadow-sm" @click="toggleExisting(@js($img))" aria-label="Hapus foto">&times;</button>
+                                                    <button type="button" class="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white shadow-sm" @click="toggleExisting(@js($img))" aria-label="Hapus foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="h-2.5 w-2.5" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
                                                 </div>
                                             @endforeach
                                         </div>
@@ -236,7 +236,7 @@
                                                 <div class="relative">
                                                     <img :src="preview" alt="Preview" class="h-12 w-12 rounded-lg border border-ink-100 bg-ink-50 object-cover">
                                                     <span class="absolute left-1 top-1 rounded bg-ink-900/80 px-1 py-0.5 text-[8px] font-semibold text-white" x-text="slotForGallery(index) + '/9'"></span>
-                                                    <button type="button" class="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white shadow-sm" @click="removeGalleryFile(index)" aria-label="Hapus foto">&times;</button>
+                                                    <button type="button" class="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white shadow-sm" @click="removeGalleryFile(index)" aria-label="Hapus foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="h-2.5 w-2.5" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
                                                 </div>
                                             </template>
                                         </div>
