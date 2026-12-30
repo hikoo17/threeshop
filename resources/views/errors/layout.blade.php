@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b1f17">
     <meta name="robots" content="noindex">
+    <link rel="icon" type="image/png" href="{{ asset('images/tutax-logo.png') }}">
     <title>@yield('title') &middot; {{ config('app.name', 'Tutax Commerce') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
