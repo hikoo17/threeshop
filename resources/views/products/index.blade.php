@@ -68,18 +68,18 @@
         </section>
 
         {{-- Filter --}}
-        <section class="card px-5 py-4 sm:px-6">
-            <form method="GET" action="{{ route('products.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
-                <div class="lg:col-span-5">
-                    <label for="product-search" class="label">Cari produk / SKU / kode</label>
+        <section class="card px-4 py-3">
+            <form method="GET" action="{{ route('products.index') }}" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-12 lg:items-center">
+                <div class="lg:col-span-4">
+                    <label for="product-search" class="sr-only">Cari produk / SKU / kode</label>
                     <div class="relative">
                         <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true"></i>
-                        <input id="product-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="mis. Kaos Polos atau SKU-001" class="input pl-9">
+                        <input id="product-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Cari produk / SKU / kode" class="input pl-9">
                     </div>
                 </div>
                 <div class="lg:col-span-3">
-                    <label for="product-shop" class="label">Toko</label>
-                    <select id="product-shop" name="shop" class="input">
+                    <label for="product-shop" class="sr-only">Toko</label>
+                    <select id="product-shop" name="shop" onchange="this.form.submit()" class="input">
                         <option value="all" @selected(! $selectedShop)>Semua Toko Shopee</option>
                         @foreach ($contextShops as $ctxShop)
                             <option value="{{ $ctxShop->id }}" @selected($selectedShop?->id === $ctxShop->id)>{{ $ctxShop->name }}</option>
@@ -87,33 +87,28 @@
                     </select>
                 </div>
                 <div class="lg:col-span-2">
-                    <label for="product-status" class="label">Status</label>
-                    <select id="product-status" name="status" class="input">
+                    <label for="product-status" class="sr-only">Status</label>
+                    <select id="product-status" name="status" onchange="this.form.submit()" class="input">
                         <option value="">Semua status</option>
                         <option value="active" @selected($filters['status'] === 'active')>Aktif</option>
                         <option value="inactive" @selected($filters['status'] === 'inactive')>Nonaktif</option>
                     </select>
                 </div>
                 <div class="lg:col-span-2">
-                    <label for="product-sort" class="label">Urutkan</label>
-                    <select id="product-sort" name="sort" class="input">
+                    <label for="product-sort" class="sr-only">Urutkan</label>
+                    <select id="product-sort" name="sort" onchange="this.form.submit()" class="input">
                         <option value="name_asc" @selected($filters['sort'] === 'name_asc')>Nama A-Z</option>
                         <option value="updated_desc" @selected($filters['sort'] === 'updated_desc')>Terakhir diubah</option>
                         <option value="newest" @selected($filters['sort'] === 'newest')>Terbaru dibuat</option>
                         <option value="price_desc" @selected($filters['sort'] === 'price_desc')>Harga tertinggi</option>
                     </select>
                 </div>
-                <div class="flex gap-2 sm:col-span-2 lg:col-span-12 lg:justify-end">
+                <div class="flex items-center justify-end gap-1.5 lg:col-span-1">
                     @if ($filtered || $selectedShop)
-                        <a href="{{ route('products.index') }}" class="btn btn-secondary">
-                            <i data-lucide="rotate-ccw" class="h-4 w-4" aria-hidden="true"></i>
-                            Reset
+                        <a href="{{ route('products.index') }}" class="btn btn-secondary btn-icon" title="Reset filter" aria-label="Reset filter">
+                            <i data-lucide="rotate-ccw" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         </a>
                     @endif
-                    <button type="submit" class="btn btn-primary">
-                        <i data-lucide="filter" class="h-4 w-4" aria-hidden="true"></i>
-                        Terapkan filter
-                    </button>
                 </div>
             </form>
         </section>
