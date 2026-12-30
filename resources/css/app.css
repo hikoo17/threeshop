@@ -9,6 +9,23 @@
     --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
+    --text-xs: 0.7rem;
+    --text-xs--line-height: 1rem;
+    --text-sm: 0.79rem;
+    --text-sm--line-height: 1.1rem;
+    --text-base: 0.85rem;
+    --text-base--line-height: 1.25rem;
+    --text-lg: 0.95rem;
+    --text-lg--line-height: 1.35rem;
+    --text-xl: 1.05rem;
+    --text-xl--line-height: 1.45rem;
+    --text-2xl: 1.2rem;
+    --text-2xl--line-height: 1.6rem;
+    --text-3xl: 1.45rem;
+    --text-3xl--line-height: 1.9rem;
+    --text-4xl: 1.7rem;
+    --text-4xl--line-height: 2.1rem;
+
     --color-canvas: #f7faff;
 
     --color-forest-50: #eff6ff;
@@ -61,6 +78,7 @@
 
     body {
         @apply bg-canvas font-sans text-ink-900 antialiased;
+        font-size: 0.85rem;
     }
 
     ::selection {
@@ -86,7 +104,7 @@
     /* Buttons                                                             */
     /* ------------------------------------------------------------------ */
     .btn {
-        @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
     }
 
     .btn-primary {
@@ -114,33 +132,33 @@
     }
 
     .btn-sm {
-        @apply gap-1.5 rounded-lg px-3 py-1.5 text-xs;
+        @apply gap-1 rounded-md px-2.5 py-1 text-[11px];
     }
 
     .btn-lg {
-        @apply rounded-xl px-5 py-3 text-sm;
+        @apply rounded-lg px-4 py-2.5 text-xs;
     }
 
     .btn-icon {
-        @apply h-9 w-9 rounded-lg p-0;
+        @apply h-8 w-8 rounded-lg p-0;
     }
 
     /* ------------------------------------------------------------------ */
     /* Forms                                                               */
     /* ------------------------------------------------------------------ */
     .label {
-        @apply mb-1.5 block text-sm font-medium text-ink-700;
+        @apply mb-1 block text-xs font-medium text-ink-700;
     }
 
     .input {
-        @apply block w-full rounded-xl border border-ink-200 bg-white px-3.5 py-2.5 text-sm text-ink-900 shadow-xs transition placeholder:text-ink-400 focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-500;
+        @apply block w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs text-ink-900 shadow-xs transition placeholder:text-ink-400 focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-500;
     }
 
     select.input {
         @apply appearance-none bg-no-repeat pr-10;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364726c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-        background-position: right 0.85rem center;
-        background-size: 1rem;
+        background-position: right 0.65rem center;
+        background-size: 0.85rem;
     }
 
     .input-error {
@@ -148,15 +166,15 @@
     }
 
     .form-hint {
-        @apply mt-1.5 text-xs leading-relaxed text-ink-500;
+        @apply mt-1 text-[11px] leading-relaxed text-ink-500;
     }
 
     .form-error {
-        @apply mt-1.5 flex items-start gap-1.5 text-xs font-medium text-red-600;
+        @apply mt-1 flex items-start gap-1.5 text-[11px] font-medium text-red-600;
     }
 
     .checkbox {
-        @apply h-4.5 w-4.5 rounded border-ink-300 text-forest-800 accent-forest-800 focus:ring-forest-500;
+        @apply h-4 w-4 rounded border-ink-300 text-forest-800 accent-forest-800 focus:ring-forest-500;
     }
 
     /* ------------------------------------------------------------------ */
@@ -167,7 +185,7 @@
     }
 
     .card-pad {
-        @apply p-5 sm:p-6;
+        @apply p-4 sm:p-5;
     }
 
     .card-muted {
@@ -175,19 +193,19 @@
     }
 
     .section-title {
-        @apply text-base font-semibold tracking-tight text-ink-900;
+        @apply text-sm font-semibold tracking-tight text-ink-900;
     }
 
     .section-subtitle {
-        @apply mt-1 text-sm text-ink-500;
+        @apply mt-0.5 text-xs text-ink-500;
     }
 
     .eyebrow {
-        @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-500;
+        @apply text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-500;
     }
 
     .mono {
-        @apply font-mono text-[12.5px] tracking-tight;
+        @apply font-mono text-[11.5px] tracking-tight;
     }
 
     .divider {

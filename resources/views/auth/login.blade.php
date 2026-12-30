@@ -57,7 +57,7 @@
                     x-bind:type="visible ? 'text' : 'password'"
                     required
                     autocomplete="current-password"
-                    placeholder="Masukkan password Anda"
+                    placeholder="Password"
                     class="input pl-10 pr-11 @error('password') input-error @enderror"
                 >
                 <button

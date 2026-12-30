@@ -25,7 +25,7 @@
                     required
                     autofocus
                     autocomplete="name"
-                    placeholder="Nama Anda"
+                    placeholder="Nama"
                     class="input pl-10 @error('name') input-error @enderror"
                 >
             </div>
@@ -90,7 +90,7 @@
                         type="password"
                         required
                         autocomplete="new-password"
-                        placeholder="Ketik ulang password"
+                        placeholder="Ulangi password"
                         class="input pl-10"
                     >
                 </div>
