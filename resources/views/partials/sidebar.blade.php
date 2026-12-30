@@ -5,16 +5,16 @@
 
     $groups = [
         'Utama' => [
-            ['label' => 'Dashboard', 'icon' => 'layout-dashboard', 'route' => 'dashboard', 'active' => request()->routeIs('dashboard')],
+            ['label' => 'Dasbor', 'icon' => 'layout-dashboard', 'route' => 'dashboard', 'active' => request()->routeIs('dashboard')],
             ['label' => 'Toko Terhubung', 'icon' => 'store', 'route' => 'shops.index', 'active' => request()->routeIs('shops.*'), 'badge' => $attention],
             ['label' => 'Koneksi Toko', 'icon' => 'plug-zap', 'route' => 'connections.index', 'active' => request()->routeIs('connections.*') || request()->routeIs('integrations.*') || request()->routeIs('mock.consent*')],
         ],
         'Operasional' => [
-            ['label' => 'Orders', 'icon' => 'shopping-bag', 'route' => 'orders.index', 'active' => request()->routeIs('orders.*')],
-            ['label' => 'Tracking', 'icon' => 'truck', 'route' => 'tracking.index', 'active' => request()->routeIs('tracking.*')],
-            ['label' => 'Products', 'icon' => 'package', 'route' => 'products.index', 'active' => request()->routeIs('products.*')],
+            ['label' => 'Pesanan', 'icon' => 'shopping-bag', 'route' => 'orders.index', 'active' => request()->routeIs('orders.*')],
+            ['label' => 'Pelacakan', 'icon' => 'truck', 'route' => 'tracking.index', 'active' => request()->routeIs('tracking.*')],
+            ['label' => 'Produk', 'icon' => 'package', 'route' => 'products.index', 'active' => request()->routeIs('products.*')],
             ['label' => 'Stok', 'icon' => 'warehouse', 'route' => 'stock.index', 'active' => request()->routeIs('stock.*')],
-            ['label' => 'Analytics', 'icon' => 'chart-column', 'route' => 'analytics.index', 'active' => request()->routeIs('analytics.*')],
+            ['label' => 'Analitik', 'icon' => 'chart-column', 'route' => 'analytics.index', 'active' => request()->routeIs('analytics.*')],
         ],
         'Sistem' => [
             ['label' => 'Riwayat Aktivitas', 'icon' => 'scroll-text', 'route' => 'logs.index', 'active' => request()->routeIs('logs.*')],

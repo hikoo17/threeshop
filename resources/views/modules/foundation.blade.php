@@ -16,7 +16,7 @@
         'orders' => ['label' => 'Order', 'icon' => 'shopping-bag', 'route' => 'orders', 'subtitle' => 'Pusat pesanan lintas marketplace'],
         'products' => ['label' => 'Produk', 'icon' => 'package', 'route' => 'products', 'subtitle' => 'Katalog produk terpusat'],
         'inventory' => ['label' => 'Inventory', 'icon' => 'warehouse', 'route' => 'inventory', 'subtitle' => 'Pemantauan stok multi-toko'],
-        'analytics' => ['label' => 'Analytics & Reports', 'icon' => 'chart-column', 'route' => 'analytics', 'subtitle' => 'Laporan performa penjualan'],
+        'analytics' => ['label' => 'Analitik & Laporan', 'icon' => 'chart-column', 'route' => 'analytics', 'subtitle' => 'Laporan performa penjualan'],
     ];
 @endphp
 

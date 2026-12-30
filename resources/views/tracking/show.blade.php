@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Detail Tracking')
+@section('title', 'Detail Pelacakan')
 @section('subtitle', 'Pelacakan paket untuk pesanan '.$order->external_order_id)
 
 @php
@@ -17,7 +17,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
             <a href="{{ route('tracking.index') }}" class="btn btn-secondary btn-sm">
                 <i data-lucide="arrow-left" class="h-4 w-4" aria-hidden="true"></i>
-                Kembali ke Tracking
+                Kembali ke Pelacakan
             </a>
             <div class="flex flex-wrap items-center gap-2">
                 <a href="{{ route('orders.show', $order->id) }}" class="btn btn-secondary btn-sm">

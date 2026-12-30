@@ -65,7 +65,7 @@
                         @method('PUT')
 
                         <div>
-                            <label for="current_password" class="label">Password saat ini</label>
+                            <label for="current_password" class="label">Kata sandi saat ini</label>
                             <input id="current_password" name="current_password" type="password" required autocomplete="current-password" class="input @error('current_password') input-error @enderror">
                             @error('current_password')
                                 <p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>
@@ -74,14 +74,14 @@
 
                         <div class="grid gap-5 sm:grid-cols-2">
                             <div>
-                                <label for="password" class="label">Password baru</label>
+                                <label for="password" class="label">Kata sandi baru</label>
                                 <input id="password" name="password" type="password" required autocomplete="new-password" class="input @error('password') input-error @enderror">
                                 @error('password')
                                     <p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>
                                 @enderror
                             </div>
                             <div>
-                                <label for="password_confirmation" class="label">Ulangi password baru</label>
+                                <label for="password_confirmation" class="label">Ulangi kata sandi baru</label>
                                 <input id="password_confirmation" name="password_confirmation" type="password" required autocomplete="new-password" class="input">
                             </div>
                         </div>
@@ -110,7 +110,7 @@
                             @error('low_stock_threshold')
                                 <p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>
                             @enderror
-                            <p class="mt-1.5 text-[11px] leading-relaxed text-ink-500">Berlaku untuk dashboard, Inventory, Products, dan Analytics milik akun Anda.</p>
+                            <p class="mt-1.5 text-[11px] leading-relaxed text-ink-500">Berlaku untuk dasbor, inventori, produk, dan analitik milik akun Anda.</p>
                         </div>
 
                         <div class="flex items-center justify-end">

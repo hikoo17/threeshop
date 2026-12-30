@@ -58,7 +58,7 @@
 
         <div class="grid gap-5 sm:grid-cols-2">
             <div>
-                <label for="password" class="label">Password</label>
+                <label for="password" class="label">Kata sandi</label>
                 <div class="relative">
                     <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-ink-400">
                         <i data-lucide="lock-keyhole" class="h-[18px] w-[18px]" aria-hidden="true"></i>
@@ -79,7 +79,7 @@
             </div>
 
             <div>
-                <label for="password_confirmation" class="label">Ulangi password</label>
+                <label for="password_confirmation" class="label">Ulangi kata sandi</label>
                 <div class="relative">
                     <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-ink-400">
                         <i data-lucide="shield-check" class="h-[18px] w-[18px]" aria-hidden="true"></i>
@@ -90,7 +90,7 @@
                         type="password"
                         required
                         autocomplete="new-password"
-                        placeholder="Ulangi password"
+                        placeholder="Ulangi kata sandi"
                         class="input pl-10"
                     >
                 </div>

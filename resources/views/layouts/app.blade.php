@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#ffffff">
     <link rel="icon" type="image/png" href="{{ asset('images/tutax-logo.png') }}">
     <link rel="shortcut icon" type="image/png" href="{{ asset('images/tutax-logo.png') }}">
-    <title>@yield('title', 'Dashboard') · {{ config('app.name', 'Tutax Commerce') }}</title>
+    <title>@yield('title', 'Dasbor') · {{ config('app.name', 'Tutax Commerce') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full">

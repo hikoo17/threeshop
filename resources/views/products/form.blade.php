@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', $product ? 'Edit Produk' : 'Tambah Produk')
+@section('title', $product ? 'Ubah Produk' : 'Tambah Produk')
 @section('subtitle', $product ? 'Perbarui informasi dan stok produk' : 'Tambahkan produk baru ke katalog Shopee')
 
 @php
@@ -12,7 +12,7 @@
         if ($editing) {
             $initialVariants = $product->variations->map(fn ($variation) => [
                 'id' => (string) $variation->id,
-                'name' => $variation->isDefault() ? '' : (string) $variation->name,
+                'name' => $variation->isUtama() ? '' : (string) $variation->name,
                 'sku' => (string) ($variation->sku ?? ''),
                 'price' => (string) $variation->price,
                 'stock_available' => (string) $variation->stock_available,
@@ -403,7 +403,7 @@
                     {{-- Sidebar Sticky --}}
                     <div class="space-y-5 lg:sticky lg:top-5">
                         <section class="card card-pad">
-                            <h2 class="section-title">Status &amp; Channel Ecommerce</h2>
+                            <h2 class="section-title">Status &amp; Kanal Marketplace</h2>
 
                             <div class="mt-4 space-y-4">
                                 <input type="hidden" name="status" value="{{ old('status', $product?->status ?? 'inactive') }}">

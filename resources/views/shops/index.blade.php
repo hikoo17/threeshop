@@ -90,7 +90,7 @@
                         <span class="btn-label">Terapkan</span>
                     </button>
                     @if ($filtered)
-                        <a href="{{ route('shops.index') }}" class="btn btn-ghost btn-icon" title="Reset filter" aria-label="Reset filter">
+                        <a href="{{ route('shops.index') }}" class="btn btn-ghost btn-icon" title="Atur ulang filter" aria-label="Atur ulang filter">
                             <i data-lucide="x" class="h-[18px] w-[18px]" aria-hidden="true"></i>
                         </a>
                     @endif
@@ -123,7 +123,7 @@
                         <x-slot:action>
                             <a href="{{ route('shops.index') }}" class="btn btn-secondary btn-sm">
                                 <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
-                                Reset filter
+                                Atur ulang filter
                             </a>
                         </x-slot:action>
                     </x-ui.empty>

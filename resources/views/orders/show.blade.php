@@ -16,13 +16,13 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
             <a href="{{ route('orders.index') }}" class="btn btn-secondary btn-sm">
                 <i data-lucide="arrow-left" class="h-4 w-4" aria-hidden="true"></i>
-                Kembali ke Orders
+                Kembali ke Pesanan
             </a>
             <div class="flex flex-wrap items-center gap-2">
                 @if ($order->hasShippingInfo())
                     <a href="{{ route('tracking.show', $order->id) }}" class="btn btn-secondary btn-sm">
                         <i data-lucide="truck" class="h-4 w-4" aria-hidden="true"></i>
-                        Detail Tracking
+                        Detail Pelacakan
                     </a>
                 @endif
                 <x-ui.badge tone="forest" icon="calendar">Dibuat {{ $order->order_created_at?->format('d M Y H:i') ?? '—' }} WIB</x-ui.badge>
@@ -149,7 +149,7 @@
                             <dd class="mt-1 text-sm font-medium text-ink-800 mono">{{ $order->fulfillment_status ?: '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="eyebrow">Batas Kirim (Ship by Date)</dt>
+                            <dt class="eyebrow">Batas Kirim (Batas Kirim)</dt>
                             <dd class="mt-1 text-sm font-medium text-ink-800">{{ $order->ship_by_date?->format('d M Y H:i') ?? '—' }}</dd>
                         </div>
                         <div>

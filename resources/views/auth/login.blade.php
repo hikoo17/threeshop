@@ -44,7 +44,7 @@
 
         <div x-data="{ visible: false }">
             <div class="flex items-center justify-between">
-                <label for="password" class="label">Password</label>
+                <label for="password" class="label">Kata sandi</label>
             </div>
             <div class="relative">
                 <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-ink-400">
@@ -57,14 +57,14 @@
                     x-bind:type="visible ? 'text' : 'password'"
                     required
                     autocomplete="current-password"
-                    placeholder="Password"
+                    placeholder="Kata sandi"
                     class="input pl-10 pr-11 @error('password') input-error @enderror"
                 >
                 <button
                     type="button"
                     class="absolute inset-y-0 right-0 flex items-center px-3.5 text-ink-400 transition hover:text-ink-700"
                     @click="visible = !visible"
-                    :aria-label="visible ? 'Sembunyikan password' : 'Tampilkan password'"
+                    :aria-label="visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'"
                     :aria-pressed="visible"
                 >
                     <i data-lucide="eye" class="h-[18px] w-[18px]" x-show="!visible" aria-hidden="true"></i>
@@ -85,7 +85,7 @@
 
         <button type="submit" class="btn btn-primary btn-lg w-full">
             <i data-lucide="arrow-right" class="h-4 w-4" aria-hidden="true"></i>
-            <span class="btn-label">Masuk ke Dashboard</span>
+            <span class="btn-label">Masuk ke Dasbor</span>
         </button>
     </form>
 
@@ -102,7 +102,7 @@
                 </span>
                 <div class="min-w-0 text-xs leading-relaxed text-forest-900/80">
                     <p class="text-[13px] font-semibold text-forest-900">Akun demo lokal</p>
-                    <p class="mt-1">Email <code class="mono rounded bg-white px-1.5 py-0.5 text-forest-900">demo@tutax.test</code> &middot; password <code class="mono rounded bg-white px-1.5 py-0.5 text-forest-900">password</code></p>
+                    <p class="mt-1">Email <code class="mono rounded bg-white px-1.5 py-0.5 text-forest-900">demo@tutax.test</code> &middot; kata sandi <code class="mono rounded bg-white px-1.5 py-0.5 text-forest-900">password</code></p>
                     <p class="mt-1 text-forest-900/60">Akun demo untuk mencoba aplikasi di lingkungan lokal.</p>
                 </div>
             </div>

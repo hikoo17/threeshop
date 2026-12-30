@@ -50,7 +50,7 @@
                         </a>
                         <a href="{{ url('/dashboard') }}" class="btn btn-primary" data-no-progress>
                             <i data-lucide="layout-dashboard" class="h-4 w-4" aria-hidden="true"></i>
-                            Buka Dashboard
+                            Buka Dasbor
                         </a>
                     </div>
 

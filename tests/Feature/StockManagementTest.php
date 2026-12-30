@@ -84,6 +84,8 @@ class StockManagementTest extends TestCase
         $this->actingAs($user)->get(route('stock.index'))->assertOk();
         $this->actingAs($user)->get(route('stock.index', ['tab' => 'masuk']))->assertOk();
         $this->actingAs($user)->get(route('stock.index', ['tab' => 'keluar']))->assertOk();
+        $this->actingAs($user)->get(route('stock.in'))->assertOk();
+        $this->actingAs($user)->get(route('stock.out'))->assertOk();
 
         $this->actingAs($user)->post(route('stock.movements.store'), [
             'variation_id' => $variation->id,

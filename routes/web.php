@@ -141,6 +141,8 @@ Route::middleware('auth')->group(function () {
 
     // Stock - halaman stok utama dan laporan barang masuk/keluar
     Route::get('/stock', [StockController::class, 'index'])->name('stock.index');
+    Route::get('/stock/masuk', [StockController::class, 'incoming'])->name('stock.in');
+    Route::get('/stock/keluar', [StockController::class, 'outgoing'])->name('stock.out');
     Route::post('/stock/movements', [StockController::class, 'storeMovement'])->name('stock.movements.store');
     Route::put('/stock/cost', [StockController::class, 'updateCost'])->name('stock.cost.update');
     Route::put('/stock/po', [StockController::class, 'updatePo'])->name('stock.po.update');

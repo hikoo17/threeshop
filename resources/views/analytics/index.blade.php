@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Analytics')
+@section('title', 'Analitik')
 @section('subtitle', 'Analisis penjualan dan produk dari semua toko Shopee Anda')
 
 @php
@@ -13,14 +13,14 @@
     $s = $overview['sales'];
 
     $orderCards = [
-        ['label' => 'Total Orders', 'value' => $o['total'], 'tone' => 'text-ink-900', 'def' => 'Semua pesanan yang dibuat pada periode ini.'],
-        ['label' => 'Successful Orders', 'value' => $o['pending'] + $o['shipping'] + $o['completed'], 'tone' => 'text-emerald-700', 'def' => 'Pesanan sudah dibayar dan tidak dibatalkan atau dikembalikan.'],
-        ['label' => 'Pending', 'value' => $o['pending'], 'tone' => 'text-sky-700', 'def' => 'Sudah dibayar dan perlu diproses penjual.'],
-        ['label' => 'Ready to Ship', 'value' => $o['ready_to_ship'], 'tone' => 'text-sky-700', 'def' => 'Siap dikemas dan dikirim.'],
-        ['label' => 'Shipping', 'value' => $o['shipping'], 'tone' => 'text-violet-700', 'def' => 'Sudah dikirim atau menunggu konfirmasi penerimaan.'],
-        ['label' => 'Completed', 'value' => $o['completed'], 'tone' => 'text-emerald-700', 'def' => 'Pesanan selesai.'],
-        ['label' => 'Unpaid', 'value' => $o['unpaid'], 'tone' => 'text-amber-700', 'def' => 'Belum dibayar — tidak dihitung sebagai penjualan.'],
-        ['label' => 'Cancelled', 'value' => $o['cancelled'], 'tone' => 'text-red-700', 'def' => 'Dibatalkan atau sedang dibatalkan — tidak dihitung sebagai penjualan.'],
+        ['label' => 'Total Pesanan', 'value' => $o['total'], 'tone' => 'text-ink-900', 'def' => 'Semua pesanan yang dibuat pada periode ini.'],
+        ['label' => 'Pesanan Berhasil', 'value' => $o['pending'] + $o['shipping'] + $o['completed'], 'tone' => 'text-emerald-700', 'def' => 'Pesanan sudah dibayar dan tidak dibatalkan atau dikembalikan.'],
+        ['label' => 'Perlu Diproses', 'value' => $o['pending'], 'tone' => 'text-sky-700', 'def' => 'Sudah dibayar dan perlu diproses penjual.'],
+        ['label' => 'Siap Dikirim', 'value' => $o['ready_to_ship'], 'tone' => 'text-sky-700', 'def' => 'Siap dikemas dan dikirim.'],
+        ['label' => 'Dikirim', 'value' => $o['shipping'], 'tone' => 'text-violet-700', 'def' => 'Sudah dikirim atau menunggu konfirmasi penerimaan.'],
+        ['label' => 'Selesai', 'value' => $o['completed'], 'tone' => 'text-emerald-700', 'def' => 'Pesanan selesai.'],
+        ['label' => 'Belum Dibayar', 'value' => $o['unpaid'], 'tone' => 'text-amber-700', 'def' => 'Belum dibayar — tidak dihitung sebagai penjualan.'],
+        ['label' => 'Dibatalkan', 'value' => $o['cancelled'], 'tone' => 'text-red-700', 'def' => 'Dibatalkan atau sedang dibatalkan — tidak dihitung sebagai penjualan.'],
         ['label' => 'Return / Refund', 'value' => $o['return'], 'tone' => 'text-red-700', 'def' => 'Sedang dikembalikan — tidak dihitung sebagai penjualan.'],
     ];
 
@@ -101,7 +101,7 @@
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div class="card card-pad">
                     <div class="flex items-center justify-between">
-                        <span class="eyebrow">Total Revenue</span>
+                        <span class="eyebrow">Total Pendapatan</span>
                         <span class="icon-tile bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/10"><i data-lucide="coins" class="h-5 w-5" aria-hidden="true"></i></span>
                     </div>
                     @if ($s['revenue_by_currency'] === [])
@@ -119,7 +119,7 @@
 
                 <div class="card card-pad">
                     <div class="flex items-center justify-between">
-                        <span class="eyebrow">Successful Orders</span>
+                        <span class="eyebrow">Pesanan Berhasil</span>
                         <span class="icon-tile bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/10"><i data-lucide="shopping-bag" class="h-5 w-5" aria-hidden="true"></i></span>
                     </div>
                     <p class="mt-4 text-3xl font-extrabold tracking-tight text-ink-900">{{ $fmtCount($s['total_sales']) }}</p>
@@ -128,7 +128,7 @@
 
                 <div class="card card-pad">
                     <div class="flex items-center justify-between">
-                        <span class="eyebrow">Total Products Sold</span>
+                        <span class="eyebrow">Total Produk Terjual</span>
                         <span class="icon-tile bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/10"><i data-lucide="package" class="h-5 w-5" aria-hidden="true"></i></span>
                     </div>
                     <p class="mt-4 text-3xl font-extrabold tracking-tight text-ink-900">{{ $fmtCount($s['items_sold']) }}</p>
@@ -137,7 +137,7 @@
 
                 <div class="card card-pad">
                     <div class="flex items-center justify-between">
-                        <span class="eyebrow">Average Order Value</span>
+                        <span class="eyebrow">Rata-rata Nilai Pesanan</span>
                         <span class="icon-tile bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/10"><i data-lucide="chart-column" class="h-5 w-5" aria-hidden="true"></i></span>
                     </div>
                     @if ($s['aov_by_currency'] === [])
@@ -354,13 +354,13 @@
             </summary>
             <div class="mt-4 grid gap-4 text-[13px] leading-relaxed text-ink-600 md:grid-cols-2">
                 <div class="space-y-2">
-                    <p><span class="font-semibold text-ink-900">Total Revenue (Nilai Pesanan)</span> — jumlah nilai pesanan yang dihitung sebagai penjualan. Angka ini bukan omzet bersih karena biaya layanan dan komisi marketplace belum dikurangkan.</p>
-                    <p><span class="font-semibold text-ink-900">Successful Orders</span> — pesanan yang sudah dibayar dan tidak dibatalkan atau dikembalikan (Perlu Diproses, Dikirim, dan Selesai). Pesanan belum dibayar, batal, dan return tidak dihitung.</p>
-                    <p><span class="font-semibold text-ink-900">Total Products Sold</span> — jumlah barang dari pesanan yang dihitung sebagai penjualan.</p>
+                    <p><span class="font-semibold text-ink-900">Total Pendapatan (Nilai Pesanan)</span> — jumlah nilai pesanan yang dihitung sebagai penjualan. Angka ini bukan omzet bersih karena biaya layanan dan komisi marketplace belum dikurangkan.</p>
+                    <p><span class="font-semibold text-ink-900">Pesanan Berhasil</span> — pesanan yang sudah dibayar dan tidak dibatalkan atau dikembalikan (Perlu Diproses, Dikirim, dan Selesai). Pesanan belum dibayar, batal, dan return tidak dihitung.</p>
+                    <p><span class="font-semibold text-ink-900">Total Produk Terjual</span> — jumlah barang dari pesanan yang dihitung sebagai penjualan.</p>
                 </div>
                 <div class="space-y-2">
                     <p><span class="font-semibold text-ink-900">Harian / Mingguan / Bulanan</span> — penjualan dikelompokkan per hari, per minggu (mulai Senin), dan per bulan, dihitung per mata uang.</p>
-                    <p><span class="font-semibold text-ink-900">Average Order Value</span> — Nilai Pesanan ÷ Jumlah Pesanan Terjual, dihitung terpisah untuk setiap mata uang.</p>
+                    <p><span class="font-semibold text-ink-900">Rata-rata Nilai Pesanan</span> — Nilai Pesanan ÷ Jumlah Pesanan Terjual, dihitung terpisah untuk setiap mata uang.</p>
                     <p><span class="font-semibold text-ink-900">Performa Toko</span> — metrik yang sama dihitung per toko. Jumlah produk ({{ $fmtCount($p['total']) }} produk) dan stok asli ({{ $fmtCount($p['stock']) }}) mengikuti kondisi terkini, tidak dibatasi periode.</p>
                 </div>
             </div>

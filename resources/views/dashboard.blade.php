@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard')
+@section('title', 'Dasbor')
 @section('subtitle', 'Ringkasan pesanan, penjualan, produk, dan stok semua toko Anda')
 
 @php
@@ -19,7 +19,7 @@
     $productsLink = fn (array $params = []) => route('products.index', $params);
 
     $orderTiles = [
-        ['key' => 'total', 'label' => 'Total Orders', 'value' => $o['total'], 'icon' => 'shopping-bag', 'tone' => 'forest', 'link' => $ordersLink(), 'def' => 'Semua pesanan yang dibuat pada periode terpilih (semua status, termasuk belum dibayar, batal, dan return).'],
+        ['key' => 'total', 'label' => 'Total Pesanan', 'value' => $o['total'], 'icon' => 'shopping-bag', 'tone' => 'forest', 'link' => $ordersLink(), 'def' => 'Semua pesanan yang dibuat pada periode terpilih (semua status, termasuk belum dibayar, batal, dan return).'],
         ['key' => 'unpaid', 'label' => 'Belum Dibayar', 'value' => $o['unpaid'], 'icon' => 'clock', 'tone' => 'amber', 'link' => $ordersLink(['group' => 'unpaid']), 'def' => 'Pesanan sudah dibuat, tetapi pembayaran belum diterima.'],
         ['key' => 'pending', 'label' => 'Perlu Diproses', 'value' => $o['pending'], 'icon' => 'loader-circle', 'tone' => 'sky', 'link' => $ordersLink(['group' => 'pending']), 'def' => 'Sudah dibayar dan perlu diproses penjual sebelum diserahkan ke kurir.'],
         ['key' => 'ready', 'label' => 'Siap Dikirim', 'value' => $o['ready_to_ship'], 'icon' => 'inbox', 'tone' => 'sky', 'link' => $ordersLink(['status' => 'READY_TO_SHIP']), 'def' => 'Pesanan yang siap dikemas dan dikirim.'],
@@ -108,7 +108,7 @@
             </x-ui.alert>
         @elseif ($selectedShop && ! in_array($selectedShop->id, $commerceShopIds, true))
             <x-ui.alert tone="info">
-                Toko <span class="font-semibold">{{ $selectedShop->name }}</span> adalah toko simulasi. Dashboard menampilkan data dari semua toko nyata.
+                Toko <span class="font-semibold">{{ $selectedShop->name }}</span> adalah toko simulasi. Dasbor menampilkan data dari semua toko nyata.
             </x-ui.alert>
         @endif
 
@@ -165,7 +165,7 @@
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div class="card card-pad">
                     <div class="flex items-center justify-between">
-                        <span class="eyebrow">Total Revenue (Nilai Pesanan)</span>
+                        <span class="eyebrow">Total Pendapatan (Nilai Pesanan)</span>
                         <span class="icon-tile bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/10"><i data-lucide="coins" class="h-5 w-5" aria-hidden="true"></i></span>
                     </div>
                     @if ($s['revenue_by_currency'] === [])
@@ -182,7 +182,7 @@
                 </div>
                 <div class="card card-pad">
                     <div class="flex items-center justify-between">
-                        <span class="eyebrow">Total Sales</span>
+                        <span class="eyebrow">Total Penjualan</span>
                         <span class="icon-tile bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/10"><i data-lucide="shopping-bag" class="h-5 w-5" aria-hidden="true"></i></span>
                     </div>
                     <p class="mt-4 text-3xl font-extrabold tracking-tight text-ink-900">{{ $fmtCount($s['total_sales']) }}</p>
@@ -190,7 +190,7 @@
                 </div>
                 <div class="card card-pad">
                     <div class="flex items-center justify-between">
-                        <span class="eyebrow">Total Items Sold</span>
+                        <span class="eyebrow">Total Item Terjual</span>
                         <span class="icon-tile bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/10"><i data-lucide="package" class="h-5 w-5" aria-hidden="true"></i></span>
                     </div>
                     <p class="mt-4 text-3xl font-extrabold tracking-tight text-ink-900">{{ $fmtCount($s['items_sold']) }}</p>
@@ -198,7 +198,7 @@
                 </div>
                 <div class="card card-pad">
                     <div class="flex items-center justify-between">
-                        <span class="eyebrow">Average Order Value</span>
+                        <span class="eyebrow">Rata-rata Nilai Pesanan</span>
                         <span class="icon-tile bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/10"><i data-lucide="chart-column" class="h-5 w-5" aria-hidden="true"></i></span>
                     </div>
                     @if ($s['aov_by_currency'] === [])
@@ -221,14 +221,14 @@
                 </summary>
                 <div class="mt-4 grid gap-4 text-[13px] leading-relaxed text-ink-600 md:grid-cols-2">
                     <div class="space-y-2.5">
-                        <p><span class="font-semibold text-ink-900">Total Orders</span> — semua pesanan yang dibuat pada periode terpilih, apa pun statusnya.</p>
+                        <p><span class="font-semibold text-ink-900">Total Pesanan</span> — semua pesanan yang dibuat pada periode terpilih, apa pun statusnya.</p>
                         <p><span class="font-semibold text-ink-900">Status pesanan</span> — <span class="font-semibold text-ink-900">Perlu Diproses</span> mencakup pesanan yang sudah dibayar dan belum diserahkan ke kurir; <span class="font-semibold text-ink-900">Dikirim</span> mencakup pesanan yang sudah dikirim dan menunggu konfirmasi penerimaan; <span class="font-semibold text-ink-900">Dibatalkan</span> mencakup pesanan batal dan yang sedang dibatalkan; <span class="font-semibold text-ink-900">Return / Refund</span> mencakup pesanan yang sedang dikembalikan.</p>
-                        <p><span class="font-semibold text-ink-900">Total Revenue (Nilai Pesanan)</span> — jumlah nilai pesanan yang dihitung sebagai penjualan. Angka ini <span class="font-semibold text-ink-900">bukan omzet bersih</span> karena biaya layanan dan komisi marketplace belum dikurangkan.</p>
+                        <p><span class="font-semibold text-ink-900">Total Pendapatan (Nilai Pesanan)</span> — jumlah nilai pesanan yang dihitung sebagai penjualan. Angka ini <span class="font-semibold text-ink-900">bukan omzet bersih</span> karena biaya layanan dan komisi marketplace belum dikurangkan.</p>
                     </div>
                     <div class="space-y-2.5">
-                        <p><span class="font-semibold text-ink-900">Total Sales</span> — jumlah pesanan yang sudah dibayar dan tidak dibatalkan atau dikembalikan. Pesanan belum dibayar, batal, dan return tidak dihitung.</p>
-                        <p><span class="font-semibold text-ink-900">Total Items Sold</span> — jumlah barang dari pesanan yang dihitung sebagai penjualan. <span class="font-semibold text-ink-900">Average Order Value</span> = Nilai Pesanan ÷ Total Sales, dihitung per mata uang.</p>
-                        <p><span class="font-semibold text-ink-900">Product Statistics</span> — kondisi katalog saat ini (tidak dibatasi periode): jumlah produk, produk aktif/nonaktif, jumlah variasi, total stok asli, stok menipis (stok asli 1 sampai ambang {{ $lowStockThreshold }}), dan stok habis (stok asli dan stok PO 0).</p>
+                        <p><span class="font-semibold text-ink-900">Total Penjualan</span> — jumlah pesanan yang sudah dibayar dan tidak dibatalkan atau dikembalikan. Pesanan belum dibayar, batal, dan return tidak dihitung.</p>
+                        <p><span class="font-semibold text-ink-900">Total Item Terjual</span> — jumlah barang dari pesanan yang dihitung sebagai penjualan. <span class="font-semibold text-ink-900">Rata-rata Nilai Pesanan</span> = Nilai Pesanan ÷ Total Penjualan, dihitung per mata uang.</p>
+                        <p><span class="font-semibold text-ink-900">Statistik Produk</span> — kondisi katalog saat ini (tidak dibatasi periode): jumlah produk, produk aktif/nonaktif, jumlah variasi, total stok asli, stok menipis (stok asli 1 sampai ambang {{ $lowStockThreshold }}), dan stok habis (stok asli dan stok PO 0).</p>
                         <p>Nilai uang tidak pernah dijumlahkan lintas mata uang. Toko yang belum memiliki pesanan atau produk akan menampilkan angka nol.</p>
                     </div>
                 </div>
@@ -248,37 +248,37 @@
             </div>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
                 <div class="card p-4">
-                    <p class="eyebrow">Total Products</p>
+                    <p class="eyebrow">Total Produk</p>
                     <p class="mt-2 text-2xl font-extrabold tracking-tight text-ink-900">{{ $fmtCount($p['total']) }}</p>
                     <p class="mt-1.5 text-[11px] text-ink-500">Semua produk di katalog</p>
                 </div>
                 <div class="card p-4">
-                    <p class="eyebrow">Active</p>
+                    <p class="eyebrow">Aktif</p>
                     <p class="mt-2 text-2xl font-extrabold tracking-tight text-emerald-700">{{ $fmtCount($p['active']) }}</p>
                     <p class="mt-1.5 text-[11px] text-ink-500">Berstatus aktif</p>
                 </div>
                 <div class="card p-4">
-                    <p class="eyebrow">Inactive</p>
+                    <p class="eyebrow">Nonaktif</p>
                     <p class="mt-2 text-2xl font-extrabold tracking-tight text-ink-700">{{ $fmtCount($p['inactive']) }}</p>
                     <p class="mt-1.5 text-[11px] text-ink-500">Berstatus nonaktif</p>
                 </div>
                 <div class="card p-4">
-                    <p class="eyebrow">Total Variations</p>
+                    <p class="eyebrow">Total Variasi</p>
                     <p class="mt-2 text-2xl font-extrabold tracking-tight text-ink-900">{{ $fmtCount($p['variations']) }}</p>
                     <p class="mt-1.5 text-[11px] text-ink-500">Jumlah variasi produk</p>
                 </div>
                 <div class="card p-4">
-                    <p class="eyebrow">Total Stock</p>
+                    <p class="eyebrow">Total Stok</p>
                     <p class="mt-2 text-2xl font-extrabold tracking-tight text-forest-700">{{ $fmtCount($p['stock']) }}</p>
                     <p class="mt-1.5 text-[11px] text-ink-500">Stok asli &middot; PO {{ $fmtCount($p['stock_po'] ?? 0) }}</p>
                 </div>
                 <a href="{{ route('inventory.index', ['indicator' => 'low_stock']) }}" class="card p-4 transition hover:border-amber-300 hover:shadow-pop">
-                    <p class="eyebrow">Low Stock</p>
+                    <p class="eyebrow">Stok Menipis</p>
                     <p class="mt-2 text-2xl font-extrabold tracking-tight text-amber-700">{{ $fmtCount($p['low_stock']) }}</p>
                     <p class="mt-1.5 text-[11px] text-ink-500">Stok asli 1 – {{ $lowStockThreshold }}</p>
                 </a>
                 <a href="{{ route('inventory.index', ['indicator' => 'out_of_stock']) }}" class="card p-4 transition hover:border-red-300 hover:shadow-pop">
-                    <p class="eyebrow">Out of Stock</p>
+                    <p class="eyebrow">Stok Habis</p>
                     <p class="mt-2 text-2xl font-extrabold tracking-tight text-red-700">{{ $fmtCount($p['out_of_stock']) }}</p>
                     <p class="mt-1.5 text-[11px] text-ink-500">Stok asli &amp; PO 0</p>
                 </a>
@@ -323,7 +323,7 @@
             </div>
 
             <div class="card card-pad">
-                <h2 class="section-title">Order per Status</h2>
+                <h2 class="section-title">Pesanan per Status</h2>
                 <p class="section-subtitle">Distribusi seluruh pesanan pada periode berdasarkan grup status.</p>
 
                 @if (! $commerce['has_orders'])
@@ -347,7 +347,7 @@
                         @endforeach
                     </ul>
                     <div class="mt-5 rounded-xl bg-ink-50 px-3.5 py-3 text-[11px] leading-relaxed text-ink-500">
-                        Order yang dibatalkan, belum dibayar, dan return/refund tetap tampil di distribusi ini, tetapi tidak dihitung pada Sales Statistics.
+                        Order yang dibatalkan, belum dibayar, dan return/refund tetap tampil di distribusi ini, tetapi tidak dihitung pada Statistik Penjualan.
                     </div>
                 @endif
             </div>
@@ -498,7 +498,7 @@
                                     </td>
                                     <td class="text-right text-xs text-ink-600">{{ $fmtCount($store['products']) }} / {{ $fmtCount($store['stock']) }}</td>
                                     <td class="text-right">
-                                        <a href="{{ $ordersLink(['shop' => $st->id]) }}" class="btn btn-secondary btn-sm">Orders</a>
+                                        <a href="{{ $ordersLink(['shop' => $st->id]) }}" class="btn btn-secondary btn-sm">Pesanan</a>
                                     </td>
                                 </tr>
                             @endforeach

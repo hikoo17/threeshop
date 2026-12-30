@@ -22,14 +22,31 @@ class StockController extends Controller
         private readonly StockService $stock,
     ) {}
 
+    public function incoming(Request $request): View
+    {
+        return $this->renderStock($request, 'masuk');
+    }
+
+    public function outgoing(Request $request): View
+    {
+        return $this->renderStock($request, 'keluar');
+    }
+
     public function index(Request $request): View
+    {
+        $tab = in_array($request->query('tab'), ['masuk', 'keluar'], true) ? (string) $request->query('tab') : 'rekap';
+
+        return $this->renderStock($request, $tab);
+    }
+
+    private function renderStock(Request $request, string $tab): View
     {
         $user = $request->user();
         $shopIds = $this->context->productShopIds($request);
 
         $filters = [
             'q' => trim((string) $request->query('q', '')),
-            'tab' => in_array($request->query('tab'), ['masuk', 'keluar'], true) ? (string) $request->query('tab') : 'rekap',
+            'tab' => $tab,
             'status' => in_array($request->query('status'), ['active', 'inactive'], true) ? (string) $request->query('status') : '',
         ];
 
@@ -54,8 +71,21 @@ class StockController extends Controller
         $allVariations = (clone $variationQuery)->orderBy('product_id')->orderBy('id')->get();
         $variationOptions = $allVariations->map(fn ($variation) => [
             'id' => $variation->id,
-            'label' => ($variation->product?->name ?? 'Produk') . ' — ' . ($variation->isDefault() ? 'Default' : ($variation->name ?: 'Varian')) . ' (stok ' . $variation->stock_available . ')',
+            'label' => ($variation->product?->name ?? 'Produk') . ' — ' . ($variation->isDefault() ? 'Utama' : ($variation->name ?: 'Varian')) . ' (stok ' . $variation->stock_available . ')',
         ])->values();
+        $variationPreviews = $allVariations->mapWithKeys(fn (ProductVariation $variation) => [
+            $variation->id => [
+                'name' => $variation->product?->name ?? 'Produk',
+                'variation' => $variation->isDefault() ? 'Utama' : ($variation->name ?: 'Varian'),
+                'sku' => $variation->sku ?: ($variation->product?->sku ?: ($variation->product?->external_item_id ?: '—')),
+                'image_url' => $variation->image_url ?: $variation->product?->image_url,
+                'hpp' => (float) $variation->cost_price,
+                'price' => (float) $variation->price,
+                'stock' => (int) $variation->stock_available,
+                'shop' => $variation->shop?->name ?? '—',
+                'channel' => $variation->shop?->marketplace?->name ?? '—',
+            ],
+        ])->all();
         $variationIds = $allVariations->pluck('id')->all();
 
         $movementsByVariation = StockMovement::query()
@@ -122,7 +152,7 @@ class StockController extends Controller
                 'product' => $variation->product,
                 'code' => $variation->sku ?: ($variation->product?->sku ?: $variation->product?->external_item_id ?: '—'),
                 'name' => $variation->product?->name ?? 'Produk',
-                'part' => $variation->isDefault() ? 'Default' : ($variation->name ?: 'Varian'),
+                'part' => $variation->isDefault() ? 'Utama' : ($variation->name ?: 'Varian'),
                 'hpp' => $hpp,
                 'price' => $price,
                 'margin' => $price - $hpp,
@@ -142,7 +172,7 @@ class StockController extends Controller
         $movements = null;
         if ($movementType !== null) {
             $movements = StockMovement::query()
-                ->with(['variation:id,name,sku,product_id', 'product:id,name,sku,external_item_id', 'shop:id,name'])
+                ->with(['variation:id,name,sku,image_url,product_id', 'product:id,name,sku,image_url,external_item_id', 'shop:id,name'])
                 ->where('user_id', $user->id)
                 ->whereIn('variation_id', $variationIds)
                 ->where('type', $movementType)
@@ -182,12 +212,13 @@ class StockController extends Controller
         return view('stock.index', [
             'reportRows' => $reportRows,
             'variationOptions' => $variationOptions,
+            'variationPreviews' => $variationPreviews,
             'initialVariationId' => $initialVariationId,
             'initialMovement' => $initialMovement,
             'movements' => $movements,
             'stockVariations' => $allVariations,
             'filters' => $filters,
-            'filtered' => $filters['q'] !== '' || $filters['status'] !== '' || $filters['tab'] !== 'rekap',
+            'filtered' => $filters['q'] !== '' || $filters['status'] !== '',
             'summary' => $summary,
             'selectedShop' => $this->context->selectedShop($request),
             'contextShops' => $this->context->productShops($request),

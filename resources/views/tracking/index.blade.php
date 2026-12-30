@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Tracking')
+@section('title', 'Pelacakan')
 @section('subtitle', 'Status pengiriman pesanan dari toko Shopee Anda')
 
 @php
@@ -72,7 +72,7 @@
                         Terapkan
                     </button>
                     @if ($filtered || $selectedShop)
-                        <a href="{{ route('tracking.index') }}" class="btn btn-secondary" title="Reset filter" aria-label="Reset filter">
+                        <a href="{{ route('tracking.index') }}" class="btn btn-secondary" title="Atur ulang filter" aria-label="Atur ulang filter">
                             <i data-lucide="rotate-ccw" class="h-4 w-4" aria-hidden="true"></i>
                         </a>
                     @endif
@@ -108,9 +108,9 @@
                 >
                     <x-slot:action>
                         @if ($filtered)
-                            <a href="{{ route('tracking.index') }}" class="btn btn-secondary">Reset filter</a>
+                            <a href="{{ route('tracking.index') }}" class="btn btn-secondary">Atur ulang filter</a>
                         @else
-                            <a href="{{ route('orders.index') }}" class="btn btn-secondary">Lihat Orders</a>
+                            <a href="{{ route('orders.index') }}" class="btn btn-secondary">Lihat Pesanan</a>
                             <a href="{{ route('logs.index') }}" class="btn btn-secondary">Riwayat Aktivitas</a>
                         @endif
                     </x-slot:action>

@@ -85,7 +85,7 @@
             <span class="font-semibold">Stok Asli</span> adalah barang siap kirim. <span class="font-semibold">Stok PO</span> adalah stok pre-order dan boleh diisi berapa pun. Jika Stok Asli habis tetapi Stok PO masih ada, status stok menjadi <span class="font-semibold">Pre-Order</span>.
             Untuk produk Shopee, tombol Refresh dari Shopee memperbarui stok asli, sedangkan stok PO tetap tersimpan.
             Batas stok menipis saat ini: <span class="font-semibold">{{ $threshold }}</span> unit.
-            <a href="{{ route('settings.index') }}#inventory-settings" class="font-semibold underline">Ubah di Settings</a>.
+            <a href="{{ route('settings.index') }}#inventory-settings" class="font-semibold underline">Ubah di Pengaturan</a>.
         </x-ui.alert>
 
         {{-- Filter --}}
@@ -127,7 +127,7 @@
                 </div>
                 <div class="flex gap-2 sm:col-span-2 lg:col-span-1 lg:justify-end">
                     @if ($filtered || $selectedShop)
-                        <a href="{{ route('inventory.index') }}" class="btn btn-secondary" title="Reset filter" aria-label="Reset filter">
+                        <a href="{{ route('inventory.index') }}" class="btn btn-secondary" title="Atur ulang filter" aria-label="Atur ulang filter">
                             <i data-lucide="rotate-ccw" class="h-4 w-4" aria-hidden="true"></i>
                         </a>
                     @endif
@@ -175,10 +175,10 @@
                 >
                     <x-slot:action>
                         @if ($filtered)
-                            <a href="{{ route('inventory.index') }}" class="btn btn-secondary">Reset filter</a>
+                            <a href="{{ route('inventory.index') }}" class="btn btn-secondary">Atur ulang filter</a>
                         @else
                             <a href="{{ route('products.create') }}" class="btn btn-primary">Tambah Produk</a>
-                            <a href="{{ route('products.index') }}" class="btn btn-secondary">Lihat Products</a>
+                            <a href="{{ route('products.index') }}" class="btn btn-secondary">Lihat Produk</a>
                         @endif
                     </x-slot:action>
                 </x-ui.empty>
@@ -208,7 +208,7 @@
                                     $indicator = ShopeeInventoryService::indicator($available, $threshold, $po);
                                     $tone = $indicatorTones[$indicator] ?? $indicatorTones[ShopeeInventoryService::INDICATOR_IN];
                                     $options = is_array($variation->options) ? $variation->options : [];
-                                    $variantLabel = $variation->name ?: ($variation->isDefault() ? 'Default' : 'Varian');
+                                    $variantLabel = $variation->name ?: ($variation->isUtama() ? 'Utama' : 'Varian');
                                     $stockPayload = [
                                         'action' => route('inventory.stock.update', $variation->id),
                                         'product' => $product?->name ?? 'Produk',
@@ -237,7 +237,7 @@
                                     </td>
                                     <td>
                                         <p class="max-w-[170px] truncate text-xs font-medium text-ink-900">{{ $variantLabel }}</p>
-                                        @if ($variation->isDefault())
+                                        @if ($variation->isUtama())
                                             <p class="mt-0.5 text-[10px] text-ink-400">Tanpa variasi</p>
                                         @endif
                                         @if ($options !== [])

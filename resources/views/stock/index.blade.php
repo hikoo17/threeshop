@@ -1,13 +1,14 @@
 @extends('layouts.app')
 
-@section('title', 'Stok')
-@section('subtitle', 'Kelola stok utama, barang masuk, dan barang keluar')
+@section('title', $filters['tab'] === 'masuk' ? 'Barang Masuk' : ($filters['tab'] === 'keluar' ? 'Barang Keluar' : 'Stok'))
+@section('subtitle', $filters['tab'] === 'masuk' ? 'Catat dan lihat riwayat barang masuk' : ($filters['tab'] === 'keluar' ? 'Catat dan lihat riwayat barang keluar' : 'Kelola stok utama, barang masuk, dan barang keluar'))
 
 @php
     $fmt = fn ($value) => 'Rp' . number_format((float) $value, 0, ',', '.');
     $num = fn ($value) => number_format((int) $value, 0, ',', '.');
     $defaultVariationId = (string) ($initialVariationId ?: ($variationOptions->first()['id'] ?? ''));
-    $filtered = $filters['q'] !== '';
+    $filtered = $filters['q'] !== '' || $filters['status'] !== '';
+    $currentRoute = $filters['tab'] === 'masuk' ? 'stock.in' : ($filters['tab'] === 'keluar' ? 'stock.out' : 'stock.index');
 @endphp
 
 @section('content')
@@ -20,6 +21,21 @@
             movementType: '{{ $initialMovement ?: 'in' }}',
             defaultVariationId: '{{ $defaultVariationId }}',
             variationId: '{{ $defaultVariationId }}',
+            quantity: 1,
+            variationPreviews: {!! \Illuminate\Support\Js::from($variationPreviews) !!},
+            get preview() {
+                return this.variationPreviews[String(this.variationId)] || null;
+            },
+            get previewTotal() {
+                const item = this.preview;
+                if (! item) {
+                    return 0;
+                }
+                return (Number(this.quantity) || 0) * (this.movementType === 'in' ? item.hpp : item.price);
+            },
+            rupiah(value) {
+                return 'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(value) || 0);
+            },
             costVariationId: '{{ (string) ($variationOptions->first()['id'] ?? '') }}',
             poVariationId: '{{ (string) ($variationOptions->first()['id'] ?? '') }}',
             openPo() {
@@ -112,8 +128,7 @@
 
         {{-- Filter & Pencarian --}}
         <section class="card px-4 py-3">
-            <form method="GET" action="{{ route('stock.index') }}" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-12 lg:items-center">
-                <input type="hidden" name="tab" value="{{ $filters['tab'] }}">
+            <form method="GET" action="{{ route($currentRoute) }}" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-12 lg:items-center">
                 <div class="lg:col-span-4">
                     <label for="stock-search" class="sr-only">Cari produk / SKU / kode</label>
                     <div class="relative">
@@ -140,7 +155,7 @@
                 </div>
                 <div class="flex items-center justify-end gap-1.5 lg:col-span-3">
                     @if ($filtered || $selectedShop)
-                        <a href="{{ route('stock.index', ['tab' => $filters['tab']]) }}" class="btn btn-secondary btn-icon" title="Reset filter" aria-label="Reset filter">
+                        <a href="{{ route($currentRoute) }}" class="btn btn-secondary btn-icon" title="Atur ulang filter" aria-label="Atur ulang filter">
                             <i data-lucide="rotate-ccw" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         </a>
                     @endif
@@ -167,14 +182,14 @@
                             <i data-lucide="clock" class="h-3.5 w-3.5" aria-hidden="true"></i>
                             Atur Stok PO
                         </button>
-                        <button type="button" class="btn btn-secondary btn-sm" @click="openMovement('in')">
-                            <i data-lucide="plus" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        <a href="{{ route('stock.in') }}" class="btn btn-secondary btn-sm">
+                            <i data-lucide="arrow-down-to-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
                             Barang Masuk
-                        </button>
-                        <button type="button" class="btn btn-primary btn-sm" @click="openMovement('out')">
-                            <i data-lucide="minus" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        </a>
+                        <a href="{{ route('stock.out') }}" class="btn btn-primary btn-sm">
+                            <i data-lucide="arrow-up-from-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
                             Barang Keluar
-                        </button>
+                        </a>
                     </div>
                 </div>
 
@@ -186,7 +201,7 @@
                     >
                         <x-slot:action>
                             @if ($filtered)
-                                <a href="{{ route('stock.index', ['tab' => 'rekap']) }}" class="btn btn-secondary">Reset filter</a>
+                                <a href="{{ route('stock.index') }}" class="btn btn-secondary">Atur ulang filter</a>
                             @else
                                 <a href="{{ route('products.create') }}" class="btn btn-primary">Tambah Produk</a>
                             @endif
@@ -249,6 +264,10 @@
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <a href="{{ route('stock.index') }}" class="btn btn-secondary btn-sm">
+                            <i data-lucide="table-2" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                            Rekap Stok
+                        </a>
                         <button type="button" class="btn btn-secondary btn-sm" @click="openCost()">
                             <i data-lucide="badge-dollar-sign" class="h-3.5 w-3.5" aria-hidden="true"></i>
                             Atur HPP
@@ -257,13 +276,9 @@
                             <i data-lucide="clock" class="h-3.5 w-3.5" aria-hidden="true"></i>
                             Atur Stok PO
                         </button>
-                        <button type="button" class="btn btn-secondary btn-sm" @click="openMovement('in')">
-                            <i data-lucide="plus" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                            Barang Masuk
-                        </button>
-                        <button type="button" class="btn btn-primary btn-sm" @click="openMovement('out')">
-                            <i data-lucide="minus" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                            Barang Keluar
+                        <button type="button" class="btn btn-primary btn-sm" @click="openMovement('{{ $filters['tab'] === 'masuk' ? 'in' : 'out' }}')">
+                            <i data-lucide="{{ $filters['tab'] === 'masuk' ? 'plus' : 'minus' }}" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                            Catat {{ $filters['tab'] === 'masuk' ? 'Barang Masuk' : 'Barang Keluar' }}
                         </button>
                     </div>
                 </div>
@@ -276,7 +291,7 @@
                     >
                         <x-slot:action>
                             @if ($filtered)
-                                <a href="{{ route('stock.index', ['tab' => $filters['tab']]) }}" class="btn btn-secondary">Reset filter</a>
+                                <a href="{{ route($currentRoute) }}" class="btn btn-secondary">Atur ulang filter</a>
                             @else
                                 <button type="button" class="btn btn-primary" @click="openMovement('{{ $filters['tab'] === 'masuk' ? 'in' : 'out' }}')">
                                     Catat {{ $filters['tab'] === 'masuk' ? 'Barang Masuk' : 'Barang Keluar' }}
@@ -290,18 +305,16 @@
                             <thead>
                                 <tr>
                                     <th scope="col">Tanggal</th>
-                                    <th scope="col">Kode</th>
-                                    <th scope="col">Nama Barang</th>
-                                    <th scope="col">Bagian</th>
+                                    <th scope="col">Produk</th>
                                     <th scope="col">No. Pesanan</th>
-                                    @if ($filters['tab'] === 'keluar')
-                                        <th scope="col">Channel</th>
-                                    @endif
-                                    <th scope="col" class="text-right">{{ $filters['tab'] === 'masuk' ? 'Barang Masuk' : 'Barang Keluar' }}</th>
+                                    <th scope="col">Channel / Sumber</th>
+                                    <th scope="col" class="text-right">Harga Satuan</th>
+                                    <th scope="col" class="text-right">Jumlah</th>
                                     <th scope="col" class="text-right">{{ $filters['tab'] === 'masuk' ? 'Total Pembelian' : 'Total Penjualan' }}</th>
                                     @if ($filters['tab'] === 'keluar')
                                         <th scope="col" class="text-right">Laba</th>
                                     @endif
+                                    <th scope="col">Catatan</th>
                                     <th scope="col" class="text-right">Aksi</th>
                                 </tr>
                             </thead>
@@ -312,24 +325,40 @@
                                         $product = $movement->product;
                                         $qty = (int) $movement->quantity;
                                         $amount = (float) $movement->total_amount;
+                                        $image = $variation?->image_url ?: $product?->image_url;
+                                        $unitValue = $filters['tab'] === 'masuk'
+                                            ? (float) ($movement->unit_cost ?: $variation?->cost_price ?: 0)
+                                            : (float) ($movement->unit_price ?: $variation?->price ?: 0);
                                         $profit = $filters['tab'] === 'keluar'
-                                            ? $amount - ((float) ($movement->unit_cost ?? $variation?->cost_price ?? 0) * $qty)
+                                            ? $amount - ((float) ($movement->unit_cost ?: $variation?->cost_price ?: 0) * $qty)
                                             : null;
                                     @endphp
                                     <tr>
                                         <td class="text-xs text-ink-600">{{ optional($movement->occurred_at)->format('d/m/Y') ?? '—' }}</td>
-                                        <td class="mono text-xs text-ink-700">{{ $variation?->sku ?: ($product?->sku ?: $product?->external_item_id ?: '—') }}</td>
-                                        <td class="max-w-[240px] truncate text-[13px] font-semibold text-ink-900" title="{{ $product?->name ?? 'Produk' }}">{{ $product?->name ?? 'Produk' }}</td>
-                                        <td class="text-xs text-ink-600">{{ $variation?->isDefault() ? 'Default' : ($variation?->name ?: 'Varian') }}</td>
+                                        <td>
+                                            <div class="flex items-center gap-2.5">
+                                                @if ($image)
+                                                    <img src="{{ $image }}" alt="{{ $product?->name ?? 'Produk' }}" loading="lazy" class="h-9 w-9 shrink-0 rounded-lg border border-ink-100 object-cover" referrerpolicy="no-referrer">
+                                                @else
+                                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-ink-100 bg-ink-50 text-ink-400">
+                                                        <i data-lucide="package" class="h-4 w-4" aria-hidden="true"></i>
+                                                    </span>
+                                                @endif
+                                                <div class="min-w-0">
+                                                    <p class="max-w-[220px] truncate text-[13px] font-semibold text-ink-900" title="{{ $product?->name ?? 'Produk' }}">{{ $product?->name ?? 'Produk' }}</p>
+                                                    <p class="text-[11px] text-ink-500">{{ $variation?->isUtama() ? 'Utama' : ($variation?->name ?: 'Varian') }} &middot; {{ $variation?->sku ?: ($product?->sku ?: ($product?->external_item_id ?: '—')) }}</p>
+                                                </div>
+                                            </div>
+                                        </td>
                                         <td class="text-xs text-ink-600">{{ $movement->reference_no ?: '—' }}</td>
-                                        @if ($filters['tab'] === 'keluar')
-                                            <td class="text-xs text-ink-600">{{ $movement->channel ?: '—' }}</td>
-                                        @endif
+                                        <td class="text-xs text-ink-600">{{ $movement->channel ?: '—' }}</td>
+                                        <td class="text-right text-xs text-ink-700">{{ $fmt($unitValue) }}</td>
                                         <td class="text-right text-xs font-bold text-ink-900">{{ $num($qty) }}</td>
                                         <td class="text-right text-xs text-ink-700">{{ $fmt($amount) }}</td>
                                         @if ($filters['tab'] === 'keluar')
                                             <td class="text-right text-xs font-semibold {{ $profit >= 0 ? 'text-emerald-700' : 'text-red-700' }}">{{ $fmt($profit) }}</td>
                                         @endif
+                                        <td class="max-w-[160px] truncate text-xs text-ink-600" title="{{ $movement->note }}">{{ $movement->note ?: '—' }}</td>
                                         <td class="text-right">
                                             <div class="flex items-center justify-end gap-1">
                                                 <form method="POST" action="{{ route('stock.movements.destroy', $movement->id) }}"
@@ -387,10 +416,37 @@
                                 </select>
                             </div>
 
+                            <div x-show="preview" class="rounded-xl border border-ink-200/70 bg-ink-50/60 p-3">
+                                <div class="flex gap-3">
+                                    <template x-if="preview && preview.image_url">
+                                        <img :src="preview.image_url" :alt="preview.name" class="h-14 w-14 shrink-0 rounded-lg border border-ink-200 bg-white object-cover" referrerpolicy="no-referrer">
+                                    </template>
+                                    <template x-if="preview && ! preview.image_url">
+                                        <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-400">
+                                            <i data-lucide="package" class="h-5 w-5" aria-hidden="true"></i>
+                                        </span>
+                                    </template>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate text-sm font-bold text-ink-900" x-text="preview?.name"></p>
+                                        <p class="text-[11px] text-ink-500"><span x-text="preview?.variation"></span> &middot; <span x-text="preview?.sku"></span></p>
+                                        <div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-ink-600">
+                                            <span>HPP: <b class="text-ink-900" x-text="rupiah(preview?.hpp)"></b></span>
+                                            <span>Harga jual: <b class="text-ink-900" x-text="rupiah(preview?.price)"></b></span>
+                                            <span>Stok: <b class="text-ink-900" x-text="preview?.stock"></b></span>
+                                            <span>Toko: <b class="truncate text-ink-900" x-text="preview?.shop"></b></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <p class="mt-2 border-t border-ink-200/70 pt-2 text-[11px] text-ink-600">
+                                    Total <span x-text="movementType === 'in' ? 'pembelian' : 'penjualan'"></span>:
+                                    <b class="text-sm text-ink-900" x-text="rupiah(previewTotal)"></b>
+                                </p>
+                            </div>
+
                             <div class="grid gap-3 sm:grid-cols-2">
                                 <div>
                                     <label for="stock-quantity" class="label">Jumlah</label>
-                                    <input id="stock-quantity" name="quantity" type="number" min="1" step="1" required placeholder="1" class="input">
+                                    <input id="stock-quantity" name="quantity" x-model="quantity" type="number" min="1" step="1" required placeholder="1" class="input">
                                 </div>
                                 <div>
                                     <label for="stock-date" class="label">Tanggal</label>
@@ -398,19 +454,9 @@
                                 </div>
                             </div>
 
-                            <div class="grid gap-3 sm:grid-cols-2">
-                                <div x-show="movementType === 'in'">
-                                    <label for="stock-unit-cost" class="label">HPP per unit</label>
-                                    <input id="stock-unit-cost" name="unit_cost" type="number" min="0" step="0.01" placeholder="0" class="input">
-                                </div>
-                                <div x-show="movementType === 'out'">
-                                    <label for="stock-unit-price" class="label">Harga jual per unit</label>
-                                    <input id="stock-unit-price" name="unit_price" type="number" min="0" step="0.01" placeholder="0" class="input">
-                                </div>
-                                <div>
-                                    <label for="stock-reference" class="label">No. pesanan</label>
-                                    <input id="stock-reference" name="reference_no" type="text" maxlength="191" placeholder="No. pesanan / surat jalan" class="input">
-                                </div>
+                            <div>
+                                <label for="stock-reference" class="label">No. pesanan</label>
+                                <input id="stock-reference" name="reference_no" type="text" maxlength="191" placeholder="No. pesanan / surat jalan" class="input">
                             </div>
 
                             <div class="grid gap-3 sm:grid-cols-2">

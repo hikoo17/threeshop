@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Products')
-@section('subtitle', 'Kelola katalog produk dan stok di semua toko Shopee Anda')
+@section('title', 'Produk')
+@section('subtitle', 'Kelola katalog produk dan stok di semua toko anda')
 
 @php
     $fmt = fn ($value, $currency = null) => \App\Support\Money::format($value, $currency);
@@ -105,7 +105,7 @@
                 </div>
                 <div class="flex items-center justify-end gap-1.5 lg:col-span-2">
                     @if ($filtered || $selectedShop)
-                        <a href="{{ route('products.index') }}" class="btn btn-secondary btn-icon" title="Reset filter" aria-label="Reset filter">
+                        <a href="{{ route('products.index') }}" class="btn btn-secondary btn-icon" title="Atur ulang filter" aria-label="Atur ulang filter">
                             <i data-lucide="rotate-ccw" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         </a>
                     @endif
@@ -151,7 +151,7 @@
                 >
                     <x-slot:action>
                         @if ($filtered)
-                            <a href="{{ route('products.index') }}" class="btn btn-secondary">Reset filter</a>
+                            <a href="{{ route('products.index') }}" class="btn btn-secondary">Atur ulang filter</a>
                         @else
                             <a href="{{ route('products.create') }}" class="btn btn-primary">Tambah Produk</a>
                             <a href="{{ route('shops.index') }}" class="btn btn-secondary">Lihat Toko</a>
@@ -230,7 +230,7 @@
                                     </td>
                                     <td class="text-right">
                                         <div class="flex items-center justify-end gap-1">
-                                            <a href="{{ route('products.edit', $product->id) }}" class="btn btn-ghost btn-icon" title="Edit produk" aria-label="Edit {{ $product->name }}">
+                                            <a href="{{ route('products.edit', $product->id) }}" class="btn btn-ghost btn-icon" title="Ubah produk" aria-label="Ubah {{ $product->name }}">
                                                 <i data-lucide="pencil" class="h-4 w-4" aria-hidden="true"></i>
                                             </a>
                                             <form method="POST" action="{{ route('products.destroy', $product->id) }}" data-confirm="Hapus produk &quot;{{ $product->name }}&quot;? Produk yang dihapus tidak dapat dikembalikan." data-confirm-title="Hapus produk" data-confirm-button="Ya, hapus">

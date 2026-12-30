@@ -17,7 +17,7 @@
         </button>
 
         <div class="min-w-0 flex-1">
-            <h1 class="truncate text-[17px] font-bold tracking-tight text-ink-900 sm:text-lg">@yield('title', 'Dashboard')</h1>
+            <h1 class="truncate text-[17px] font-bold tracking-tight text-ink-900 sm:text-lg">@yield('title', 'Dasbor')</h1>
             @hasSection('subtitle')
                 <p class="hidden truncate text-xs text-ink-500 sm:block">@yield('subtitle')</p>
             @endif
