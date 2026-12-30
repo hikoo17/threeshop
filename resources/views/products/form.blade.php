@@ -61,14 +61,27 @@
                 enctype="multipart/form-data"
                 class="space-y-5"
                 x-data="{
-                    variants: {!! \Illuminate\Support\Js::from($initialVariants) !!}.map((variant, index) => ({ ...variant, key: 'v' + index })),
+                    variants: {!! \Illuminate\Support\Js::from($initialVariants) !!}.map((variant, index) => ({ ...variant, key: 'v' + index, imagePreview: variant.image_url || '' })),
+                    existingImagesCount: {{ count($existingImages) }},
+                    removeImage: {{ old('remove_image') ? 'true' : 'false' }},
                     coverPreview: '',
+                    galleryFiles: [],
                     galleryPreviews: [],
+                    galleryError: '',
                     videoPreview: '',
+                    get existingUsableCount() {
+                        return this.removeImage ? Math.max(0, this.existingImagesCount - 1) : this.existingImagesCount;
+                    },
+                    get photoCount() {
+                        return this.existingUsableCount + (this.coverPreview ? 1 : 0) + this.galleryFiles.length;
+                    },
+                    slotForGallery(index) {
+                        return this.existingUsableCount + (this.coverPreview ? 1 : 0) + index + 1;
+                    },
                     addVariant() {
                         this.variants.push({
                             key: 'v' + Date.now() + Math.random().toString(16).slice(2),
-                            id: '', name: '', sku: '', price: '', stock_available: '0', stock_po: '0', is_po: false, po_days: '7', po_note: '', image_url: '',
+                            id: '', name: '', sku: '', price: '', stock_available: '0', stock_po: '0', is_po: false, po_days: '7', po_note: '', image_url: '', imagePreview: '',
                         });
                     },
                     removeVariant(index) {
@@ -79,7 +92,30 @@
                         this.coverPreview = file ? URL.createObjectURL(file) : '';
                     },
                     pickGallery(event) {
-                        this.galleryPreviews = Array.from(event.target.files).map(file => URL.createObjectURL(file));
+                        const input = event.target;
+                        const incoming = Array.from(input.files || []);
+                        const room = Math.max(0, 9 - this.existingUsableCount - (this.coverPreview ? 1 : 0) - this.galleryFiles.length);
+                        const accepted = incoming.slice(0, room);
+                        this.galleryFiles = [...this.galleryFiles, ...accepted];
+                        this.galleryPreviews = this.galleryFiles.map(file => URL.createObjectURL(file));
+                        const dt = new DataTransfer();
+                        this.galleryFiles.forEach(file => dt.items.add(file));
+                        input.files = dt.files;
+                        this.galleryError = accepted.length < incoming.length ? 'Maksimal 9 foto total termasuk cover.' : '';
+                    },
+                    removeGalleryFile(index) {
+                        this.galleryFiles.splice(index, 1);
+                        this.galleryPreviews = this.galleryFiles.map(file => URL.createObjectURL(file));
+                        const input = document.getElementById('product-images');
+                        if (input) {
+                            const dt = new DataTransfer();
+                            this.galleryFiles.forEach(file => dt.items.add(file));
+                            input.files = dt.files;
+                        }
+                    },
+                    pickVariantImage(event, index) {
+                        const file = event.target.files[0];
+                        this.variants[index].imagePreview = file ? URL.createObjectURL(file) : '';
                     },
                     pickVideo(event) {
                         const file = event.target.files[0];
@@ -134,7 +170,7 @@
                         <section class="card card-pad">
                             <div class="flex items-center justify-between gap-3">
                                 <h2 class="section-title">Media Produk</h2>
-                                <span class="badge badge-info shrink-0">1:1 / 3:4 · Maks. 9 foto</span>
+                                <span class="badge badge-info shrink-0">1:1 / 3:4 · <span x-text="photoCount + '/9'"></span></span>
                             </div>
 
                             <div class="mt-4 grid gap-5 sm:grid-cols-2">
@@ -146,10 +182,10 @@
                                         <div class="mb-2.5 flex items-center gap-3">
                                             <div class="relative shrink-0">
                                                 <img src="{{ $existingImages[0] }}" alt="Cover {{ $product->name }}" class="h-16 w-16 rounded-lg border border-ink-100 bg-ink-50 object-cover" referrerpolicy="no-referrer">
-                                                <span class="absolute left-1 top-1 rounded bg-ink-900/80 px-1 py-0.5 text-[8px] font-semibold text-white">Cover</span>
+                                                <span class="absolute left-1 top-1 rounded bg-ink-900/80 px-1 py-0.5 text-[8px] font-semibold text-white">1/9</span>
                                             </div>
                                             <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-ink-600">
-                                                <input type="checkbox" name="remove_image" value="1" class="checkbox" @checked(old('remove_image'))>
+                                                <input type="checkbox" name="remove_image" value="1" class="checkbox" x-model="removeImage">
                                                 Hapus cover
                                             </label>
                                         </div>
@@ -157,7 +193,10 @@
 
                                     <div class="flex items-center gap-2.5">
                                         <template x-if="coverPreview">
-                                            <img :src="coverPreview" alt="Preview cover" class="h-16 w-16 shrink-0 rounded-lg border border-ink-100 bg-ink-50 object-cover">
+                                            <div class="relative shrink-0">
+                                                <img :src="coverPreview" alt="Preview cover" class="h-16 w-16 rounded-lg border border-ink-100 bg-ink-50 object-cover">
+                                                <span class="absolute left-1 top-1 rounded bg-ink-900/80 px-1 py-0.5 text-[8px] font-semibold text-white">1/9</span>
+                                            </div>
                                         </template>
                                         <input id="product-cover" name="cover_image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" @change="pickCover($event)" class="input @error('cover_image') input-error @enderror">
                                     </div>
@@ -171,7 +210,10 @@
                                     @if ($editing && count($existingImages) > 1)
                                         <div class="mb-2.5 flex flex-wrap gap-2">
                                             @foreach (array_slice($existingImages, 1) as $img)
-                                                <img src="{{ $img }}" alt="{{ $product->name }}" class="h-12 w-12 rounded-lg border border-ink-100 bg-ink-50 object-cover" referrerpolicy="no-referrer">
+                                                <div class="relative">
+                                                    <img src="{{ $img }}" alt="{{ $product->name }}" class="h-12 w-12 rounded-lg border border-ink-100 bg-ink-50 object-cover" referrerpolicy="no-referrer">
+                                                    <span class="absolute left-1 top-1 rounded bg-ink-900/80 px-1 py-0.5 text-[8px] font-semibold text-white">{{ $loop->iteration + 1 }}/9</span>
+                                                </div>
                                             @endforeach
                                         </div>
                                     @endif
@@ -179,12 +221,17 @@
                                     <template x-if="galleryPreviews.length > 0">
                                         <div class="mb-2.5 flex flex-wrap gap-2">
                                             <template x-for="(preview, index) in galleryPreviews" :key="index">
-                                                <img :src="preview" alt="Preview" class="h-12 w-12 rounded-lg border border-ink-100 bg-ink-50 object-cover">
+                                                <div class="relative">
+                                                    <img :src="preview" alt="Preview" class="h-12 w-12 rounded-lg border border-ink-100 bg-ink-50 object-cover">
+                                                    <span class="absolute left-1 top-1 rounded bg-ink-900/80 px-1 py-0.5 text-[8px] font-semibold text-white" x-text="slotForGallery(index) + '/9'"></span>
+                                                    <button type="button" class="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white shadow-sm" @click="removeGalleryFile(index)" aria-label="Hapus foto">&times;</button>
+                                                </div>
                                             </template>
                                         </div>
                                     </template>
 
                                     <input id="product-images" name="images[]" type="file" multiple accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" @change="pickGallery($event)" class="input @error('images') input-error @enderror">
+                                    <p class="mt-1 text-[11px] font-medium text-red-600" x-show="galleryError" x-text="galleryError"></p>
                                     @error('images')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
                                     @error('images.0')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
                                 </div>
@@ -295,10 +342,10 @@
                                             <div class="lg:col-span-4">
                                                 <label :for="`variant-image-${index}`" class="label">Foto varian</label>
                                                 <div class="flex items-center gap-2">
-                                                    <template x-if="variant.image_url">
-                                                        <img :src="variant.image_url" alt="" class="h-10 w-10 shrink-0 rounded-lg border border-ink-100 object-cover">
+                                                    <template x-if="variant.imagePreview || variant.image_url">
+                                                        <img :src="variant.imagePreview || variant.image_url" alt="Preview foto varian" class="h-10 w-10 shrink-0 rounded-lg border border-ink-100 bg-ink-50 object-cover">
                                                     </template>
-                                                    <input :id="`variant-image-${index}`" :name="`variants[${index}][image]`" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="input">
+                                                    <input :id="`variant-image-${index}`" :name="`variants[${index}][image]`" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" @change="pickVariantImage($event, index)" class="input">
                                                 </div>
                                             </div>
                                         </div>
