@@ -17,6 +17,14 @@ class ShopeeProductPublisher
 {
     public const PATH_UPLOAD_IMAGE = '/api/v2/media_space/upload_image';
 
+    public const PATH_INIT_VIDEO_UPLOAD = '/api/v2/media_space/init_video_upload';
+
+    public const PATH_UPLOAD_VIDEO_PART = '/api/v2/media_space/upload_video_part';
+
+    public const PATH_COMPLETE_VIDEO_UPLOAD = '/api/v2/media_space/complete_video_upload';
+
+    public const PATH_VIDEO_UPLOAD_RESULT = '/api/v2/media_space/get_video_upload_result';
+
     public const PATH_ADD_ITEM = '/api/v2/product/add_item';
 
     public const PATH_UPDATE_ITEM = '/api/v2/product/update_item';
@@ -59,8 +67,14 @@ class ShopeeProductPublisher
 
         $imageIds = $this->uploadImages($shop, $product);
         $variationImageIds = $this->uploadVariationImages($shop, $product->variations);
+        $videoUploadId = $this->uploadProductVideo($shop, $product);
+        $payload = $this->buildPayload($product, $imageIds, $variationImageIds);
 
-        $response = $this->client->post($shop, self::PATH_ADD_ITEM, [], $this->buildPayload($product, $imageIds, $variationImageIds));
+        if ($videoUploadId !== null) {
+            $payload['video_upload_id'] = [$videoUploadId];
+        }
+
+        $response = $this->client->post($shop, self::PATH_ADD_ITEM, [], $payload);
         $itemId = trim((string) ($response['response']['item_id'] ?? ''));
 
         if ($itemId === '') {
@@ -75,6 +89,8 @@ class ShopeeProductPublisher
                 'source' => 'shopee',
                 'published_from_web' => true,
                 'published_at' => now()->toIso8601String(),
+                'video_upload_id' => $videoUploadId,
+                'video_synced_url' => $product->video_url,
             ]),
         ])->save();
 
@@ -218,6 +234,14 @@ class ShopeeProductPublisher
             $itemPayload['gtin_code'] = $gtin;
         }
 
+        $videoUploadId = $this->uploadProductVideo($shop, $product);
+
+        if ($videoUploadId !== null) {
+            $itemPayload['video_upload_id'] = [$videoUploadId];
+        } elseif (trim((string) ($product->video_url ?? '')) === '' && ! empty(((array) ($product->metadata ?? []))['video_upload_id'])) {
+            $itemPayload['video_upload_id'] = [];
+        }
+
         if ($models->isEmpty()) {
             $itemPayload['pre_order'] = $firstVariation
                 ? $this->preOrderPayload($firstVariation)
@@ -227,6 +251,13 @@ class ShopeeProductPublisher
         }
 
         $this->client->post($shop, self::PATH_UPDATE_ITEM, [], $itemPayload);
+
+        if ($videoUploadId !== null || (trim((string) ($product->video_url ?? '')) === '' && ! empty(((array) ($product->metadata ?? []))['video_upload_id']))) {
+            $product->forceFill(['metadata' => array_merge((array) ($product->metadata ?? []), [
+                'video_upload_id' => $videoUploadId,
+                'video_synced_url' => $product->video_url,
+            ])])->save();
+        }
 
         if ($models->isEmpty()) {
             $price = max(1, (int) round((float) $product->price));
@@ -334,6 +365,110 @@ class ShopeeProductPublisher
     /**
      * @return list<string>
      */
+    private function uploadProductVideo(Shop $shop, Product $product): ?string
+    {
+        $url = trim((string) ($product->video_url ?? ''));
+
+        if (! str_starts_with($url, '/uploads/')) {
+            return null;
+        }
+
+        $path = public_path(ltrim($url, '/'));
+
+        if (! is_file($path)) {
+            return null;
+        }
+
+        $size = filesize($path);
+        if (! $size || $size > 30 * 1024 * 1024) {
+            return null;
+        }
+
+        $chunks = [];
+
+        try {
+            $init = $this->client->post($shop, self::PATH_INIT_VIDEO_UPLOAD, [], [
+                'file_md5' => md5_file($path),
+                'file_size' => $size,
+            ]);
+            $uploadId = trim((string) ($init['response']['video_upload_id'] ?? ''));
+
+            if ($uploadId === '') {
+                return null;
+            }
+
+            $chunkSize = 4 * 1024 * 1024;
+            $seqList = [];
+            $handle = fopen($path, 'rb');
+
+            if (! $handle) {
+                return null;
+            }
+
+            $seq = 0;
+            while (! feof($handle)) {
+                $data = fread($handle, $chunkSize);
+                if ($data === '' || $data === false) {
+                    break;
+                }
+
+                $chunkPath = tempnam(sys_get_temp_dir(), 'shopee-video-');
+                file_put_contents($chunkPath, $data);
+                $chunks[] = $chunkPath;
+                $this->client->postMultipart(
+                    $shop,
+                    self::PATH_UPLOAD_VIDEO_PART,
+                    [],
+                    ['part_content' => $chunkPath],
+                    [
+                        'video_upload_id' => $uploadId,
+                        'part_seq' => (string) $seq,
+                        'content_md5' => md5_file($chunkPath),
+                    ],
+                );
+                $seqList[] = $seq;
+                $seq++;
+            }
+            fclose($handle);
+
+            if ($seqList === []) {
+                return null;
+            }
+
+            $this->client->post($shop, self::PATH_COMPLETE_VIDEO_UPLOAD, [], [
+                'video_upload_id' => $uploadId,
+                'part_seq_list' => $seqList,
+                'upload_cost' => 0,
+            ]);
+
+            for ($attempt = 0; $attempt < 8; $attempt++) {
+                $result = $this->client->get($shop, self::PATH_VIDEO_UPLOAD_RESULT, ['video_upload_id' => $uploadId]);
+                $payload = $result['response'] ?? [];
+                $status = strtoupper((string) ($payload['status'] ?? $payload['video_status'] ?? $payload['video_upload_result']['status'] ?? ''));
+
+                if ($status === 'SUCCEEDED') {
+                    return $uploadId;
+                }
+
+                if (in_array($status, ['FAILED', 'CANCELLED'], true)) {
+                    return null;
+                }
+
+                sleep(2);
+            }
+        } catch (\Throwable) {
+            return null;
+        } finally {
+            foreach ($chunks as $chunkPath) {
+                if (is_file($chunkPath)) {
+                    @unlink($chunkPath);
+                }
+            }
+        }
+
+        return null;
+    }
+
     private function uploadImages(Shop $shop, Product $product): array
     {
         $paths = [];

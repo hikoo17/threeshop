@@ -51,9 +51,9 @@ class ShopeeApiClient
      * @param  array<string, string>  $files  field => path file lokal
      * @return array<string, mixed>
      */
-    public function postMultipart(Shop $shop, string $path, array $params = [], array $files = []): array
+    public function postMultipart(Shop $shop, string $path, array $params = [], array $files = [], array $fields = []): array
     {
-        return $this->request($shop, 'POST_MULTIPART', $path, $params, null, $files);
+        return $this->request($shop, 'POST_MULTIPART', $path, $params, null, $files, $fields);
     }
 
     /**
@@ -62,7 +62,7 @@ class ShopeeApiClient
      * @param  array<string, string>  $files
      * @return array<string, mixed>
      */
-    private function request(Shop $shop, string $method, string $path, array $params, ?array $body, array $files = []): array
+    private function request(Shop $shop, string $method, string $path, array $params, ?array $body, array $files = [], array $fields = []): array
     {
         $config = (array) config('services.shopee', []);
         $base = rtrim((string) ($config['api_base_url'] ?? ''), '/');
@@ -93,7 +93,7 @@ class ShopeeApiClient
                         $pending = $pending->attach($field, (string) file_get_contents($file), basename($file));
                     }
 
-                    $response = $pending->post($url, $body ?? []);
+                    $response = $pending->post($url, array_merge($fields, $body ?? []));
                 } else {
                     $response = $method === 'GET'
                         ? Http::acceptJson()->timeout($timeout)->get($url)
