@@ -106,7 +106,16 @@ class ShopeeProductService
         $modelCount = 0;
         $missing = 0;
         $failed = 0;
-        $ids = array_keys($itemStatuses);
+        $deleted = 0;
+
+        $deletedIds = array_keys(array_filter($itemStatuses, fn (string $status) => in_array($status, ['DELETED', 'SELLER_DELETE'], true)));
+        $activeIds = array_values(array_diff(array_keys($itemStatuses), $deletedIds));
+
+        if ($deletedIds !== []) {
+            $deleted += $this->deleteShopeeProducts($shop, $deletedIds);
+        }
+
+        $ids = $activeIds;
 
         foreach (array_chunk($ids, self::BASE_BATCH) as $chunk) {
             $response = $this->client->get($shop, self::PATH_ITEM_BASE_INFO, [
@@ -165,14 +174,75 @@ class ShopeeProductService
             });
         }
 
+        if (! $truncated) {
+            $deleted += $this->reconcileDeletedProducts($shop, $activeIds);
+        }
+
         return [
             'found' => count($itemStatuses),
             'saved' => $saved,
             'models' => $modelCount,
             'missing' => $missing,
             'failed' => $failed,
+            'deleted' => $deleted,
             'truncated' => $truncated,
         ];
+    }
+
+    /**
+     * Hapus produk lokal untuk item Shopee yang sudah berstatus DELETED.
+     *
+     * @param  list<string>  $itemIds
+     */
+    private function deleteShopeeProducts(Shop $shop, array $itemIds): int
+    {
+        if ($itemIds === []) {
+            return 0;
+        }
+
+        $products = Product::query()
+            ->where('shop_id', $shop->id)
+            ->whereIn('external_item_id', $itemIds)
+            ->get();
+
+        return $this->deleteLocalProducts($products);
+    }
+
+    /**
+     * Produk Shopee yang tidak muncul lagi di daftar item dianggap sudah
+     * dihapus dari Shopee. Produk lokal (LOCAL-*) tidak disentuh, dan produk
+     * yang baru dibuat/diubah dalam 2 menit terakhir dilewati untuk menghindari
+     * race dengan proses publish yang baru selesai.
+     *
+     * @param  list<string>  $activeItemIds
+     */
+    private function reconcileDeletedProducts(Shop $shop, array $activeItemIds): int
+    {
+        $products = Product::query()
+            ->where('shop_id', $shop->id)
+            ->where('external_item_id', 'regexp', '^[0-9]+$')
+            ->when($activeItemIds !== [], fn ($query) => $query->whereNotIn('external_item_id', $activeItemIds))
+            ->where(function ($query) {
+                $query->whereNull('updated_at')->orWhere('updated_at', '<', now()->subMinutes(2));
+            })
+            ->get();
+
+        return $this->deleteLocalProducts($products);
+    }
+
+    /**
+     * @param  \Illuminate\Database\Eloquent\Collection<int, Product>  $products
+     */
+    private function deleteLocalProducts($products): int
+    {
+        $count = 0;
+
+        foreach ($products as $product) {
+            app(\App\Services\Product\ProductCatalogService::class)->delete($product);
+            $count++;
+        }
+
+        return $count;
     }
 
     /**
