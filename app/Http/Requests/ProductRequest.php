@@ -68,6 +68,14 @@ abstract class ProductRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'category_id' => ['nullable', 'string', 'max:64'],
             'description' => ['nullable', 'string', 'max:5000'],
+            'gtin_code' => ['nullable', 'string', 'max:64', 'regex:/^\d{8,14}$/'],
+            'weight' => ['nullable', 'numeric', 'min:0.01', 'max:100000'],
+            'package_length' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'package_width' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'package_height' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'video' => ['nullable', 'file', 'mimes:mp4,mov,webm', 'max:30720'],
+            'remove_video' => ['nullable', 'boolean'],
             'original_price' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
             'status' => ['required', Rule::in([Product::STATUS_ACTIVE, Product::STATUS_INACTIVE])],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -95,6 +103,33 @@ abstract class ProductRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
+            $files = [];
+
+            if ($this->hasFile('cover_image')) {
+                $files[] = $this->file('cover_image');
+            }
+
+            if (is_array($this->file('images'))) {
+                $files = array_merge($files, array_values(array_filter($this->file('images'), fn ($file) => $file instanceof \Illuminate\Http\UploadedFile)));
+            }
+
+            if (count($files) > 9) {
+                $validator->errors()->add('images', 'Maksimal 9 foto produk, termasuk foto cover.');
+            }
+
+            foreach ($files as $file) {
+                $size = @getimagesize($file->getRealPath());
+                if (! $size) {
+                    continue;
+                }
+
+                $ratio = $size[0] / max(1, $size[1]);
+                if (abs($ratio - 1) > 0.03 && abs($ratio - 0.75) > 0.03) {
+                    $validator->errors()->add('images', 'Foto produk harus memiliki rasio 1:1 atau 3:4.');
+                    break;
+                }
+            }
+
             $variants = $this->input('variants');
 
             if (! is_array($variants) || count($variants) <= 1) {
@@ -128,6 +163,10 @@ abstract class ProductRequest extends FormRequest
             'original_price.min' => 'Harga coret tidak boleh negatif.',
             'status.required' => 'Status produk wajib dipilih.',
             'status.in' => 'Status produk tidak valid.',
+            'gtin_code.regex' => 'GTIN harus berupa 8-14 digit angka.',
+            'weight.min' => 'Berat produk minimal 0,01 kg.',
+            'video.mimes' => 'Video produk harus berformat MP4, MOV, atau WEBM.',
+            'video.max' => 'Ukuran video produk maksimal 30 MB.',
             'image.image' => 'File gambar tidak valid.',
             'image.mimes' => 'Gambar harus berformat JPG, PNG, atau WEBP.',
             'image.max' => 'Ukuran gambar maksimal 2 MB.',

@@ -275,6 +275,9 @@ class ShopeeProductService
         $preOrder = is_array($base['pre_order'] ?? null) ? $base['pre_order'] : [];
         $isPo = filter_var($preOrder['is_pre_order'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
+        $dimension = is_array($base['dimension'] ?? null) ? $base['dimension'] : [];
+        $weight = is_numeric($base['weight'] ?? null) ? round((float) $base['weight'], 2) : null;
+
         $metadata = array_filter([
             'weight' => $base['weight'] ?? null,
             'dimension' => $base['dimension'] ?? null,
@@ -291,6 +294,11 @@ class ShopeeProductService
             'external_item_id' => (string) $base['item_id'],
             'name' => $this->limit(trim((string) ($base['item_name'] ?? 'Produk')), 255) ?: 'Produk',
             'description' => $this->stringOrNull($base['description'] ?? null),
+            'gtin_code' => $this->stringOrNull($base['gtin_code'] ?? null),
+            'weight' => $weight,
+            'package_length' => is_numeric($dimension['package_length'] ?? null) ? max(1, (int) $dimension['package_length']) : null,
+            'package_width' => is_numeric($dimension['package_width'] ?? null) ? max(1, (int) $dimension['package_width']) : null,
+            'package_height' => is_numeric($dimension['package_height'] ?? null) ? max(1, (int) $dimension['package_height']) : null,
             'category_id' => $this->stringOrNull($base['category_id'] ?? null),
             'sku' => $this->stringOrNull($base['item_sku'] ?? null),
             'currency' => $currency,

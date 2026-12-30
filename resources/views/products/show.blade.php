@@ -32,10 +32,16 @@
             ->filter()
             ->implode(' · ');
     };
+    $dimension = $product->package_length && $product->package_width && $product->package_height
+        ? $product->package_length.' × '.$product->package_width.' × '.$product->package_height.' cm'
+        : (is_array($meta['dimension'] ?? null)
+            ? implode(' × ', array_map(fn ($v) => (string) $v, array_filter($meta['dimension']))).' cm'
+            : null);
     $extraAttributes = array_filter([
-        'Berat' => $meta['weight'] ?? null,
+        'Berat' => $product->weight ? $product->weight.' kg' : ($meta['weight'] ?? null),
+        'Dimensi Paket' => $dimension,
+        'GTIN / Barcode' => $product->gtin_code ?: ($meta['gtin_code'] ?? null),
         'Kondisi' => $meta['condition'] ?? null,
-        'GTIN / Barcode' => $meta['gtin_code'] ?? null,
     ], fn ($value) => $value !== null && $value !== '' && ! is_array($value));
 @endphp
 
@@ -175,6 +181,15 @@
                         <x-ui.empty icon="scroll-text" title="Belum ada deskripsi" description="Tambahkan deskripsi produk melalui tombol Edit Produk." class="py-8" />
                     @endif
                 </section>
+
+                @if ($product->video_url)
+                    <section class="card card-pad">
+                        <h3 class="section-title">Video Produk</h3>
+                        <div class="mt-4 overflow-hidden rounded-xl border border-ink-100 bg-ink-50">
+                            <video src="{{ $product->video_url }}" controls class="max-h-96 w-full object-contain"></video>
+                        </div>
+                    </section>
+                @endif
 
                 {{-- Variasi --}}
                 <section class="card overflow-hidden">

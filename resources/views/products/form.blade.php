@@ -5,6 +5,7 @@
 
 @php
     $editing = $product !== null;
+    $existingImages = $editing ? $product->imageList() : [];
 
     $initialVariants = old('variants');
     if (! is_array($initialVariants) || $initialVariants === []) {
@@ -61,6 +62,9 @@
                 class="space-y-5"
                 x-data="{
                     variants: {!! \Illuminate\Support\Js::from($initialVariants) !!}.map((variant, index) => ({ ...variant, key: 'v' + index })),
+                    coverPreview: '',
+                    galleryPreviews: [],
+                    videoPreview: '',
                     addVariant() {
                         this.variants.push({
                             key: 'v' + Date.now() + Math.random().toString(16).slice(2),
@@ -71,6 +75,17 @@
                         if (this.variants.length > 1) {
                             this.variants.splice(index, 1);
                         }
+                    },
+                    pickCover(event) {
+                        const file = event.target.files[0];
+                        this.coverPreview = file ? URL.createObjectURL(file) : '';
+                    },
+                    pickGallery(event) {
+                        this.galleryPreviews = Array.from(event.target.files).map(file => URL.createObjectURL(file));
+                    },
+                    pickVideo(event) {
+                        const file = event.target.files[0];
+                        this.videoPreview = file ? URL.createObjectURL(file) : '';
                     },
                 }"
             >
@@ -83,36 +98,132 @@
                     {{-- Kolom utama --}}
                     <div class="space-y-5 lg:col-span-2">
                         <section class="card card-pad">
-                            <h2 class="section-title">Informasi Produk</h2>
-                            <p class="section-subtitle">Nama dan deskripsi yang akan tampil di katalog.</p>
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <h2 class="section-title">Informasi Produk</h2>
+                                    <p class="section-subtitle">Lengkapi informasi dasar produk seperti di Shopee.</p>
+                                </div>
+                                <span class="badge badge-success shrink-0">Wajib diisi</span>
+                            </div>
 
                             <div class="mt-5 space-y-4">
                                 <div>
                                     <label for="product-name" class="label">Nama produk <span class="text-red-500">*</span></label>
-                                    <input id="product-name" name="name" type="text" value="{{ old('name', $product?->name) }}" required maxlength="255" placeholder="mis. Kaos Polos Premium" class="input @error('name') input-error @enderror">
+                                    <input id="product-name" name="name" type="text" value="{{ old('name', $product?->name) }}" required maxlength="255" placeholder="mis. Kaos Polos Premium Cotton Combed 30s" class="input @error('name') input-error @enderror">
+                                    <p class="mt-1 text-[11px] text-ink-500">Maksimal 255 karakter. Gunakan nama yang jelas dan spesifik agar mudah ditemukan pembeli.</p>
                                     @error('name')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
                                 </div>
 
                                 <div class="grid gap-4 sm:grid-cols-2">
                                     <div>
-                                        <label for="product-category" class="label">Kategori <span class="font-normal text-ink-400">(opsional)</span></label>
-                                        <input id="product-category" name="category_id" type="text" value="{{ old('category_id', $product?->category_id) }}" maxlength="64" placeholder="mis. Fashion Pria" class="input @error('category_id') input-error @enderror">
+                                        <label for="product-category" class="label">Kategori Shopee <span class="font-normal text-ink-400">(opsional)</span></label>
+                                        <input id="product-category" name="category_id" type="text" value="{{ old('category_id', $product?->category_id) }}" maxlength="64" placeholder="ID kategori, mis. 300332" class="input @error('category_id') input-error @enderror">
+                                        <p class="mt-1 text-[11px] text-ink-500">Isi ID kategori Shopee. Jika kosong, sistem memakai kategori default.</p>
                                         @error('category_id')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
                                     </div>
                                     <div>
-                                        <label for="product-status" class="label">Status produk <span class="text-red-500">*</span></label>
-                                        <select id="product-status" name="status" class="input @error('status') input-error @enderror" required>
-                                            <option value="active" @selected(old('status', $product?->status ?? 'active') === 'active')>Aktif (tampil di katalog)</option>
-                                            <option value="inactive" @selected(old('status', $product?->status ?? 'active') === 'inactive')>Nonaktif</option>
-                                        </select>
-                                        @error('status')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                        <label for="product-gtin" class="label">GTIN / Barcode <span class="font-normal text-ink-400">(opsional)</span></label>
+                                        <input id="product-gtin" name="gtin_code" type="text" inputmode="numeric" value="{{ old('gtin_code', $product?->gtin_code) }}" maxlength="14" placeholder="8–14 digit angka" class="input @error('gtin_code') input-error @enderror">
+                                        <p class="mt-1 text-[11px] text-ink-500">Nomor GTIN/ISBN/UPC produk jika tersedia.</p>
+                                        @error('gtin_code')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label for="product-description" class="label">Deskripsi <span class="font-normal text-ink-400">(opsional)</span></label>
-                                    <textarea id="product-description" name="description" rows="5" maxlength="5000" placeholder="Jelaskan keunggulan, bahan, ukuran, atau cara perawatan produk." class="input @error('description') input-error @enderror">{{ old('description', $product?->description) }}</textarea>
+                                    <label for="product-description" class="label">Deskripsi produk <span class="text-red-500">*</span></label>
+                                    <textarea id="product-description" name="description" rows="7" maxlength="5000" placeholder="Jelaskan keunggulan, bahan, ukuran, cara pakai, dan cara perawatan produk." class="input @error('description') input-error @enderror">{{ old('description', $product?->description) }}</textarea>
+                                    <p class="mt-1 text-[11px] text-ink-500">Maksimal 5.000 karakter. Deskripsi yang lengkap membantu pembeli memahami produk.</p>
                                     @error('description')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="card card-pad">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <h2 class="section-title">Media Produk</h2>
+                                    <p class="section-subtitle">Foto cover, galeri produk, dan video produk seperti di Shopee.</p>
+                                </div>
+                                <span class="badge badge-info shrink-0">1:1 / 3:4</span>
+                            </div>
+
+                            <div class="mt-5 space-y-5">
+                                {{-- Cover --}}
+                                <div>
+                                    <label for="product-cover" class="label">Foto cover <span class="font-normal text-ink-400">(1 foto)</span></label>
+                                    <p class="mb-2 text-[11px] text-ink-500">Foto utama yang tampil pertama di katalog Shopee. Gunakan rasio 1:1 atau 3:4, JPG/PNG/WEBP maks. 2 MB.</p>
+
+                                    @if ($editing && isset($existingImages[0]))
+                                        <div class="mb-3 flex flex-wrap items-center gap-3">
+                                            <div class="relative">
+                                                <img src="{{ $existingImages[0] }}" alt="Cover {{ $product->name }}" class="h-24 w-24 rounded-xl border border-ink-100 bg-ink-50 object-cover" referrerpolicy="no-referrer">
+                                                <span class="absolute left-1 top-1 rounded bg-ink-900/80 px-1.5 py-0.5 text-[9px] font-semibold text-white">Cover</span>
+                                            </div>
+                                            <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-ink-600">
+                                                <input type="checkbox" name="remove_image" value="1" class="checkbox" @checked(old('remove_image'))>
+                                                Hapus foto cover saat ini
+                                            </label>
+                                        </div>
+                                    @endif
+
+                                    <div class="flex items-center gap-3">
+                                        <template x-if="coverPreview">
+                                            <img :src="coverPreview" alt="Preview cover" class="h-24 w-24 shrink-0 rounded-xl border border-ink-100 bg-ink-50 object-cover">
+                                        </template>
+                                        <input id="product-cover" name="cover_image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" @change="pickCover($event)" class="input @error('cover_image') input-error @enderror">
+                                    </div>
+                                    @error('cover_image')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                </div>
+
+                                {{-- Galeri --}}
+                                <div class="border-t border-ink-200/70 pt-4">
+                                    <label for="product-images" class="label">Foto produk lainnya <span class="font-normal text-ink-400">(maks. 9 foto total termasuk cover)</span></label>
+                                    <p class="mb-2 text-[11px] text-ink-500">Tambahkan foto dari berbagai sudut. Total maksimal 9 foto.</p>
+
+                                    @if ($editing && count($existingImages) > 1)
+                                        <div class="mb-3 flex flex-wrap gap-3">
+                                            @foreach (array_slice($existingImages, 1) as $img)
+                                                <img src="{{ $img }}" alt="{{ $product->name }}" class="h-20 w-20 rounded-xl border border-ink-100 bg-ink-50 object-cover" referrerpolicy="no-referrer">
+                                            @endforeach
+                                        </div>
+                                    @endif
+
+                                    <template x-if="galleryPreviews.length > 0">
+                                        <div class="mb-3 flex flex-wrap gap-3">
+                                            <template x-for="(preview, index) in galleryPreviews" :key="index">
+                                                <div class="relative">
+                                                    <img :src="preview" alt="Preview foto" class="h-20 w-20 rounded-xl border border-ink-100 bg-ink-50 object-cover">
+                                                    <span class="absolute left-1 top-1 rounded bg-ink-900/80 px-1.5 py-0.5 text-[9px] font-semibold text-white" x-text="'Foto ' + (index + 2)"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
+
+                                    <input id="product-images" name="images[]" type="file" multiple accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" @change="pickGallery($event)" class="input @error('images') input-error @enderror">
+                                    @error('images')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                    @error('images.0')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                </div>
+
+                                {{-- Video --}}
+                                <div class="border-t border-ink-200/70 pt-4">
+                                    <label for="product-video" class="label">Video produk <span class="font-normal text-ink-400">(opsional)</span></label>
+                                    <p class="mb-2 text-[11px] text-ink-500">MP4, MOV, atau WEBM. Maksimal 30 MB.</p>
+
+                                    @if ($editing && $product?->video_url)
+                                        <div class="mb-3 overflow-hidden rounded-xl border border-ink-100 bg-ink-50">
+                                            <video src="{{ $product->video_url }}" controls class="max-h-48 w-full object-contain"></video>
+                                        </div>
+                                        <label class="mb-3 inline-flex cursor-pointer items-center gap-2 text-xs text-ink-600">
+                                            <input type="checkbox" name="remove_video" value="1" class="checkbox" @checked(old('remove_video'))>
+                                            Hapus video produk saat ini
+                                        </label>
+                                    @endif
+
+                                    <template x-if="videoPreview">
+                                        <video :src="videoPreview" controls class="mb-3 max-h-48 w-full rounded-xl border border-ink-100 bg-ink-50 object-contain"></video>
+                                    </template>
+                                    <input id="product-video" name="video" type="file" accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm" @change="pickVideo($event)" class="input @error('video') input-error @enderror">
+                                    @error('video')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
                                 </div>
                             </div>
                         </section>
@@ -175,7 +286,8 @@
                                             <div class="lg:col-span-2">
                                                 <label :for="`variant-po-${index}`" class="label">Stok PO <span class="font-normal text-ink-400">(opsional)</span></label>
                                                 <input :id="`variant-po-${index}`" :name="`variants[${index}][stock_po]`" x-model.number="variant.stock_po" type="number" min="0" step="1" placeholder="0" class="input">
-                                            </div>                                            <div class="lg:col-span-3">
+                                            </div>
+                                            <div class="lg:col-span-3">
                                                 <label class="label">Pre-Order</label>
                                                 <label class="inline-flex h-[42px] items-center gap-2 text-xs font-semibold text-ink-800">
                                                     <input type="checkbox" :name="`variants[${index}][is_po]`" value="1" x-model="variant.is_po" class="h-4 w-4 rounded border-ink-300 text-forest-600 focus:ring-forest-500">
@@ -189,7 +301,8 @@
                                             <div class="lg:col-span-6">
                                                 <label :for="`variant-po-note-${index}`" class="label">Catatan P.O. <span class="font-normal text-ink-400">(opsional)</span></label>
                                                 <input :id="`variant-po-note-${index}`" :name="`variants[${index}][po_note]`" x-model="variant.po_note" type="text" maxlength="255" placeholder="mis. estimasi produksi 7 hari kerja" :disabled="!variant.is_po" class="input disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-400">
-                                            </div>                                            <div class="lg:col-span-6">
+                                            </div>
+                                            <div class="lg:col-span-6">
                                                 <label :for="`variant-image-${index}`" class="label">Gambar varian <span class="font-normal text-ink-400">(opsional)</span></label>
                                                 <div class="flex items-center gap-2">
                                                     <template x-if="variant.image_url">
@@ -207,10 +320,50 @@
                                 <span class="font-semibold">Stok Asli</span> adalah barang yang siap dikirim. <span class="font-semibold">Stok PO</span> adalah stok pre-order dan boleh diisi berapa pun. Stok PO tidak wajib diisi. P.O. diatur per varian: centang "Aktifkan P.O." pada varian yang dijual pre-order, lalu isi estimasi harinya. Status P.O. per varian ini dikirim ke Shopee.
                             </div>
                         </section>
+
+                        <section class="card card-pad">
+                            <h2 class="section-title">Berat &amp; Dimensi Paket</h2>
+                            <p class="section-subtitle">Informasi pengiriman yang dipakai Shopee untuk menghitung ongkos kirim.</p>
+
+                            <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                                <div>
+                                    <label for="product-weight" class="label">Berat <span class="font-normal text-ink-400">(kg)</span></label>
+                                    <input id="product-weight" name="weight" type="number" min="0.01" step="0.01" value="{{ old('weight', $product?->weight) }}" placeholder="0.3" class="input @error('weight') input-error @enderror">
+                                    @error('weight')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label for="product-length" class="label">Panjang <span class="font-normal text-ink-400">(cm)</span></label>
+                                    <input id="product-length" name="package_length" type="number" min="1" step="1" value="{{ old('package_length', $product?->package_length) }}" placeholder="10" class="input @error('package_length') input-error @enderror">
+                                    @error('package_length')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label for="product-width" class="label">Lebar <span class="font-normal text-ink-400">(cm)</span></label>
+                                    <input id="product-width" name="package_width" type="number" min="1" step="1" value="{{ old('package_width', $product?->package_width) }}" placeholder="10" class="input @error('package_width') input-error @enderror">
+                                    @error('package_width')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                </div>
+                                <div>
+                                    <label for="product-height" class="label">Tinggi <span class="font-normal text-ink-400">(cm)</span></label>
+                                    <input id="product-height" name="package_height" type="number" min="1" step="1" value="{{ old('package_height', $product?->package_height) }}" placeholder="10" class="input @error('package_height') input-error @enderror">
+                                    @error('package_height')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                </div>
+                            </div>
+                        </section>
                     </div>
 
                     {{-- Sidebar --}}
                     <div class="space-y-5">
+                        <section class="card card-pad">
+                            <h2 class="section-title">Status Produk</h2>
+                            <div class="mt-4">
+                                <label for="product-status" class="label">Status <span class="text-red-500">*</span></label>
+                                <select id="product-status" name="status" class="input @error('status') input-error @enderror" required>
+                                    <option value="active" @selected(old('status', $product?->status ?? 'active') === 'active')>Aktif (tampil di katalog)</option>
+                                    <option value="inactive" @selected(old('status', $product?->status ?? 'active') === 'inactive')>Nonaktif</option>
+                                </select>
+                                @error('status')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                            </div>
+                        </section>
+
                         <section class="card card-pad">
                             <h2 class="section-title">Toko</h2>
                             @if ($editing)
@@ -242,32 +395,13 @@
                         </section>
 
                         <section class="card card-pad">
-                            <h2 class="section-title">Gambar Produk</h2>
-                            <p class="section-subtitle">Bisa unggah beberapa gambar sekaligus (maks. 9). JPG, PNG, atau WEBP, maksimal 2 MB per gambar.</p>
-
-                            @if ($editing && $product->imageList() !== [])
-                                <div class="mt-4 flex flex-wrap gap-3">
-                                    @foreach ($product->imageList() as $index => $img)
-                                        <div class="relative">
-                                            <img src="{{ $img }}" alt="{{ $product->name }}" class="h-20 w-20 rounded-xl border border-ink-100 bg-ink-50 object-cover" referrerpolicy="no-referrer">
-                                            @if ($index === 0)
-                                                <span class="absolute left-1 top-1 rounded bg-ink-900/80 px-1.5 py-0.5 text-[9px] font-semibold text-white">Utama</span>
-                                            @endif
-                                        </div>
-                                    @endforeach
-                                </div>
-                                <label class="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs text-ink-600">
-                                    <input type="checkbox" name="remove_image" value="1" class="checkbox" @checked(old('remove_image'))>
-                                    Hapus gambar utama
-                                </label>
-                            @endif
-
-                            <div class="mt-4">
-                                <label for="product-images" class="label">{{ $editing ? 'Tambah gambar' : 'Pilih gambar' }}</label>
-                                <input id="product-images" name="images[]" type="file" multiple accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="input @error('images') input-error @enderror">
-                                @error('images')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
-                                @error('images.0')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
-                            </div>
+                            <h2 class="section-title">Tips Produk Shopee</h2>
+                            <ul class="mt-3 space-y-2 text-xs leading-relaxed text-ink-500">
+                                <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest-600" aria-hidden="true"></i>Gunakan foto cover dengan rasio 1:1 atau 3:4.</li>
+                                <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest-600" aria-hidden="true"></i>Total foto maksimal 9, termasuk foto cover.</li>
+                                <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest-600" aria-hidden="true"></i>Tulis nama dan deskripsi yang jelas agar mudah ditemukan.</li>
+                                <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest-600" aria-hidden="true"></i>Isi berat serta dimensi paket agar ongkir akurat.</li>
+                            </ul>
                         </section>
                     </div>
                 </div>
@@ -276,7 +410,7 @@
                     <a href="{{ $editing ? route('products.show', $product->id) : route('products.index') }}" class="btn btn-secondary">Batal</a>
                     <button type="submit" class="btn btn-primary">
                         <i data-lucide="save" class="h-4 w-4" aria-hidden="true"></i>
-                        <span class="btn-label">{{ $editing ? 'Simpan Perubahan' : 'Simpan Produk' }}</span>
+                        <span class="btn-label">{{ $editing ? 'Simpan Perubahan' : 'Simpan &amp; Kirim ke Shopee' }}</span>
                     </button>
                 </div>
             </form>

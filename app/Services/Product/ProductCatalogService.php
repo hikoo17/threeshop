@@ -31,6 +31,7 @@ class ProductCatalogService
             $rows = $this->normalizeRows($data['variants'] ?? []);
             $imageUrls = $this->collectUploadedImages($data);
             $imageUrl = $imageUrls[0] ?? null;
+            $videoUrl = $this->storeUploadedVideo($data);
 
             $status = (string) ($data['status'] ?? Product::STATUS_ACTIVE);
             $singleUnnamed = count($rows) === 1 && $rows[0]['name'] === null;
@@ -47,6 +48,11 @@ class ProductCatalogService
                 'external_item_id' => $this->generateItemId($shop->id),
                 'name' => trim((string) $data['name']),
                 'description' => $this->stringOrNull($data['description'] ?? null),
+                'gtin_code' => $this->stringOrNull($data['gtin_code'] ?? null),
+                'weight' => $this->nullableNumber($data['weight'] ?? null),
+                'package_length' => $this->nullableInt($data['package_length'] ?? null),
+                'package_width' => $this->nullableInt($data['package_width'] ?? null),
+                'package_height' => $this->nullableInt($data['package_height'] ?? null),
                 'category_id' => $this->stringOrNull($data['category_id'] ?? null),
                 'sku' => $rows[0]['sku'] ?? null,
                 'currency' => $shop->currency ?: 'IDR',
@@ -63,6 +69,7 @@ class ProductCatalogService
                 'raw_status' => 'LOCAL',
                 'image_url' => $imageUrl,
                 'images' => $imageUrls !== [] ? $imageUrls : null,
+                'video_url' => $videoUrl,
                 'variations_count' => 0,
                 'metadata' => ['source' => 'local'],
                 'item_created_at' => now(),
@@ -107,9 +114,13 @@ class ProductCatalogService
     public function update(Product $product, array $data): Product
     {
         $oldImage = $product->image_url;
+        $oldVideo = $product->video_url;
         $newImages = $this->collectUploadedImages($data);
+        $coverUploaded = ($data['cover_image'] ?? null) instanceof UploadedFile;
+        $coverImage = $coverUploaded ? array_shift($newImages) : null;
+        $newVideo = $this->storeUploadedVideo($data);
 
-        DB::transaction(function () use ($product, $data, $newImages, $oldImage) {
+        DB::transaction(function () use ($product, $data, $newImages, $coverImage, $newVideo) {
             $product->loadMissing('variations');
 
             // Hapus varian lama yang tidak lagi dikirim dari form terlebih dulu
@@ -183,8 +194,22 @@ class ProductCatalogService
                 array_shift($gallery);
             }
 
+            if ($coverImage !== null) {
+                array_unshift($gallery, $coverImage);
+            }
+
             $gallery = array_values(array_unique(array_merge($gallery, $newImages)));
+            $gallery = array_slice($gallery, 0, 9);
             $imageUrl = $gallery[0] ?? null;
+            $videoUrl = $product->video_url;
+
+            if (! empty($data['remove_video'])) {
+                $videoUrl = null;
+            }
+
+            if ($newVideo !== null) {
+                $videoUrl = $newVideo;
+            }
 
             $metadata = is_array($product->metadata) ? $product->metadata : [];
             if ($isLocal) {
@@ -194,11 +219,17 @@ class ProductCatalogService
             $product->fill([
                 'name' => trim((string) $data['name']),
                 'description' => $this->stringOrNull($data['description'] ?? null),
+                'gtin_code' => $this->stringOrNull($data['gtin_code'] ?? null),
+                'weight' => $this->nullableNumber($data['weight'] ?? null),
+                'package_length' => $this->nullableInt($data['package_length'] ?? null),
+                'package_width' => $this->nullableInt($data['package_width'] ?? null),
+                'package_height' => $this->nullableInt($data['package_height'] ?? null),
                 'category_id' => $this->stringOrNull($data['category_id'] ?? null),
                 'sku' => $rows[0]['sku'] ?? null,
                 'status' => (string) ($data['status'] ?? $product->status),
                 'image_url' => $imageUrl,
                 'images' => $gallery !== [] ? $gallery : null,
+                'video_url' => $videoUrl,
                 'metadata' => $metadata,
                 'item_updated_at' => now(),
             ]);
@@ -210,18 +241,24 @@ class ProductCatalogService
             $this->deleteLocalImage($oldImage);
         }
 
+        if (($oldVideo !== null) && (! empty($data['remove_video']) || $newVideo !== null)) {
+            $this->deleteLocalVideo($oldVideo);
+        }
+
         return $product->refresh();
     }
 
     public function delete(Product $product): void
     {
         $image = $product->image_url;
+        $video = $product->video_url;
 
         DB::transaction(function () use ($product) {
             $product->delete();
         });
 
         $this->deleteLocalImage($image);
+        $this->deleteLocalVideo($video);
     }
 
     /**
@@ -394,6 +431,10 @@ class ProductCatalogService
     {
         $urls = [];
 
+        if (isset($data['cover_image']) && $data['cover_image'] instanceof UploadedFile) {
+            $urls[] = $this->storeImage($data['cover_image']);
+        }
+
         if (isset($data['image']) && $data['image'] instanceof UploadedFile) {
             $urls[] = $this->storeImage($data['image']);
         }
@@ -408,6 +449,38 @@ class ProductCatalogService
 
         return $urls;
     }
+    private function nullableNumber(mixed $value): ?float
+    {
+        return is_numeric($value) ? round((float) $value, 2) : null;
+    }
+
+    private function nullableInt(mixed $value): ?int
+    {
+        return is_numeric($value) ? max(1, (int) $value) : null;
+    }
+
+    private function storeUploadedVideo(array $data): ?string
+    {
+        $file = $data['video'] ?? null;
+
+        if (! $file instanceof UploadedFile) {
+            return null;
+        }
+
+        $dir = public_path('uploads/products/videos');
+
+        if (! is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        $extension = strtolower((string) ($file->guessExtension() ?: $file->extension() ?: 'mp4'));
+        $extension = in_array($extension, ['mp4', 'mov', 'webm'], true) ? $extension : 'mp4';
+        $filename = Str::uuid()->toString().'.'.$extension;
+        $file->move($dir, $filename);
+
+        return '/uploads/products/videos/'.$filename;
+    }
+
     private function storeImage(UploadedFile $file): string
     {
         $dir = public_path(self::IMAGE_DIR);
@@ -431,6 +504,19 @@ class ProductCatalogService
         }
 
         $path = public_path(ltrim($imageUrl, '/'));
+
+        if (is_file($path)) {
+            @unlink($path);
+        }
+    }
+
+    private function deleteLocalVideo(?string $videoUrl): void
+    {
+        if (! $videoUrl || ! str_starts_with($videoUrl, '/uploads/products/videos/')) {
+            return;
+        }
+
+        $path = public_path(ltrim($videoUrl, '/'));
 
         if (is_file($path)) {
             @unlink($path);

@@ -211,8 +211,12 @@ class ShopeeProductPublisher
             'item_id' => $itemIdInt,
             'item_name' => Str::limit(trim((string) $product->name), 120, ''),
             'description' => trim((string) ($product->description ?: $product->name)),
-            'weight' => self::DEFAULT_WEIGHT,
+            'weight' => $this->productWeight($product),
         ];
+
+        if (($gtin = trim((string) ($product->gtin_code ?? ''))) !== '') {
+            $itemPayload['gtin_code'] = $gtin;
+        }
 
         if ($models->isEmpty()) {
             $itemPayload['pre_order'] = $firstVariation
@@ -457,12 +461,8 @@ class ShopeeProductPublisher
             'item_name' => Str::limit(trim((string) $product->name), 120, ''),
             'description' => trim((string) ($product->description ?: $product->name)),
             'original_price' => $price,
-            'weight' => self::DEFAULT_WEIGHT,
-            'dimension' => [
-                'package_length' => 10,
-                'package_width' => 10,
-                'package_height' => 10,
-            ],
+            'weight' => $this->productWeight($product),
+            'dimension' => $this->productDimension($product),
             'logistic_info' => array_map(
                 fn (int $id) => ['logistic_id' => $id, 'enabled' => true],
                 self::DEFAULT_LOGISTICS,
@@ -473,6 +473,10 @@ class ShopeeProductPublisher
             'brand' => ['brand_id' => 0, 'original_brand_name' => 'No Brand'],
             'seller_stock' => [['location_id' => '', 'stock' => $stock]],
         ];
+
+        if (($gtin = trim((string) ($product->gtin_code ?? ''))) !== '') {
+            $payload['gtin_code'] = $gtin;
+        }
 
         if ($variations->count() <= 1) {
             $payload['pre_order'] = $this->preOrderPayload($variations->first() ?? new ProductVariation());
@@ -507,6 +511,25 @@ class ShopeeProductPublisher
         }
 
         return $payload;
+    }
+
+    private function productWeight(Product $product): float
+    {
+        $weight = $product->weight;
+
+        return $weight !== null && (float) $weight > 0 ? (float) $weight : self::DEFAULT_WEIGHT;
+    }
+
+    /**
+     * @return array{package_length: int, package_width: int, package_height: int}
+     */
+    private function productDimension(Product $product): array
+    {
+        return [
+            'package_length' => (int) ($product->package_length ?: 10),
+            'package_width' => (int) ($product->package_width ?: 10),
+            'package_height' => (int) ($product->package_height ?: 10),
+        ];
     }
 
     private function categoryId(Product $product): int
