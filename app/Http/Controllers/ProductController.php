@@ -323,6 +323,9 @@ class ProductController extends Controller
                     continue;
                 }
 
+                $previousStatus = $product->status;
+                $product->forceFill(['status' => Product::STATUS_ACTIVE])->save();
+
                 try {
                     if ($product->isLocal()) {
                         app(ShopeeProductPublisher::class)->publish($product);
@@ -339,6 +342,7 @@ class ProductController extends Controller
                     ]);
                     $published = true;
                 } catch (\Throwable $e) {
+                    $product->forceFill(['status' => $previousStatus])->save();
                     $channel->update(['status' => ProductChannel::STATUS_FAILED, 'error' => $e->getMessage()]);
                     $warnings[] = 'Gagal mengirim ke Shopee: '.$e->getMessage();
                 }
