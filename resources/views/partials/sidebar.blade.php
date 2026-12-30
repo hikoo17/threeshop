@@ -21,6 +21,7 @@
             ['label' => 'Pengaturan', 'icon' => 'settings', 'route' => 'settings.index', 'active' => request()->routeIs('settings.*'), 'keywords' => 'settings pengaturan profil'],
         ],
     ];
+@endphp
 @php
     $allMenuSearch = collect($groups)->flatten(1)->map(fn ($item) => strtolower($item['label'].' '.$item['route'].' '.($item['keywords'] ?? '')))->implode(' ');
 @endphp
