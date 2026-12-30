@@ -77,7 +77,7 @@
                         <input id="product-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Cari produk / SKU / kode" class="input pl-9">
                     </div>
                 </div>
-                <div class="lg:col-span-3">
+                <div class="lg:col-span-2">
                     <label for="product-shop" class="sr-only">Toko</label>
                     <select id="product-shop" name="shop" onchange="this.form.submit()" class="input">
                         <option value="all" @selected(! $selectedShop)>Semua Toko</option>
@@ -103,12 +103,16 @@
                         <option value="price_desc" @selected($filters['sort'] === 'price_desc')>Harga tertinggi</option>
                     </select>
                 </div>
-                <div class="flex items-center justify-end gap-1.5 lg:col-span-1">
+                <div class="flex items-center justify-end gap-1.5 lg:col-span-2">
                     @if ($filtered || $selectedShop)
                         <a href="{{ route('products.index') }}" class="btn btn-secondary btn-icon" title="Reset filter" aria-label="Reset filter">
                             <i data-lucide="rotate-ccw" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         </a>
                     @endif
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i data-lucide="filter" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        Terapkan filter
+                    </button>
                 </div>
             </form>
         </section>
