@@ -213,8 +213,13 @@ class ShopeeApiClient
 
         return $httpStatus === 429
             || str_contains($haystack, 'rate_limit')
+            || str_contains($haystack, 'ratelimit')
             || str_contains($haystack, 'too_many')
-            || str_contains($haystack, 'too many request');
+            || str_contains($haystack, 'too many request')
+            || str_contains($haystack, 'qps')
+            || str_contains($haystack, 'limitation')
+            || str_contains($haystack, 'too frequent')
+            || str_contains($haystack, 'frequency limit');
     }
 
     private function isTokenError(string $code, string $message): bool

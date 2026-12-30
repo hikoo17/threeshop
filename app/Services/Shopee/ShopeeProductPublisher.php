@@ -228,6 +228,7 @@ class ShopeeProductPublisher
             'item_name' => Str::limit(trim((string) $product->name), 120, ''),
             'description' => trim((string) ($product->description ?: $product->name)),
             'weight' => $this->productWeight($product),
+            'item_status' => $product->status === Product::STATUS_ACTIVE ? 'NORMAL' : 'UNLIST',
         ];
 
         if (($gtin = trim((string) ($product->gtin_code ?? ''))) !== '') {
