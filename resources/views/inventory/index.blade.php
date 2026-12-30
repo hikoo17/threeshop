@@ -208,7 +208,7 @@
                                     $indicator = ShopeeInventoryService::indicator($available, $threshold, $po);
                                     $tone = $indicatorTones[$indicator] ?? $indicatorTones[ShopeeInventoryService::INDICATOR_IN];
                                     $options = is_array($variation->options) ? $variation->options : [];
-                                    $variantLabel = $variation->name ?: ($variation->isUtama() ? 'Utama' : 'Varian');
+                                    $variantLabel = $variation->name ?: ($variation->isDefault() ? 'Utama' : 'Varian');
                                     $stockPayload = [
                                         'action' => route('inventory.stock.update', $variation->id),
                                         'product' => $product?->name ?? 'Produk',
@@ -237,7 +237,7 @@
                                     </td>
                                     <td>
                                         <p class="max-w-[170px] truncate text-xs font-medium text-ink-900">{{ $variantLabel }}</p>
-                                        @if ($variation->isUtama())
+                                        @if ($variation->isDefault())
                                             <p class="mt-0.5 text-[10px] text-ink-400">Tanpa variasi</p>
                                         @endif
                                         @if ($options !== [])

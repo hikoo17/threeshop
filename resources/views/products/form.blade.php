@@ -12,7 +12,7 @@
         if ($editing) {
             $initialVariants = $product->variations->map(fn ($variation) => [
                 'id' => (string) $variation->id,
-                'name' => $variation->isUtama() ? '' : (string) $variation->name,
+                'name' => $variation->isDefault() ? '' : (string) $variation->name,
                 'sku' => (string) ($variation->sku ?? ''),
                 'price' => (string) $variation->price,
                 'stock_available' => (string) $variation->stock_available,
