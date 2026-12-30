@@ -13,7 +13,7 @@
             ['label' => 'Orders', 'icon' => 'shopping-bag', 'route' => 'orders.index', 'active' => request()->routeIs('orders.*')],
             ['label' => 'Tracking', 'icon' => 'truck', 'route' => 'tracking.index', 'active' => request()->routeIs('tracking.*')],
             ['label' => 'Products', 'icon' => 'package', 'route' => 'products.index', 'active' => request()->routeIs('products.*')],
-            ['label' => 'Inventory', 'icon' => 'warehouse', 'route' => 'inventory.index', 'active' => request()->routeIs('inventory.*')],
+            ['label' => 'Stok', 'icon' => 'warehouse', 'route' => 'stock.index', 'active' => request()->routeIs('stock.*')],
             ['label' => 'Analytics', 'icon' => 'chart-column', 'route' => 'analytics.index', 'active' => request()->routeIs('analytics.*')],
         ],
         'Sistem' => [

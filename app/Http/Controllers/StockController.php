@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\ProductVariation;
+use App\Models\StockMovement;
+use App\Services\Product\StockService;
+use App\Support\StoreContext;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class StockController extends Controller
+{
+    public function __construct(
+        private readonly StoreContext $context,
+        private readonly StockService $stock,
+    ) {}
+
+    public function index(Request $request): View
+    {
+        $user = $request->user();
+        $shopIds = $this->context->productShopIds($request);
+
+        $filters = [
+            'q' => trim((string) $request->query('q', '')),
+            'tab' => in_array($request->query('tab'), ['masuk', 'keluar'], true) ? (string) $request->query('tab') : 'rekap',
+        ];
+
+        $variationQuery = ProductVariation::query()
+            ->with(['product:id,name,sku,image_url,currency,shop_id', 'shop:id,name,external_shop_id,is_mock,marketplace_id', 'shop.marketplace:id,code,name'])
+            ->whereHas('product', fn (Builder $q) => $q
+                ->where('user_id', $user->id)
+                ->when($shopIds !== [], fn (Builder $qq) => $qq->whereIn('shop_id', $shopIds), fn (Builder $qq) => $qq->whereRaw('1 = 0')));
+
+        if ($filters['q'] !== '') {
+            $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $filters['q']).'%';
+            $variationQuery->where(function (Builder $q) use ($like) {
+                $q->where('product_variations.name', 'like', $like)
+                    ->orWhere('product_variations.sku', 'like', $like)
+                    ->orWhereHas('product', fn (Builder $p) => $p
+                        ->where('name', 'like', $like)
+                        ->orWhere('sku', 'like', $like)
+                        ->orWhere('external_item_id', 'like', $like));
+            });
+        }
+
+        $allVariations = (clone $variationQuery)->orderBy('product_id')->orderBy('id')->get();
+        $variationIds = $allVariations->pluck('id')->all();
+
+        $movementsByVariation = StockMovement::query()
+            ->whereIn('variation_id', $variationIds)
+            ->get()
+            ->groupBy('variation_id');
+
+        $reportRows = $allVariations->map(function (ProductVariation $variation) use ($movementsByVariation) {
+            $movements = $movementsByVariation->get($variation->id, collect());
+            $incoming = $movements->where('type', StockMovement::TYPE_IN);
+            $outgoing = $movements->where('type', StockMovement::TYPE_OUT);
+
+            $stock = (int) $variation->stock_available;
+            $inQty = (int) $incoming->sum('quantity');
+            $outQty = (int) $outgoing->sum('quantity');
+            $hpp = (float) $variation->cost_price;
+            $price = (float) $variation->price;
+
+            $purchaseTotal = (float) $incoming->sum(fn (StockMovement $movement) => (float) ($movement->total_amount ?? ((float) $movement->unit_cost * $movement->quantity)));
+            $salesTotal = (float) $outgoing->sum(fn (StockMovement $movement) => (float) ($movement->total_amount ?? ((float) $movement->unit_price * $movement->quantity)));
+            $cogsTotal = (float) $outgoing->sum(fn (StockMovement $movement) => (float) ($movement->unit_cost ?? $hpp) * $movement->quantity);
+
+            return [
+                'variation' => $variation,
+                'product' => $variation->product,
+                'code' => $variation->sku ?: ($variation->product?->sku ?: $variation->product?->external_item_id ?: '—'),
+                'name' => $variation->product?->name ?? 'Produk',
+                'part' => $variation->isDefault() ? 'Default' : ($variation->name ?: 'Varian'),
+                'hpp' => $hpp,
+                'price' => $price,
+                'margin' => $price - $hpp,
+                'opening' => $stock - $inQty + $outQty,
+                'incoming' => $inQty,
+                'outgoing' => $outQty,
+                'ending' => $stock,
+                'purchase_total' => $purchaseTotal,
+                'sales_total' => $salesTotal,
+                'profit_total' => $salesTotal - $cogsTotal,
+            ];
+        });
+
+        $movementType = $filters['tab'] === 'masuk' ? StockMovement::TYPE_IN : ($filters['tab'] === 'keluar' ? StockMovement::TYPE_OUT : null);
+
+        $movements = null;
+        if ($movementType !== null) {
+            $movements = StockMovement::query()
+                ->with(['variation:id,name,sku,product_id', 'product:id,name,sku,external_item_id', 'shop:id,name'])
+                ->where('user_id', $user->id)
+                ->whereIn('variation_id', $variationIds)
+                ->where('type', $movementType)
+                ->orderByDesc('occurred_at')
+                ->orderByDesc('id')
+                ->paginate(50)
+                ->withQueryString();
+        }
+
+        $allMovementQuery = StockMovement::query()
+            ->where('user_id', $user->id)
+            ->whereIn('variation_id', $variationIds);
+
+        $summary = [
+            'total_stock' => $allVariations->sum('stock_available'),
+            'total_in' => (int) (clone $allMovementQuery)->where('type', StockMovement::TYPE_IN)->sum('quantity'),
+            'total_out' => (int) (clone $allMovementQuery)->where('type', StockMovement::TYPE_OUT)->sum('quantity'),
+            'total_value' => (float) $allVariations->sum(fn (ProductVariation $variation) => (float) $variation->stock_available * (float) $variation->cost_price),
+            'total_sales' => (float) (clone $allMovementQuery)->where('type', StockMovement::TYPE_OUT)->sum('total_amount'),
+            'total_purchase' => (float) (clone $allMovementQuery)->where('type', StockMovement::TYPE_IN)->sum('total_amount'),
+        ];
+
+        return view('stock.index', [
+            'reportRows' => $reportRows,
+            'movements' => $movements,
+            'stockVariations' => $allVariations,
+            'filters' => $filters,
+            'summary' => $summary,
+            'selectedShop' => $this->context->selectedShop($request),
+            'contextShops' => $this->context->productShops($request),
+            'shopIds' => $shopIds,
+        ]);
+    }
+
+    public function updateCost(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'variation_id' => ['required', 'integer'],
+            'cost_price' => ['required', 'numeric', 'min:0', 'max:999999999999'],
+        ]);
+
+        $variation = ProductVariation::query()
+            ->whereKey($validated['variation_id'])
+            ->whereHas('product', fn (Builder $q) => $q->where('user_id', $request->user()->id))
+            ->firstOrFail();
+
+        $variation->update(['cost_price' => round((float) $validated['cost_price'], 2)]);
+
+        return back()->with('success', 'HPP produk berhasil diperbarui.');
+    }
+
+    public function storeMovement(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'variation_id' => ['required', 'integer'],
+            'type' => ['required', Rule::in([StockMovement::TYPE_IN, StockMovement::TYPE_OUT])],
+            'quantity' => ['required', 'integer', 'min:1', 'max:100000000'],
+            'unit_cost' => ['nullable', 'numeric', 'min:0'],
+            'unit_price' => ['nullable', 'numeric', 'min:0'],
+            'reference_no' => ['nullable', 'string', 'max:191'],
+            'channel' => ['nullable', 'string', 'max:40'],
+            'note' => ['nullable', 'string', 'max:500'],
+            'occurred_at' => ['nullable', 'date'],
+        ]);
+
+        $userId = (int) $request->user()->id;
+
+        $variation = ProductVariation::query()
+            ->whereKey($validated['variation_id'])
+            ->whereHas('product', fn (Builder $q) => $q->where('user_id', $userId))
+            ->firstOrFail();
+
+        $this->stock->record($variation, $validated);
+
+        $label = $validated['type'] === StockMovement::TYPE_IN ? 'Barang masuk' : 'Barang keluar';
+
+        return back()->with('success', $label.' berhasil dicatat. Stok utama sudah diperbarui.');
+    }
+}

@@ -6,6 +6,7 @@ use App\Http\Requests\UpdateVariationStockRequest;
 use App\Models\ProductVariation;
 use App\Services\Product\ProductCatalogService;
 use App\Services\Shopee\ShopeeInventoryService;
+use App\Services\Shopee\ShopeeProductPublisher;
 use App\Support\StoreContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -74,6 +75,12 @@ class InventoryController extends Controller
             (int) $validated['stock_available'],
             (int) $validated['stock_po'],
         );
+
+        try {
+            app(ShopeeProductPublisher::class)->pushStock($variationModel->refresh()->product);
+        } catch (\Throwable) {
+            // Stok lokal tetap tersimpan walaupun Shopee sedang tidak dapat dihubungi.
+        }
 
         return back()->with('success', 'Stok berhasil diperbarui.');
     }

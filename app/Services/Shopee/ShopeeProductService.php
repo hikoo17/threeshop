@@ -460,6 +460,28 @@ class ShopeeProductService
         $variations = $entry['variations'] ?? [];
         $productValues = $entry['product'];
 
+        // Stok utama adalah sumber kebenaran: jangan menimpa stok varian
+        // yang sudah ada saat menarik data produk dari Shopee.
+        $existingProduct = Product::query()
+            ->where('shop_id', $shop->id)
+            ->where('external_item_id', $productValues['external_item_id'])
+            ->first();
+
+        if ($existingProduct) {
+            $existingStocks = ProductVariation::query()
+                ->where('product_id', $existingProduct->id)
+                ->pluck('stock_available', 'external_model_id')
+                ->all();
+
+            foreach ($variations as &$variation) {
+                $modelId = (string) $variation['external_model_id'];
+                if (array_key_exists($modelId, $existingStocks)) {
+                    $variation['stock_available'] = (int) $existingStocks[$modelId];
+                }
+            }
+            unset($variation);
+        }
+
         // Stok produk induk = jumlah stok varian aktual (tidak pernah dijumlahkan dengan stok varian lagi).
         $productValues['stock_available'] = array_sum(array_map(fn ($variation) => (int) $variation['stock_available'], $variations));
         $productValues['stock_reserved'] = array_sum(array_map(fn ($variation) => (int) $variation['stock_reserved'], $variations));

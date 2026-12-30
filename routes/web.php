@@ -16,6 +16,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\ShopController;
+use App\Http\Controllers\StockController;
 use App\Http\Controllers\ShopeePushController;
 use App\Http\Controllers\StoreContextController;
 use App\Http\Controllers\SyncController;
@@ -137,6 +138,11 @@ Route::middleware('auth')->group(function () {
     Route::put('/inventory/variations/{variation}/stock', [InventoryController::class, 'updateStock'])
         ->whereNumber('variation')
         ->name('inventory.stock.update');
+
+    // Stock - halaman stok utama dan laporan barang masuk/keluar
+    Route::get('/stock', [StockController::class, 'index'])->name('stock.index');
+    Route::post('/stock/movements', [StockController::class, 'storeMovement'])->name('stock.movements.store');
+    Route::put('/stock/cost', [StockController::class, 'updateCost'])->name('stock.cost.update');
 
     // Analytics penjualan
     Route::get('/analytics', AnalyticsController::class)->name('analytics.index');

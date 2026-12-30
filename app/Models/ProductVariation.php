@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ProductVariation extends Model
 {
@@ -14,6 +15,7 @@ class ProductVariation extends Model
         'name',
         'sku',
         'price',
+        'cost_price',
         'original_price',
         'stock_available',
         'stock_po',
@@ -31,6 +33,7 @@ class ProductVariation extends Model
     {
         return [
             'price' => 'decimal:2',
+            'cost_price' => 'decimal:2',
             'original_price' => 'decimal:2',
             'stock_available' => 'integer',
             'stock_po' => 'integer',
@@ -50,6 +53,11 @@ class ProductVariation extends Model
     public function shop(): BelongsTo
     {
         return $this->belongsTo(Shop::class);
+    }
+
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class, 'variation_id');
     }
 
     public function isDefault(): bool

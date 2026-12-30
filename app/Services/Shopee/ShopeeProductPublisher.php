@@ -348,6 +348,41 @@ class ShopeeProductPublisher
         ]);
     }
 
+    public function pushStock(Product $product): void
+    {
+        $product->loadMissing(['variations', 'shop.marketplace']);
+        $shop = $product->shop;
+        $itemId = trim((string) $product->external_item_id);
+
+        if (! $shop || ! $shop->supportsCommerceSync() || ! ctype_digit($itemId)) {
+            return;
+        }
+
+        $variations = $product->variations()->get();
+        $models = $variations
+            ->filter(fn (ProductVariation $variation) => ctype_digit((string) $variation->external_model_id) && (int) $variation->external_model_id > 0)
+            ->values();
+
+        if ($models->isEmpty()) {
+            $this->client->post($shop, self::PATH_UPDATE_STOCK, [], [
+                'item_id' => (int) $itemId,
+                'stock_list' => [[
+                    'seller_stock' => [['stock' => max(0, (int) $variations->sum('stock_available'))]],
+                ]],
+            ]);
+
+            return;
+        }
+
+        $this->client->post($shop, self::PATH_UPDATE_STOCK, [], [
+            'item_id' => (int) $itemId,
+            'stock_list' => $models->map(fn (ProductVariation $variation) => [
+                'model_id' => (int) $variation->external_model_id,
+                'seller_stock' => [['stock' => max(0, (int) $variation->stock_available)]],
+            ])->values()->all(),
+        ]);
+    }
+
     /**
      * @return array{is_pre_order: bool, days_to_ship?: int}
      */
