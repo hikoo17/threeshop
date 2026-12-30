@@ -147,7 +147,7 @@
                         <input type="hidden" name="shop_id" value="{{ $selectedShop?->id ?? 'all' }}">
                         <button type="submit" class="btn btn-secondary btn-sm">
                             <i data-lucide="refresh-cw" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                            Refresh dari Shopee
+                            Refresh
                         </button>
                     </form>
                 </div>
@@ -297,10 +297,6 @@
                 @endif
             @endif
         </section>
-
-        <p class="text-[11px] leading-relaxed text-ink-500">
-            Produk manual yang ditambahkan dari web tidak terpengaruh sinkronisasi Shopee. Stok PO tetap tersimpan saat sinkronisasi produk Shopee.
-        </p>
 
         {{-- Modal set stok PO --}}
         <div
