@@ -5,25 +5,28 @@
 
     $groups = [
         'Utama' => [
-            ['label' => 'Dashboard', 'icon' => 'layout-dashboard', 'route' => 'dashboard', 'active' => request()->routeIs('dashboard')],
-            ['label' => 'Toko Terhubung', 'icon' => 'store', 'route' => 'shops.index', 'active' => request()->routeIs('shops.*'), 'badge' => $attention],
-            ['label' => 'Koneksi Toko', 'icon' => 'plug-zap', 'route' => 'connections.index', 'active' => request()->routeIs('connections.*') || request()->routeIs('integrations.*') || request()->routeIs('mock.consent*')],
+            ['label' => 'Dashboard', 'icon' => 'layout-dashboard', 'route' => 'dashboard', 'active' => request()->routeIs('dashboard'), 'keywords' => 'ringkasan utama home'],
+            ['label' => 'Toko Terhubung', 'icon' => 'store', 'route' => 'shops.index', 'active' => request()->routeIs('shops.*'), 'badge' => $attention, 'keywords' => 'shops toko marketplace'],
+            ['label' => 'Koneksi Toko', 'icon' => 'plug-zap', 'route' => 'connections.index', 'active' => request()->routeIs('connections.*') || request()->routeIs('integrations.*') || request()->routeIs('mock.consent*'), 'keywords' => 'connections integrasi oauth'],
         ],
         'Operasional' => [
-            ['label' => 'Orders', 'icon' => 'shopping-bag', 'route' => 'orders.index', 'active' => request()->routeIs('orders.*')],
-            ['label' => 'Tracking', 'icon' => 'truck', 'route' => 'tracking.index', 'active' => request()->routeIs('tracking.*')],
-            ['label' => 'Products', 'icon' => 'package', 'route' => 'products.index', 'active' => request()->routeIs('products.*')],
-            ['label' => 'Inventory', 'icon' => 'warehouse', 'route' => 'inventory.index', 'active' => request()->routeIs('inventory.*')],
-            ['label' => 'Analytics', 'icon' => 'chart-column', 'route' => 'analytics.index', 'active' => request()->routeIs('analytics.*')],
+            ['label' => 'Orders', 'icon' => 'shopping-bag', 'route' => 'orders.index', 'active' => request()->routeIs('orders.*'), 'keywords' => 'pesanan order'],
+            ['label' => 'Tracking', 'icon' => 'truck', 'route' => 'tracking.index', 'active' => request()->routeIs('tracking.*'), 'keywords' => 'pelacakan pengiriman resi'],
+            ['label' => 'Products', 'icon' => 'package', 'route' => 'products.index', 'active' => request()->routeIs('products.*'), 'keywords' => 'produk katalog barang'],
+            ['label' => 'Inventory', 'icon' => 'warehouse', 'route' => 'inventory.index', 'active' => request()->routeIs('inventory.*'), 'keywords' => 'stok inventori gudang'],
+            ['label' => 'Analytics', 'icon' => 'chart-column', 'route' => 'analytics.index', 'active' => request()->routeIs('analytics.*'), 'keywords' => 'analitik laporan penjualan'],
         ],
         'Sistem' => [
-            ['label' => 'Riwayat Aktivitas', 'icon' => 'scroll-text', 'route' => 'logs.index', 'active' => request()->routeIs('logs.*')],
-            ['label' => 'Pengaturan', 'icon' => 'settings', 'route' => 'settings.index', 'active' => request()->routeIs('settings.*')],
+            ['label' => 'Riwayat Aktivitas', 'icon' => 'scroll-text', 'route' => 'logs.index', 'active' => request()->routeIs('logs.*'), 'keywords' => 'log logs aktivitas'],
+            ['label' => 'Pengaturan', 'icon' => 'settings', 'route' => 'settings.index', 'active' => request()->routeIs('settings.*'), 'keywords' => 'settings pengaturan profil'],
         ],
     ];
+@php
+    $allMenuSearch = collect($groups)->flatten(1)->map(fn ($item) => strtolower($item['label'].' '.$item['route'].' '.($item['keywords'] ?? '')))->implode(' ');
 @endphp
 
 <aside
+    x-data="{ query: '' }"
     class="fixed inset-y-0 left-0 z-50 flex w-[272px] -translate-x-full flex-col border-r border-ink-200/70 bg-white text-ink-900 shadow-card transition-transform duration-300 ease-out lg:translate-x-0"
     :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
     aria-label="Navigasi utama"
@@ -45,23 +48,47 @@
         </button>
     </div>
 
+    <div class="relative px-4 pb-4">
+        <div class="relative">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true"></i>
+            <input
+                type="search"
+                x-model.trim="query"
+                @keydown.escape="query = ''"
+                placeholder="Cari menu..."
+                aria-label="Cari menu"
+                class="input h-9 w-full pl-9 pr-8 text-xs"
+            >
+            <button type="button" x-show="query" x-cloak @click="query = ''" class="absolute inset-y-0 right-0 flex items-center px-2.5 text-ink-400 transition hover:text-ink-700" aria-label="Hapus pencarian">
+                <i data-lucide="x" class="h-3.5 w-3.5" aria-hidden="true"></i>
+            </button>
+        </div>
+    </div>
+
     <nav class="relative flex-1 overflow-y-auto px-4 pb-6 scrollbar-thin">
         @foreach ($groups as $groupLabel => $items)
-            <p class="nav-section">{{ $groupLabel }}</p>
-            <ul class="space-y-1">
-                @foreach ($items as $item)
-                    <li>
-                        <a href="{{ route($item['route']) }}" class="nav-link {{ $item['active'] ? 'nav-link-active' : '' }}" @if ($item['active']) aria-current="page" @endif>
-                            <i data-lucide="{{ $item['icon'] }}" class="h-[18px] w-[18px] shrink-0 {{ $item['active'] ? 'text-forest-600' : 'text-ink-400' }}" aria-hidden="true"></i>
-                            <span class="min-w-0 flex-1 truncate">{{ $item['label'] }}</span>
-                            @if (! empty($item['badge']))
-                                <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-red-500/90 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{{ $item['badge'] }}</span>
-                            @endif
-                        </a>
-                    </li>
-                @endforeach
-            </ul>
+            @php
+                $groupSearch = collect($items)->map(fn ($item) => strtolower($item['label'].' '.$item['route'].' '.($item['keywords'] ?? '')))->implode(' ');
+            @endphp
+            <div x-show="!query || '{{ addslashes($groupSearch) }}'.includes(query.toLowerCase())">
+                <p class="nav-section">{{ $groupLabel }}</p>
+                <ul class="space-y-1">
+                    @foreach ($items as $item)
+                        @php $itemSearch = strtolower($item['label'].' '.$item['route'].' '.($item['keywords'] ?? '')); @endphp
+                        <li x-show="!query || '{{ addslashes($itemSearch) }}'.includes(query.toLowerCase())">
+                            <a href="{{ route($item['route']) }}" class="nav-link {{ $item['active'] ? 'nav-link-active' : '' }}" @if ($item['active']) aria-current="page" @endif>
+                                <i data-lucide="{{ $item['icon'] }}" class="h-[18px] w-[18px] shrink-0 {{ $item['active'] ? 'text-forest-600' : 'text-ink-400' }}" aria-hidden="true"></i>
+                                <span class="min-w-0 flex-1 truncate">{{ $item['label'] }}</span>
+                                @if (! empty($item['badge']))
+                                    <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-red-500/90 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{{ $item['badge'] }}</span>
+                                @endif
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
         @endforeach
+        <p x-show="query && !'{{ addslashes($allMenuSearch) }}'.includes(query.toLowerCase())" x-cloak class="px-3 pt-4 text-xs text-ink-500">Menu tidak ditemukan.</p>
     </nav>
 
     <div class="relative border-t border-ink-200/70 p-4">
