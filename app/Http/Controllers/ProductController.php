@@ -269,7 +269,7 @@ class ProductController extends Controller
     }
 
     /**
-     * @return list<array{code:string,label:string,shop_id:?int,shop_name:?string,available:bool}>
+     * @return list<array{code:string,label:string,shops:list<array{id:int,name:string}>}>
      */
     private function channelOptions(int $userId): array
     {
@@ -279,19 +279,19 @@ class ProductController extends Controller
             ->where('status', '!=', Shop::STATUS_DISCONNECTED)
             ->with('marketplace:id,code,name')
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->groupBy(fn (Shop $shop) => $shop->marketplace?->code);
 
         $options = [];
 
         foreach (['shopee' => 'Shopee', 'tiktok' => 'TikTok Shop', 'lazada' => 'Lazada'] as $code => $label) {
-            $shop = $shops->first(fn (Shop $shop) => $shop->marketplace?->code === $code);
-
             $options[] = [
                 'code' => $code,
                 'label' => $label,
-                'shop_id' => $shop?->id,
-                'shop_name' => $shop?->name,
-                'available' => $shop !== null,
+                'shops' => $shops->get($code, collect())
+                    ->map(fn (Shop $shop) => ['id' => $shop->id, 'name' => $shop->name])
+                    ->values()
+                    ->all(),
             ];
         }
 
@@ -311,8 +311,8 @@ class ProductController extends Controller
         foreach ($shops as $shop) {
             $code = $shop->marketplace?->code ?: 'unknown';
             $channel = ProductChannel::query()->updateOrCreate(
-                ['product_id' => $product->id, 'channel_code' => $code],
-                ['marketplace_id' => $shop->marketplace_id, 'shop_id' => $shop->id, 'status' => ProductChannel::STATUS_PENDING, 'error' => null],
+                ['product_id' => $product->id, 'shop_id' => $shop->id],
+                ['marketplace_id' => $shop->marketplace_id, 'channel_code' => $code, 'status' => ProductChannel::STATUS_PENDING, 'error' => null],
             );
 
             if ($code === 'shopee') {

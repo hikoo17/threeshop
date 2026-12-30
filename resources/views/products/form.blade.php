@@ -39,6 +39,15 @@
         'po_note' => (string) ($variant['po_note'] ?? ''),
         'image_url' => (string) ($variant['image_url'] ?? ''),
     ], array_values($initialVariants));
+    $selectedChannelIds = array_values(array_filter(array_map('intval', (array) old('channels', $selectedChannels ?? []))));
+    $selectedPlatformCodes = [];
+
+    foreach (($channelOptions ?? []) as $channelOption) {
+        $platformShopIds = array_column($channelOption['shops'] ?? [], 'id');
+        if (array_intersect($platformShopIds, $selectedChannelIds)) {
+            $selectedPlatformCodes[] = $channelOption['code'];
+        }
+    }
 @endphp
 
 @section('content')
@@ -62,6 +71,7 @@
                 class="space-y-5"
                 x-data="{
                     variants: {!! \Illuminate\Support\Js::from($initialVariants) !!}.map((variant, index) => ({ ...variant, key: 'v' + index, imagePreview: variant.image_url || '' })),
+                    platforms: { shopee: {{ in_array('shopee', $selectedPlatformCodes, true) ? 'true' : 'false' }}, tiktok: {{ in_array('tiktok', $selectedPlatformCodes, true) ? 'true' : 'false' }}, lazada: {{ in_array('lazada', $selectedPlatformCodes, true) ? 'true' : 'false' }} },
                     existingImages: {!! \Illuminate\Support\Js::from($existingImages) !!},
                     removedExisting: [],
                     removeImage: {{ old('remove_image') ? 'true' : 'false' }},
@@ -414,16 +424,23 @@
                                     <label class="label">Upload ke Ecommerce</label>
                                     <div class="space-y-2">
                                         @foreach ($channelOptions as $channel)
-                                            @php
-                                                $checked = in_array($channel['shop_id'], array_map('intval', (array) old('channels', $selectedChannels ?? [])), true);
-                                            @endphp
-                                            <label class="flex items-center gap-2.5 rounded-xl border border-ink-200/80 bg-white px-3 py-2.5 {{ $channel['available'] ? 'cursor-pointer hover:border-forest-300' : 'cursor-not-allowed opacity-60' }}">
-                                                <input type="checkbox" name="channels[]" value="{{ $channel['shop_id'] }}" @checked($channel['available'] && $checked) @disabled(! $channel['available']) class="checkbox">
-                                                <span class="min-w-0">
-                                                    <span class="block text-xs font-semibold text-ink-900">{{ $channel['label'] }}</span>
-                                                    <span class="block text-[11px] text-ink-500">{{ $channel['available'] ? $channel['shop_name'] : 'Belum terhubung' }}</span>
-                                                </span>
-                                            </label>
+                                            <div class="rounded-xl border border-ink-200/80 bg-white p-3">
+                                                <label class="flex items-center gap-2.5">
+                                                    <input type="checkbox" x-model="platforms.{{ $channel['code'] }}" class="checkbox">
+                                                    <span class="text-xs font-semibold text-ink-900">{{ $channel['label'] }}</span>
+                                                    <span class="text-[11px] text-ink-400">({{ count($channel['shops']) }} toko)</span>
+                                                </label>
+                                                <div x-show="platforms.{{ $channel['code'] }}" x-cloak class="mt-2 space-y-1.5 border-t border-ink-100 pt-2">
+                                                    @forelse ($channel['shops'] as $shopOption)
+                                                        <label class="flex items-center gap-2 text-[11px] text-ink-700">
+                                                            <input type="checkbox" name="channels[]" value="{{ $shopOption['id'] }}" @checked(in_array($shopOption['id'], $selectedChannelIds, true)) class="checkbox">
+                                                            {{ $shopOption['name'] }}
+                                                        </label>
+                                                    @empty
+                                                        <p class="text-[11px] text-ink-500">Belum ada toko {{ $channel['label'] }} yang terhubung.</p>
+                                                    @endforelse
+                                                </div>
+                                            </div>
                                         @endforeach
                                     </div>
                                     <input type="hidden" name="shop_id" value="{{ old('shop_id', $defaultShopId) }}">
