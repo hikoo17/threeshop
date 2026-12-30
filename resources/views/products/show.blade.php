@@ -53,9 +53,9 @@
                 Kembali ke Products
             </a>
             <div class="flex flex-wrap items-center gap-2">
-                <a href="{{ route('inventory.index', ['q' => $product->external_item_id]) }}" class="btn btn-secondary btn-sm">
+                <a href="{{ route('stock.index', ['movement' => 'in', 'variation' => $product->variations->first()?->id]) }}" class="btn btn-secondary btn-sm">
                     <i data-lucide="warehouse" class="h-4 w-4" aria-hidden="true"></i>
-                    Lihat di Inventory
+                    Tambah Stok
                 </a>
                 @if ($product->isLocal() && $product->shop?->marketplace?->code === 'shopee')
                     <form method="POST" action="{{ route('products.publish', $product->id) }}" class="inline">

@@ -49,6 +49,10 @@ class StockController extends Controller
         }
 
         $allVariations = (clone $variationQuery)->orderBy('product_id')->orderBy('id')->get();
+        $variationOptions = $allVariations->map(fn ($variation) => [
+            'id' => $variation->id,
+            'label' => ($variation->product?->name ?? 'Produk') . ' — ' . ($variation->isDefault() ? 'Default' : ($variation->name ?: 'Varian')) . ' (stok ' . $variation->stock_available . ')',
+        ])->values();
         $variationIds = $allVariations->pluck('id')->all();
 
         $movementsByVariation = StockMovement::query()
@@ -120,8 +124,14 @@ class StockController extends Controller
             'total_purchase' => (float) (clone $allMovementQuery)->where('type', StockMovement::TYPE_IN)->sum('total_amount'),
         ];
 
+        $initialVariationId = (int) $request->query('variation', $variationOptions->first()['id'] ?? 0);
+        $initialMovement = in_array($request->query('movement'), [StockMovement::TYPE_IN, StockMovement::TYPE_OUT], true) ? (string) $request->query('movement') : '';
+
         return view('stock.index', [
             'reportRows' => $reportRows,
+            'variationOptions' => $variationOptions,
+            'initialVariationId' => $initialVariationId,
+            'initialMovement' => $initialMovement,
             'movements' => $movements,
             'stockVariations' => $allVariations,
             'filters' => $filters,

@@ -6,21 +6,17 @@
 @php
     $fmt = fn ($value) => 'Rp' . number_format((float) $value, 0, ',', '.');
     $num = fn ($value) => number_format((int) $value, 0, ',', '.');
-    $variationOptions = $stockVariations->map(fn ($variation) => [
-        'id' => $variation->id,
-        'label' => ($variation->product?->name ?? 'Produk') . ' — ' . ($variation->isDefault() ? 'Default' : ($variation->name ?: 'Varian')) . ' (stok ' . $variation->stock_available . ')',
-    ])->values();
 @endphp
 
 @section('content')
     <div
         class="space-y-5"
         x-data="{
-            modalOpen: false,
+            modalOpen: {{ $initialMovement !== '' ? 'true' : 'false' }},
             costModal: false,
             poModal: false,
-            movementType: 'in',
-            variationId: '{{ $variationOptions->first()['id'] ?? '' }}',
+            movementType: '{{ $initialMovement ?: 'in' }}',
+            variationId: '{{ $initialVariationId ?: ($variationOptions->first()['id'] ?? '') }}',
             costVariationId: '{{ $variationOptions->first()['id'] ?? '' }}',
             poVariationId: '{{ $variationOptions->first()['id'] ?? '' }}',
             openPo() {
@@ -31,7 +27,7 @@
             },
             openMovement(type) {
                 this.movementType = type;
-                this.variationId = '{{ $variationOptions->first()['id'] ?? '' }}';
+                this.variationId = '{{ $initialVariationId ?: ($variationOptions->first()['id'] ?? '') }}';
                 this.modalOpen = true;
             },
         }"
