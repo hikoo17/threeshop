@@ -121,7 +121,7 @@
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
                 @foreach ($orderTiles as $tile)
                     @php [$toneClass, $borderClass] = $toneMap[$tile['tone']] ?? $toneMap['blue']; @endphp
-                    <a href="{{ $tile['link'] }}" class="card group relative overflow-hidden rounded-2xl border p-4 transition duration-200 hover:-translate-y-0.5 hover:!border-forest-300 hover:shadow-pop {{ ! empty($tile['priority']) ? 'ring-1 ring-inset '.$borderClass : '' }}" title="{{ $tile['label'] }}">
+                    <a href="{{ $tile['link'] }}" class="card group relative overflow-hidden p-4 transition duration-200 hover:-translate-y-0.5 hover:border-forest-300 hover:shadow-pop" title="{{ $tile['label'] }}">
                         <div class="flex items-start justify-between gap-2">
                             <p class="text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-500">{{ $tile['label'] }}</p>
                             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset {{ $toneClass }}">
