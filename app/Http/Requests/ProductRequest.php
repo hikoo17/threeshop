@@ -76,6 +76,8 @@ abstract class ProductRequest extends FormRequest
             'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'video' => ['nullable', 'file', 'mimes:mp4,mov,webm', 'max:30720'],
             'remove_video' => ['nullable', 'boolean'],
+            'remove_images' => ['nullable', 'array', 'max:9'],
+            'remove_images.*' => ['string'],
             'original_price' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
             'status' => ['required', Rule::in([Product::STATUS_ACTIVE, Product::STATUS_INACTIVE])],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],

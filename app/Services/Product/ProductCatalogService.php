@@ -194,6 +194,11 @@ class ProductCatalogService
                 array_shift($gallery);
             }
 
+            $removeImages = array_values(array_filter(array_map('strval', (array) ($data['remove_images'] ?? []))));
+            if ($removeImages !== []) {
+                $gallery = array_values(array_diff($gallery, $removeImages));
+            }
+
             if ($coverImage !== null) {
                 array_unshift($gallery, $coverImage);
             }
@@ -239,6 +244,12 @@ class ProductCatalogService
 
         if (! empty($data['remove_image']) && $oldImage !== null) {
             $this->deleteLocalImage($oldImage);
+        }
+
+        foreach ((array) ($data['remove_images'] ?? []) as $removedImage) {
+            if (is_string($removedImage)) {
+                $this->deleteLocalImage($removedImage);
+            }
         }
 
         if (($oldVideo !== null) && (! empty($data['remove_video']) || $newVideo !== null)) {

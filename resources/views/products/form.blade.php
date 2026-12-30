@@ -62,7 +62,8 @@
                 class="space-y-5"
                 x-data="{
                     variants: {!! \Illuminate\Support\Js::from($initialVariants) !!}.map((variant, index) => ({ ...variant, key: 'v' + index, imagePreview: variant.image_url || '' })),
-                    existingImagesCount: {{ count($existingImages) }},
+                    existingImages: {!! \Illuminate\Support\Js::from($existingImages) !!},
+                    removedExisting: [],
                     removeImage: {{ old('remove_image') ? 'true' : 'false' }},
                     coverPreview: '',
                     galleryFiles: [],
@@ -70,7 +71,14 @@
                     galleryError: '',
                     videoPreview: '',
                     get existingUsableCount() {
-                        return this.removeImage ? Math.max(0, this.existingImagesCount - 1) : this.existingImagesCount;
+                        return Math.max(0, this.existingImages.length - (this.removeImage ? 1 : 0) - this.removedExisting.length);
+                    },
+                    toggleExisting(url) {
+                        if (this.removedExisting.includes(url)) {
+                            this.removedExisting = this.removedExisting.filter(item => item !== url);
+                        } else {
+                            this.removedExisting.push(url);
+                        }
                     },
                     get photoCount() {
                         return this.existingUsableCount + (this.coverPreview ? 1 : 0) + this.galleryFiles.length;
@@ -210,12 +218,16 @@
                                     @if ($editing && count($existingImages) > 1)
                                         <div class="mb-2.5 flex flex-wrap gap-2">
                                             @foreach (array_slice($existingImages, 1) as $img)
-                                                <div class="relative">
+                                                <div class="relative" x-show="!removedExisting.includes(@js($img))">
                                                     <img src="{{ $img }}" alt="{{ $product->name }}" class="h-12 w-12 rounded-lg border border-ink-100 bg-ink-50 object-cover" referrerpolicy="no-referrer">
                                                     <span class="absolute left-1 top-1 rounded bg-ink-900/80 px-1 py-0.5 text-[8px] font-semibold text-white">{{ $loop->iteration + 1 }}/9</span>
+                                                    <button type="button" class="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white shadow-sm" @click="toggleExisting(@js($img))" aria-label="Hapus foto">&times;</button>
                                                 </div>
                                             @endforeach
                                         </div>
+                                        <template x-for="(url, index) in removedExisting" :key="index">
+                                            <input type="hidden" name="remove_images[]" :value="url">
+                                        </template>
                                     @endif
 
                                     <template x-if="galleryPreviews.length > 0">
