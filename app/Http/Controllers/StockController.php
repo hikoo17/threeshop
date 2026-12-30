@@ -28,6 +28,7 @@ class StockController extends Controller
         $filters = [
             'q' => trim((string) $request->query('q', '')),
             'tab' => in_array($request->query('tab'), ['masuk', 'keluar'], true) ? (string) $request->query('tab') : 'rekap',
+            'status' => in_array($request->query('status'), ['active', 'inactive'], true) ? (string) $request->query('status') : '',
         ];
 
         $variationQuery = ProductVariation::query()
@@ -135,6 +136,7 @@ class StockController extends Controller
             'movements' => $movements,
             'stockVariations' => $allVariations,
             'filters' => $filters,
+            'filtered' => $filters['q'] !== '' || $filters['status'] !== '' || $filters['tab'] !== 'rekap',
             'summary' => $summary,
             'selectedShop' => $this->context->selectedShop($request),
             'contextShops' => $this->context->productShops($request),

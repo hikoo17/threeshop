@@ -96,46 +96,60 @@
         <section class="card px-4 py-3">
             <form method="GET" action="{{ route('stock.index') }}" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-12 lg:items-center">
                 <input type="hidden" name="tab" value="{{ $filters['tab'] }}">
-                <div class="lg:col-span-5">
+                <div class="lg:col-span-4">
                     <label for="stock-search" class="sr-only">Cari produk / SKU / kode</label>
                     <div class="relative">
                         <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true"></i>
                         <input id="stock-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Cari produk / SKU / kode" class="input pl-9">
                     </div>
                 </div>
-                <nav class="flex flex-wrap items-center gap-1.5 lg:col-span-5" aria-label="Tab laporan stok">
-                    <a href="{{ route('stock.index', array_filter(['q' => $filters['q'] ?: null])) }}"
-                       @if ($filters['tab'] === 'rekap') aria-current="page" @endif
-                       class="btn btn-sm {{ $filters['tab'] === 'rekap' ? 'btn-primary' : 'btn-secondary' }}">
-                        <i data-lucide="table-2" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                        Rekap Stok
-                    </a>
-                    <a href="{{ route('stock.index', array_filter(['tab' => 'masuk', 'q' => $filters['q'] ?: null])) }}"
-                       @if ($filters['tab'] === 'masuk') aria-current="page" @endif
-                       class="btn btn-sm {{ $filters['tab'] === 'masuk' ? 'btn-primary' : 'btn-secondary' }}">
-                        <i data-lucide="arrow-down-to-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                        Barang Masuk
-                    </a>
-                    <a href="{{ route('stock.index', array_filter(['tab' => 'keluar', 'q' => $filters['q'] ?: null])) }}"
-                       @if ($filters['tab'] === 'keluar') aria-current="page" @endif
-                       class="btn btn-sm {{ $filters['tab'] === 'keluar' ? 'btn-primary' : 'btn-secondary' }}">
-                        <i data-lucide="arrow-up-from-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                        Barang Keluar
-                    </a>
-                </nav>
-                <div class="flex items-center justify-end gap-1.5 lg:col-span-2">
-                    @if ($filtered)
+                <div class="lg:col-span-3">
+                    <label for="stock-shop" class="sr-only">Toko</label>
+                    <select id="stock-shop" name="shop" onchange="this.form.submit()" class="input">
+                        <option value="all" @selected(! $selectedShop)>Semua Toko</option>
+                        @foreach ($contextShops as $ctxShop)
+                            <option value="{{ $ctxShop->id }}" @selected($selectedShop?->id === $ctxShop->id)>{{ $ctxShop->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="lg:col-span-2">
+                    <label for="stock-status" class="sr-only">Status produk</label>
+                    <select id="stock-status" name="status" onchange="this.form.submit()" class="input">
+                        <option value="">Semua Status</option>
+                        <option value="active" @selected($filters['status'] === 'active')>Aktif</option>
+                        <option value="inactive" @selected($filters['status'] === 'inactive')>Nonaktif</option>
+                    </select>
+                </div>
+                <div class="flex items-center justify-end gap-1.5 lg:col-span-3">
+                    @if ($filtered || $selectedShop)
                         <a href="{{ route('stock.index', ['tab' => $filters['tab']]) }}" class="btn btn-secondary btn-icon" title="Reset filter" aria-label="Reset filter">
                             <i data-lucide="rotate-ccw" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         </a>
                     @endif
-                    <button type="submit" class="btn btn-primary btn-sm">
-                        <i data-lucide="filter" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                        Terapkan filter
-                    </button>
                 </div>
             </form>
         </section>
+
+        <nav class="flex flex-wrap items-center gap-1.5" aria-label="Tab laporan stok">
+            <a href="{{ route('stock.index', array_filter(['q' => $filters['q'] ?: null, 'status' => $filters['status'] ?: null])) }}"
+               @if ($filters['tab'] === 'rekap') aria-current="page" @endif
+               class="btn btn-sm {{ $filters['tab'] === 'rekap' ? 'btn-primary' : 'btn-secondary' }}">
+                <i data-lucide="table-2" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                Rekap Stok
+            </a>
+            <a href="{{ route('stock.index', array_filter(['tab' => 'masuk', 'q' => $filters['q'] ?: null, 'status' => $filters['status'] ?: null])) }}"
+               @if ($filters['tab'] === 'masuk') aria-current="page" @endif
+               class="btn btn-sm {{ $filters['tab'] === 'masuk' ? 'btn-primary' : 'btn-secondary' }}">
+                <i data-lucide="arrow-down-to-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                Barang Masuk
+            </a>
+            <a href="{{ route('stock.index', array_filter(['tab' => 'keluar', 'q' => $filters['q'] ?: null, 'status' => $filters['status'] ?: null])) }}"
+               @if ($filters['tab'] === 'keluar') aria-current="page" @endif
+               class="btn btn-sm {{ $filters['tab'] === 'keluar' ? 'btn-primary' : 'btn-secondary' }}">
+                <i data-lucide="arrow-up-from-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                Barang Keluar
+            </a>
+        </nav>
 
         {{-- Tabel stok --}}
         @if ($filters['tab'] === 'rekap')
@@ -144,7 +158,7 @@
                     <div>
                         <h2 class="section-title">Laporan Rekap Stok</h2>
                         <p class="section-subtitle">
-                            Stok utama menjadi sumber stok yang dikirim ke Shopee &middot; {{ $num($reportRows->count()) }} varian ditemukan
+                            Laporan persediaan dan mutasi stok &middot; {{ $num($reportRows->count()) }} varian ditemukan
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
