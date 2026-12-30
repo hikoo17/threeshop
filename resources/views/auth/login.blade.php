@@ -4,12 +4,7 @@
 
 @section('content')
     <div class="text-center">
-        <div class="inline-flex items-center gap-1.5 rounded-full border border-forest-200/80 bg-forest-50/80 px-3 py-1 text-[11px] font-semibold text-forest-700">
-            <span class="h-1.5 w-1.5 rounded-full bg-forest-500" aria-hidden="true"></span>
-            Shopee &amp; TikTok Shop
-        </div>
-
-        <h1 class="mt-3.5 text-[24px] font-extrabold leading-tight tracking-tight text-ink-900 sm:text-[26px]">
+        <h1 class="text-[24px] font-extrabold leading-tight tracking-tight text-ink-900 sm:text-[26px]">
             Masuk ke akun Anda
         </h1>
         <p class="mt-1.5 text-sm leading-relaxed text-ink-500">
