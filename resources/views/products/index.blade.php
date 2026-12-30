@@ -80,7 +80,7 @@
                 <div class="lg:col-span-3">
                     <label for="product-shop" class="sr-only">Toko</label>
                     <select id="product-shop" name="shop" onchange="this.form.submit()" class="input">
-                        <option value="all" @selected(! $selectedShop)>Semua Toko Shopee</option>
+                        <option value="all" @selected(! $selectedShop)>Semua Toko</option>
                         @foreach ($contextShops as $ctxShop)
                             <option value="{{ $ctxShop->id }}" @selected($selectedShop?->id === $ctxShop->id)>{{ $ctxShop->name }}</option>
                         @endforeach
@@ -119,7 +119,7 @@
                 <div>
                     <h2 class="section-title">Daftar Produk</h2>
                     <p class="section-subtitle">
-                        @if ($selectedShop) Toko <span class="font-semibold text-ink-700">{{ $selectedShop->name }}</span> &middot; @else Semua toko Shopee nyata &middot; @endif
+                        @if ($selectedShop) Toko <span class="font-semibold text-ink-700">{{ $selectedShop->name }}</span> &middot; @else Semua Toko &middot; @endif
                         {{ $fmtCount($products->total()) }} produk ditemukan
                     </p>
                 </div>
