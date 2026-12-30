@@ -6,7 +6,6 @@ use App\Http\Controllers\Api\IntegrationController as ApiIntegrationController;
 use App\Http\Controllers\Api\ShopController as ApiShopController;
 use App\Http\Controllers\Api\SyncController as ApiSyncController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
-use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\ConnectionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IntegrationOAuthController;
@@ -49,11 +48,6 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])
         ->middleware('throttle:login')
         ->name('login.store');
-
-    Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
-    Route::post('/register', [RegisteredUserController::class, 'store'])
-        ->middleware('throttle:login')
-        ->name('register.store');
 });
 
 /*

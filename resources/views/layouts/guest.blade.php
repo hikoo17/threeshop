@@ -16,8 +16,8 @@
     <div class="pointer-events-none fixed -bottom-28 -left-20 h-96 w-96 rounded-full bg-zest-200/30 blur-3xl" aria-hidden="true"></div>
 
     <main class="relative flex min-h-screen flex-col items-center justify-center px-4 py-10 sm:px-6">
-        <div class="w-full max-w-[440px] rounded-2xl border border-ink-200/80 bg-white p-6 shadow-sm sm:p-8">
-            <div class="mb-7 flex justify-center">
+        <div class="w-full max-w-[380px] rounded-2xl border border-forest-100 bg-white p-5 shadow-card sm:p-6">
+            <div class="mb-5 flex justify-center">
                 <a href="{{ url('/') }}" class="inline-flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-400">
                     <img src="{{ asset('images/tutax-logo.png') }}" alt="Tutax" class="h-10 w-auto object-contain">
                     <span class="leading-none">

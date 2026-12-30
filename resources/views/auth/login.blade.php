@@ -4,15 +4,15 @@
 
 @section('content')
     <div class="text-center">
-        <h1 class="text-[24px] font-extrabold leading-tight tracking-tight text-ink-900 sm:text-[26px]">
-            Masuk ke akun Anda
+        <h1 class="text-lg font-extrabold leading-tight tracking-tight text-ink-900 sm:text-xl">
+            Selamat datang kembali
         </h1>
-        <p class="mt-1.5 text-sm leading-relaxed text-ink-500">
-            Kelola semua toko dari satu dashboard terpusat.
+        <p class="mt-1 text-[13px] leading-relaxed text-ink-500">
+            Masuk untuk melanjutkan ke dashboard.
         </p>
     </div>
 
-    <form method="POST" action="{{ route('login.store') }}" class="mt-6 space-y-4" novalidate>
+    <form method="POST" action="{{ route('login.store') }}" class="mt-5 space-y-3.5" novalidate>
         @csrf
 
         <div>
@@ -30,7 +30,7 @@
                     autofocus
                     autocomplete="username"
                     placeholder="nama@perusahaan.com"
-                    class="input h-11 pl-10 @error('email') input-error @enderror"
+                    class="input h-10 pl-10 @error('email') input-error @enderror"
                 >
             </div>
             @error('email')
@@ -62,7 +62,7 @@
                     required
                     autocomplete="current-password"
                     placeholder="Masukkan password Anda"
-                    class="input h-11 pl-10 pr-11 @error('password') input-error @enderror"
+                    class="input h-10 pl-10 pr-11 @error('password') input-error @enderror"
                 >
                 <button
                     type="button"
@@ -90,16 +90,9 @@
             </label>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-lg mt-2 w-full justify-center gap-2">
+        <button type="submit" class="btn btn-primary mt-1 w-full justify-center gap-2">
             <span class="btn-label">Masuk ke Dashboard</span>
             <i data-lucide="arrow-right" class="h-4 w-4" aria-hidden="true"></i>
         </button>
     </form>
-
-    <div class="mt-6 border-t border-ink-100 pt-5 text-center">
-        <p class="text-sm text-ink-500">
-            Belum punya akun?
-            <a href="{{ route('register') }}" class="link font-semibold">Daftar gratis</a>
-        </p>
-    </div>
 @endsection
