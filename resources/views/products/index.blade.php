@@ -43,7 +43,7 @@
         @endif
 
         {{-- Ringkasan --}}
-        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan produk">
+        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Ringkasan produk">
             <div class="card flex items-center gap-4 p-4 sm:p-5">
                 <span class="icon-tile bg-forest-50 text-forest-700 ring-1 ring-inset ring-forest-600/10"><i data-lucide="package" class="h-5 w-5" aria-hidden="true"></i></span>
                 <div>
@@ -65,14 +65,6 @@
                     <p class="mt-0.5 text-2xl font-extrabold tracking-tight text-ink-700">{{ $fmtCount($counts['inactive']) }}</p>
                 </div>
             </div>
-            <a href="{{ route('inventory.index') }}" class="card flex items-center gap-4 p-4 transition hover:border-forest-300 hover:shadow-pop sm:p-5">
-                <span class="icon-tile bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/10"><i data-lucide="warehouse" class="h-5 w-5" aria-hidden="true"></i></span>
-                <div class="min-w-0">
-                    <p class="eyebrow">Total Stok</p>
-                    <p class="mt-0.5 text-sm font-bold text-ink-900">Asli {{ $fmtCount($counts['stock']) }} &middot; PO {{ $fmtCount($counts['stock_po']) }}</p>
-                    <p class="mt-0.5 text-[11px] font-semibold text-forest-700">Lihat Inventory &rarr;</p>
-                </div>
-            </a>
         </section>
 
         {{-- Filter --}}
@@ -108,7 +100,6 @@
                         <option value="name_asc" @selected($filters['sort'] === 'name_asc')>Nama A-Z</option>
                         <option value="updated_desc" @selected($filters['sort'] === 'updated_desc')>Terakhir diubah</option>
                         <option value="newest" @selected($filters['sort'] === 'newest')>Terbaru dibuat</option>
-                        <option value="stock_asc" @selected($filters['sort'] === 'stock_asc')>Stok asli terendah</option>
                         <option value="price_desc" @selected($filters['sort'] === 'price_desc')>Harga tertinggi</option>
                     </select>
                 </div>
@@ -179,8 +170,6 @@
                                 <th scope="col">SKU</th>
                                 <th scope="col">Toko</th>
                                 <th scope="col" class="text-right">Harga</th>
-                                <th scope="col" class="text-right">Stok Asli</th>
-                                <th scope="col" class="text-right">Stok PO</th>
                                 <th scope="col">Status</th>
                                 <th scope="col" class="text-right">Aksi</th>
                             </tr>
@@ -237,43 +226,11 @@
                                             <p class="mt-0.5 text-[10px] text-ink-400">harga mulai</p>
                                         @endif
                                     </td>
-                                    <td class="text-right">
-                                        <span class="text-sm font-bold {{ $product->stock_available <= 0 ? 'text-ink-400' : ($state ? 'text-amber-700' : 'text-ink-900') }}">{{ $fmtCount($product->stock_available) }}</span>
-                                        @if ($state)
-                                            <p class="mt-0.5 text-[10px] font-semibold {{ $state['class'] }}">{{ $state['label'] }}</p>
-                                        @endif
-                                    </td>
-                                    <td class="text-right">
-                                        @if ($product->is_po)
-                                            <span class="text-sm font-bold {{ $product->stock_po > 0 ? 'text-sky-700' : 'text-ink-300' }}">{{ $fmtCount($product->stock_po) }}</span>
-                                            <p class="mt-0.5 text-[10px] font-semibold text-sky-600">P.O. {{ $product->poEstimateDays() }} hari</p>
-                                        @else
-                                            <span class="text-xs text-ink-300">—</span>
-                                        @endif
-                                    </td>
                                     <td>
                                         <x-ui.badge :tone="$product->isActive() ? 'success' : 'neutral'" dot>{{ $product->statusLabel() }}</x-ui.badge>
                                     </td>
                                     <td class="text-right">
                                         <div class="flex items-center justify-end gap-1">
-                                            <button
-                                                type="button"
-                                                class="btn btn-secondary btn-sm"
-                                                title="Atur stok PO produk ini"
-                                                @click="openPo({{ \Illuminate\Support\Js::from([
-                                                    'action' => route('products.po.update', $product->id),
-                                                    'product' => $product->name,
-                                                    'variants' => $product->variations->map(fn ($variation) => [
-                                                        'id' => $variation->id,
-                                                        'label' => $variation->isDefault() ? 'Default' : ($variation->name ?: 'Varian'),
-                                                        'available' => (int) $variation->stock_available,
-                                                        'stock_po' => (int) $variation->stock_po,
-                                                    ])->values()->all(),
-                                                ]) }})"
-                                            >
-                                                <i data-lucide="clock" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                                                Set P.O
-                                            </button>
                                             <a href="{{ route('products.show', $product->id) }}" class="btn btn-secondary btn-sm">Detail</a>
                                             <a href="{{ route('products.edit', $product->id) }}" class="btn btn-ghost btn-icon" title="Edit produk" aria-label="Edit {{ $product->name }}">
                                                 <i data-lucide="pencil" class="h-4 w-4" aria-hidden="true"></i>
@@ -298,74 +255,5 @@
             @endif
         </section>
 
-        {{-- Modal set stok PO --}}
-        <div
-            x-show="poModal"
-            x-cloak
-            x-transition.opacity.duration.150ms
-            class="fixed inset-0 z-[95] flex items-center justify-center bg-forest-950/55 p-4 backdrop-blur-sm"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="po-modal-title"
-            @click.self="poModal = false"
-            @keydown.escape.window="poModal = false"
-        >
-            <div class="w-full max-w-lg rounded-2xl border border-ink-200/70 bg-white p-6 shadow-pop" @click.stop>
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <h2 id="po-modal-title" class="text-base font-semibold text-ink-900">Set Stok PO</h2>
-                        <p class="mt-1 truncate text-xs text-ink-500" x-text="poProduct"></p>
-                    </div>
-                    <button type="button" class="btn btn-ghost btn-icon -mr-1 -mt-1" @click="poModal = false" aria-label="Tutup">
-                        <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
-                    </button>
-                </div>
-
-                <form method="POST" :action="poAction" class="mt-5 space-y-4">
-                    @csrf
-                    @method('PUT')
-
-                    <div class="max-h-80 space-y-2.5 overflow-y-auto pr-1">
-                        <template x-for="variant in poVariants" :key="variant.id">
-                            <div class="rounded-xl border border-ink-200/70 bg-ink-50/50 p-3">
-                                <div class="flex items-center justify-between gap-3">
-                                    <div class="min-w-0">
-                                        <p class="truncate text-xs font-semibold text-ink-900" x-text="variant.label"></p>
-                                        <p class="mt-0.5 text-[11px] text-ink-500">
-                                            Stok asli: <span class="font-semibold text-ink-700" x-text="variant.available"></span>
-                                        </p>
-                                    </div>
-                                    <div class="w-32 shrink-0">
-                                        <label class="sr-only" :for="'po-variant-' + variant.id">Stok PO</label>
-                                        <input
-                                            :id="'po-variant-' + variant.id"
-                                            type="number"
-                                            min="0"
-                                            step="1"
-                                            placeholder="0"
-                                            x-model.number="variant.stock_po"
-                                            :name="'variants[' + variant.id + '][stock_po]'"
-                                            class="input text-right"
-                                        >
-                                    </div>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-
-                    <p class="text-[11px] leading-relaxed text-ink-500">
-                        Stok PO sifatnya opsional dan boleh diisi berapa pun. Menyimpan di sini hanya mengubah stok PO; stok asli tidak diubah. Aktifkan P.O. dan atur estimasi harinya dari halaman Edit Produk.
-                    </p>
-
-                    <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-                        <button type="button" class="btn btn-secondary" @click="poModal = false">Batal</button>
-                        <button type="submit" class="btn btn-primary">
-                            <i data-lucide="save" class="h-4 w-4" aria-hidden="true"></i>
-                            <span class="btn-label">Simpan Stok PO</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
     </div>
 @endsection

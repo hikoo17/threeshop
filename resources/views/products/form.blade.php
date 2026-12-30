@@ -277,7 +277,7 @@
                         {{-- Harga & Stok --}}
                         <section class="card card-pad">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <h2 class="section-title">Harga &amp; Stok</h2>
+                                <h2 class="section-title">Harga &amp; Variasi</h2>
                                 <button type="button" class="btn btn-secondary btn-sm" @click="addVariant()">
                                     <i data-lucide="plus" class="h-3.5 w-3.5" aria-hidden="true"></i>
                                     Tambah variasi
@@ -308,30 +308,24 @@
                                         </div>
 
                                         <input type="hidden" :name="`variants[${index}][id]`" x-model="variant.id">
+                                        <input type="hidden" :name="`variants[${index}][stock_available]`" :value="variant.stock_available">
+                                        <input type="hidden" :name="`variants[${index}][stock_po]`" :value="variant.stock_po">
 
                                         {{-- Baris 1: Data utama varian --}}
                                         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-12">
-                                            <div class="lg:col-span-4">
+                                            <div class="lg:col-span-5">
                                                 <label :for="`variant-name-${index}`" class="label">
                                                     Nama variasi <span class="font-normal text-ink-400" x-show="variants.length > 1">*</span>
                                                 </label>
                                                 <input :id="`variant-name-${index}`" :name="`variants[${index}][name]`" x-model="variant.name" type="text" maxlength="255" :required="variants.length > 1" placeholder="mis. Merah / L" class="input">
                                             </div>
-                                            <div class="lg:col-span-2">
+                                            <div class="lg:col-span-3">
                                                 <label :for="`variant-sku-${index}`" class="label">SKU</label>
                                                 <input :id="`variant-sku-${index}`" :name="`variants[${index}][sku]`" x-model="variant.sku" type="text" maxlength="191" placeholder="KAOS-M-L" class="input">
                                             </div>
-                                            <div class="lg:col-span-2">
+                                            <div class="lg:col-span-4">
                                                 <label :for="`variant-price-${index}`" class="label">Harga <span class="text-red-500">*</span></label>
                                                 <input :id="`variant-price-${index}`" :name="`variants[${index}][price]`" x-model="variant.price" type="number" min="0" step="0.01" required placeholder="0" class="input">
-                                            </div>
-                                            <div class="lg:col-span-2">
-                                                <label :for="`variant-stock-${index}`" class="label">Stok Asli <span class="text-red-500">*</span></label>
-                                                <input :id="`variant-stock-${index}`" :name="`variants[${index}][stock_available]`" x-model.number="variant.stock_available" type="number" min="0" step="1" required class="input">
-                                            </div>
-                                            <div class="lg:col-span-2">
-                                                <label :for="`variant-po-${index}`" class="label">Stok PO</label>
-                                                <input :id="`variant-po-${index}`" :name="`variants[${index}][stock_po]`" x-model.number="variant.stock_po" type="number" min="0" step="1" placeholder="0" class="input">
                                             </div>
                                         </div>
 

@@ -18,9 +18,14 @@
         x-data="{
             modalOpen: false,
             costModal: false,
+            poModal: false,
             movementType: 'in',
             variationId: '{{ $variationOptions->first()['id'] ?? '' }}',
             costVariationId: '{{ $variationOptions->first()['id'] ?? '' }}',
+            poVariationId: '{{ $variationOptions->first()['id'] ?? '' }}',
+            openPo() {
+                this.poModal = true;
+            },
             openCost() {
                 this.costModal = true;
             },
@@ -98,6 +103,10 @@
                         <i data-lucide="badge-dollar-sign" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         Atur HPP
                     </button>
+                    <button type="button" class="btn btn-secondary btn-sm" @click="openPo()">
+                        <i data-lucide="clock" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        Atur Stok PO
+                    </button>
                     <button type="button" class="btn btn-secondary btn-sm" @click="openMovement('in')">
                         <i data-lucide="plus" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         Barang Masuk
@@ -156,6 +165,7 @@
                                     <th class="text-right">Barang Masuk</th>
                                     <th class="text-right">Barang Keluar</th>
                                     <th class="text-right">Stok Akhir</th>
+                                    <th class="text-right">Stok PO</th>
                                     <th class="text-right">Total Pembelian</th>
                                     <th class="text-right">Total Penjualan</th>
                                     <th class="text-right">Laba Total</th>
@@ -175,6 +185,7 @@
                                         <td class="text-right text-xs font-semibold text-emerald-700">{{ $num($row['incoming']) }}</td>
                                         <td class="text-right text-xs font-semibold text-red-700">{{ $num($row['outgoing']) }}</td>
                                         <td class="text-right text-xs font-bold text-ink-900">{{ $num($row['ending']) }}</td>
+                                        <td class="text-right text-xs font-semibold text-sky-700">{{ $num($row['po']) }}</td>
                                         <td class="text-right text-xs text-ink-700">{{ $fmt($row['purchase_total']) }}</td>
                                         <td class="text-right text-xs text-ink-700">{{ $fmt($row['sales_total']) }}</td>
                                         <td class="text-right text-xs font-semibold {{ $row['profit_total'] >= 0 ? 'text-emerald-700' : 'text-red-700' }}">{{ $fmt($row['profit_total']) }}</td>
@@ -370,6 +381,38 @@
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" class="btn btn-secondary" @click="costModal = false">Batal</button>
+                        <button type="submit" class="btn btn-primary">Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {{-- Modal atur Stok PO --}}
+        <div x-show="poModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 p-4 backdrop-blur-sm" @keydown.escape.window="poModal = false">
+            <div class="w-full max-w-sm rounded-2xl border border-ink-200/70 bg-white p-5 shadow-pop" @click.outside="poModal = false">
+                <div class="flex items-center justify-between gap-3">
+                    <h3 class="section-title">Atur Stok PO</h3>
+                    <button type="button" class="btn btn-ghost btn-icon" @click="poModal = false" aria-label="Tutup">
+                        <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <form method="POST" action="{{ route('stock.po.update') }}" class="mt-4 space-y-3">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label for="po-variation" class="label">Produk / Variasi</label>
+                        <select id="po-variation" name="variation_id" x-model="poVariationId" required class="input">
+                            @foreach ($variationOptions as $option)
+                                <option value="{{ $option['id'] }}">{{ $option['label'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="po-stock" class="label">Stok PO</label>
+                        <input id="po-stock" name="stock_po" type="number" min="0" step="1" required placeholder="0" class="input">
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" class="btn btn-secondary" @click="poModal = false">Batal</button>
                         <button type="submit" class="btn btn-primary">Simpan</button>
                     </div>
                 </form>

@@ -142,29 +142,6 @@
                                 @endif
                             </div>
                         </div>
-                        <div class="rounded-xl bg-ink-50 px-3.5 py-3">
-                            <p class="eyebrow">Stok Asli</p>
-                            <p class="mt-1 text-base font-extrabold tracking-tight text-ink-900">{{ $fmtCount($product->stock_available) }}</p>
-                            <p class="mt-0.5 text-[10px] text-ink-400">Barang siap kirim</p>
-                        </div>
-                        <div class="rounded-xl bg-ink-50 px-3.5 py-3">
-                            <p class="eyebrow">Stok PO</p>
-                            <p class="mt-1 text-base font-extrabold tracking-tight {{ $product->is_po && $product->stock_po > 0 ? 'text-sky-700' : 'text-ink-400' }}">{{ $fmtCount($product->stock_po) }}</p>
-                            <p class="mt-0.5 text-[10px] text-ink-400">
-                                @if ($product->is_po)
-                                    Pre-order · estimasi {{ $product->poEstimateDays() }} hari
-                                @else
-                                    P.O. tidak aktif
-                                @endif
-                            </p>
-                        </div>
-                        <div class="rounded-xl bg-ink-50 px-3.5 py-3">
-                            <p class="eyebrow">Status Stok</p>
-                            <div class="mt-1.5">
-                                <x-ui.badge :tone="$stockTone['badge']" dot>{{ $stockLabels[$stockIndicator] ?? $stockIndicator }}</x-ui.badge>
-                            </div>
-                            <p class="mt-1 text-[10px] text-ink-400">Batas stok menipis: {{ $threshold }} unit</p>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -195,10 +172,8 @@
                 <section class="card overflow-hidden">
                     <div class="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-5 sm:px-6">
                         <div>
-                            <h3 class="section-title">Variasi &amp; Stok</h3>
-                            <p class="section-subtitle">
-                                {{ $variations->count() }} baris varian. Stok PO bisa diatur dari halaman Inventory atau Edit Produk.
-                            </p>
+                            <h3 class="section-title">Variasi</h3>
+                            <p class="section-subtitle">{{ $variations->count() }} baris varian.</p>
                         </div>
                         <x-ui.badge tone="neutral">{{ $variations->count() }} varian</x-ui.badge>
                     </div>
@@ -213,18 +188,11 @@
                                         <th scope="col">Variasi</th>
                                         <th scope="col">SKU</th>
                                         <th scope="col" class="text-right">Harga</th>
-                                        <th scope="col" class="text-right">Stok Asli</th>
-                                        <th scope="col" class="text-right">Stok PO</th>
-                                        <th scope="col">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-ink-100 bg-white">
                                     @foreach ($variations as $variation)
                                         @php
-                                            $variationStock = (int) $variation->stock_available;
-                                            $variationPo = (int) $variation->stock_po;
-                                            $variationIndicator = ShopeeInventoryService::indicator($variationStock, $threshold, $product->is_po ? $variationPo : 0);
-                                            $variationTone = $stockTones[$variationIndicator] ?? $stockTones[ShopeeInventoryService::INDICATOR_IN];
                                             $variationOptions = $formatVariationOptions($variation->options);
                                         @endphp
                                         <tr>
@@ -250,18 +218,6 @@
                                                     <span class="block text-[11px] text-ink-400 line-through">{{ $fmt($variation->original_price, $product->currency) }}</span>
                                                 @endif
                                                 <span class="font-semibold text-ink-900">{{ $fmt($variation->price, $product->currency) }}</span>
-                                            </td>
-                                            <td class="text-right">
-                                                <span class="text-sm font-bold {{ $variationStock <= 0 ? ($variationPo > 0 ? 'text-sky-700' : 'text-red-700') : ($variationIndicator === ShopeeInventoryService::INDICATOR_LOW ? 'text-amber-700' : 'text-ink-900') }}">{{ $fmtCount($variationStock) }}</span>
-                                                @if ($variation->stock_reserved > 0)
-                                                    <p class="mt-0.5 text-[10px] text-ink-400">{{ $fmtCount($variation->stock_reserved) }} sedang dipesan</p>
-                                                @endif
-                                            </td>
-                                            <td class="text-right">
-                                                <span class="text-sm font-bold {{ $variationPo > 0 ? 'text-sky-700' : 'text-ink-300' }}">{{ $fmtCount($variationPo) }}</span>
-                                            </td>
-                                            <td>
-                                                <x-ui.badge :tone="$variationTone['badge']" dot>{{ $stockLabels[$variationIndicator] ?? $variationIndicator }}</x-ui.badge>
                                             </td>
                                         </tr>
                                     @endforeach

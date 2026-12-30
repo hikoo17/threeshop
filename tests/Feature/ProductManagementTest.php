@@ -121,12 +121,12 @@ class ProductManagementTest extends TestCase
         $this->actingAs($user)->get(route('products.show', $product->id))
             ->assertOk()
             ->assertSee('Kaos Polos')
-            ->assertSee('250.100');
+            ->assertDontSee('250.100');
 
         $this->actingAs($user)->get(route('products.index'))
             ->assertOk()
             ->assertSee('Kaos Polos')
-            ->assertSee('250.100');
+            ->assertDontSee('250.100');
 
         $this->actingAs($user)->get(route('inventory.index'))
             ->assertOk()

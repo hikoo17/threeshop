@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ProductVariation;
 use App\Models\StockMovement;
+use App\Services\Product\ProductCatalogService;
 use App\Services\Product\StockService;
 use App\Support\StoreContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -83,6 +84,7 @@ class StockController extends Controller
                 'incoming' => $inQty,
                 'outgoing' => $outQty,
                 'ending' => $stock,
+                'po' => (int) $variation->stock_po,
                 'purchase_total' => $purchaseTotal,
                 'sales_total' => $salesTotal,
                 'profit_total' => $salesTotal - $cogsTotal,
@@ -110,6 +112,7 @@ class StockController extends Controller
 
         $summary = [
             'total_stock' => $allVariations->sum('stock_available'),
+            'total_po' => $allVariations->sum('stock_po'),
             'total_in' => (int) (clone $allMovementQuery)->where('type', StockMovement::TYPE_IN)->sum('quantity'),
             'total_out' => (int) (clone $allMovementQuery)->where('type', StockMovement::TYPE_OUT)->sum('quantity'),
             'total_value' => (float) $allVariations->sum(fn (ProductVariation $variation) => (float) $variation->stock_available * (float) $variation->cost_price),
@@ -156,6 +159,26 @@ class StockController extends Controller
         $this->stock->deleteMovement($stockMovement);
 
         return back()->with('success', 'Transaksi stok berhasil dihapus dan stok utama disesuaikan.');
+    }
+
+    public function updatePo(Request $request, ProductCatalogService $catalog): RedirectResponse
+    {
+        $validated = $request->validate([
+            'variation_id' => ['required', 'integer'],
+            'stock_po' => ['required', 'integer', 'min:0', 'max:1000000000'],
+        ]);
+
+        $variation = ProductVariation::query()
+            ->whereKey($validated['variation_id'])
+            ->whereHas('product', fn (Builder $q) => $q->where('user_id', $request->user()->id))
+            ->with('product')
+            ->firstOrFail();
+
+        $catalog->updatePo($variation->product, [
+            ['id' => $variation->id, 'stock_po' => (int) $validated['stock_po']],
+        ]);
+
+        return back()->with('success', 'Stok PO berhasil diperbarui.');
     }
 
     public function storeMovement(Request $request): RedirectResponse
