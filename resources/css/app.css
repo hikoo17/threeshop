@@ -131,6 +131,14 @@
         @apply border border-red-200 bg-white text-red-700 shadow-xs hover:border-red-300 hover:bg-red-50 focus-visible:ring-red-400;
     }
 
+    .btn-stock-in {
+        @apply bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 focus-visible:ring-emerald-500;
+    }
+
+    .btn-stock-out {
+        @apply bg-red-600 text-white shadow-sm hover:bg-red-700 focus-visible:ring-red-500;
+    }
+
     .btn-sm {
         @apply gap-1 rounded-md px-2.5 py-1 text-[11px];
     }

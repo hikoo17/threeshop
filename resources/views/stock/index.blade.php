@@ -119,11 +119,11 @@
                     <p class="section-subtitle">{{ $num($rows->total()) }} varian ditampilkan</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <a href="{{ route('stock.in') }}" class="btn btn-secondary btn-sm">
+                    <a href="{{ route('stock.in') }}" class="btn btn-stock-in btn-sm">
                         <i data-lucide="arrow-down-to-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         Barang Masuk
                     </a>
-                    <a href="{{ route('stock.out') }}" class="btn btn-secondary btn-sm">
+                    <a href="{{ route('stock.out') }}" class="btn btn-stock-out btn-sm">
                         <i data-lucide="arrow-up-from-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         Barang Keluar
                     </a>
