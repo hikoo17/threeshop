@@ -5,7 +5,7 @@
 
 @php
     $isIncoming = $filters['tab'] === 'masuk';
-    $defaultVariationId = (string) old('variation_id', $initialVariationId ?: ($variationOptions->first()['id'] ?? ''));
+    $defaultVariationId = (string) old('variation_id', $initialVariationId ?: '');
     $movementType = $isIncoming ? 'in' : 'out';
     $defaultCategory = old('transaction_category', $isIncoming ? 'purchase' : 'sale_manual');
     $today = now()->toDateString();
@@ -18,13 +18,13 @@
         x-data="{
             movementType: @js($movementType),
             variationId: @js($defaultVariationId),
-            quantity: @js((int) old('quantity', 1)),
+            quantity: @js(old('quantity', '')),
             category: @js($defaultCategory),
             condition: @js(old('condition', 'sellable')),
             unitCost: @js(old('unit_cost', '')),
             unitPrice: @js(old('unit_price', '')),
-            discount: @js(old('discount', 0)),
-            extraCost: @js(old('extra_cost', 0)),
+            discount: @js(old('discount', '')),
+            extraCost: @js(old('extra_cost', '')),
             attachmentPreviews: [],
             handleAttachments(event) {
                 this.attachmentPreviews.forEach((item) => {
@@ -517,26 +517,26 @@
                         Pilih produk atau variasi untuk melihat ringkasan.
                     </div>
 
-                    <dl x-show="preview" x-cloak class="mt-5 space-y-2.5 text-sm tabular-nums">
+                    <dl x-cloak class="mt-5 space-y-2.5 text-sm tabular-nums">
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-ink-500">Stok Saat Ini</dt>
-                            <dd class="font-semibold text-ink-900" x-text="angka(stockBefore)"></dd>
+                            <dd class="font-semibold text-ink-900" x-text="preview ? angka(stockBefore) : '?'"></dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-ink-500">Stok Minimum</dt>
-                            <dd class="font-semibold text-ink-900" x-text="angka(preview?.min_stock ?? 0)"></dd>
+                            <dd class="font-semibold text-ink-900" x-text="preview ? angka(preview?.min_stock ?? 0) : '?'"></dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-ink-500" x-text="movementType === 'in' ? 'Jumlah Masuk' : 'Jumlah Keluar'"></dt>
                             <dd
                                 class="font-semibold"
                                 :class="stockDelta > 0 ? 'text-emerald-700' : (stockDelta < 0 ? 'text-sky-700' : 'text-ink-500')"
-                                x-text="(stockDelta > 0 ? '+' : stockDelta < 0 ? '-' : '') + angka(Math.abs(stockDelta))"
+                                x-text="preview ? ((stockDelta > 0 ? '+' : stockDelta < 0 ? '-' : '') + angka(Math.abs(stockDelta))) : '?'"
                             ></dd>
                         </div>
                         <div class="flex items-center justify-between gap-4 border-t border-ink-200/70 pt-3">
                             <dt class="font-semibold text-ink-700">Stok Setelah</dt>
-                            <dd class="text-base font-bold" :class="stockAfter < 0 ? 'text-red-600' : 'text-ink-900'" x-text="angka(stockAfter)"></dd>
+                            <dd class="text-base font-bold" :class="stockAfter < 0 ? 'text-red-600' : 'text-ink-900'" x-text="preview ? angka(stockAfter) : '?'"></dd>
                         </div>
                     </dl>
 
@@ -550,14 +550,14 @@
                         <span>Jumlah keluar melebihi stok yang tersedia.</span>
                     </p>
 
-                    <div x-show="preview" x-cloak class="mt-5 space-y-2.5 border-t border-ink-200/70 pt-4 text-sm tabular-nums">
+                    <div x-cloak class="mt-5 space-y-2.5 border-t border-ink-200/70 pt-4 text-sm tabular-nums">
                         <div class="flex items-center justify-between gap-4">
                             <span class="text-ink-500" x-text="unitLabel"></span>
-                            <span class="font-semibold text-ink-900" x-text="rupiah(unitValue)"></span>
+                            <span class="font-semibold text-ink-900" x-text="preview ? rupiah(unitValue) : '?'"></span>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <span class="text-ink-500" x-text="totalLabel"></span>
-                            <span class="text-base font-bold text-ink-900" x-text="rupiah(previewTotal)"></span>
+                            <span class="text-base font-bold text-ink-900" x-text="preview ? rupiah(previewTotal) : '?'"></span>
                         </div>
                     </div>
 

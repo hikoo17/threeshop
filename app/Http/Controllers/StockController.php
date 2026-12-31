@@ -174,7 +174,7 @@ class StockController extends Controller
             ->all();
         $channelOptions = array_values(array_unique(array_merge($channelOptions, ['Shopee', 'TikTok', 'Manual', 'Supplier'])));
 
-        $initialVariationId = (int) $request->query('variation', $variationOptions->first()['id'] ?? 0);
+        $initialVariationId = (int) $request->query('variation', 0);
         $initialMovement = in_array($request->query('movement'), [StockMovement::TYPE_IN, StockMovement::TYPE_OUT], true) ? (string) $request->query('movement') : '';
 
         if (in_array($tab, ['masuk', 'keluar'], true)) {
