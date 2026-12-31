@@ -142,12 +142,15 @@
                         </div>
                         <div class="w-full min-w-0 sm:w-[220px] lg:w-[250px]">
                             <label for="history-variation" class="sr-only">Produk</label>
-                            <select id="history-variation" name="variation" onchange="this.form.submit()" class="input">
-                                <option value="0">Semua Produk</option>
-                                @foreach ($variationOptions as $option)
-                                    <option value="{{ $option['id'] }}" @selected((int) $filters['variation'] === (int) $option['id'])>{{ $option['label'] }}</option>
-                                @endforeach
-                            </select>
+                            <x-ui.combobox
+                                name="variation"
+                                id="history-variation"
+                                :options="collect([['value' => '0', 'label' => 'Semua Produk']])->merge($variationOptions->map(fn ($option) => ['value' => (string) $option['id'], 'label' => $option['label']]))->values()->all()"
+                                :selected="(string) $filters['variation']"
+                                placeholder="Semua Produk"
+                                search-placeholder="Cari produk..."
+                                :auto-submit="true"
+                            />
                         </div>
                         <div class="w-full min-w-0 sm:w-[170px] lg:w-[200px]">
                             <label for="history-category" class="sr-only">Kategori transaksi</label>

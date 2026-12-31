@@ -14,6 +14,88 @@ import { icons } from './icons';
 /* -------------------------------------------------------------------------- */
 
 window.Alpine = Alpine;
+
+Alpine.data('combobox', (config = {}) => ({
+    options: config.options ?? [],
+    value: String(config.value ?? ''),
+    placeholder: config.placeholder ?? 'Pilih opsi',
+    name: config.name ?? '',
+    autoSubmit: Boolean(config.autoSubmit),
+    open: false,
+    query: '',
+    highlighted: 0,
+
+    get selectedLabel() {
+        const selected = this.options.find((option) => option.value === this.value);
+        return selected ? selected.label : '';
+    },
+
+    get filtered() {
+        const query = this.query.trim().toLowerCase();
+        if (!query) {
+            return this.options;
+        }
+
+        return this.options.filter((option) => {
+            return option.label.toLowerCase().includes(query) || option.value.toLowerCase().includes(query);
+        });
+    },
+
+    openList() {
+        this.open = true;
+        this.query = '';
+        this.highlighted = Math.max(0, this.options.findIndex((option) => option.value === this.value));
+        this.$nextTick(() => this.$refs.search?.focus());
+    },
+
+    toggle() {
+        if (this.open) {
+            this.close();
+        } else {
+            this.openList();
+        }
+    },
+
+    close() {
+        this.open = false;
+        this.query = '';
+        this.$nextTick(() => this.$refs.trigger?.focus());
+    },
+
+    move(direction) {
+        if (!this.open) {
+            this.openList();
+            return;
+        }
+
+        const count = this.filtered.length;
+        if (count === 0) {
+            return;
+        }
+
+        this.highlighted = (this.highlighted + direction + count) % count;
+    },
+
+    selectHighlighted() {
+        const option = this.filtered[this.highlighted];
+        if (option) {
+            this.select(option);
+        }
+    },
+
+    select(option) {
+        this.value = option.value;
+        this.open = false;
+        this.query = '';
+        this.$nextTick(() => this.$refs.trigger?.focus());
+        this.$dispatch('combobox-change', { name: this.name, value: this.value });
+
+        if (this.autoSubmit) {
+            this.$root.closest('form')?.requestSubmit();
+        }
+    },
+}));
+
 Alpine.start();
 
 /* -------------------------------------------------------------------------- */

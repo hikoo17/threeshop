@@ -14,6 +14,7 @@
 @section('content')
     <div
         class="mx-auto max-w-7xl space-y-5"
+        @combobox-change.window="if ($event.detail.name === 'variation_id') variationId = $event.detail.value"
         x-data="{
             movementType: @js($movementType),
             variationId: @js($defaultVariationId),
@@ -230,11 +231,14 @@
 
                             <div class="sm:col-span-2">
                                 <label for="stock-variation" class="label">Produk / Variasi <span class="font-normal text-red-600">*</span></label>
-                                <select id="stock-variation" name="variation_id" x-model="variationId" required class="input">
-                                    @foreach ($variationOptions as $option)
-                                        <option value="{{ $option['id'] }}">{{ $option['label'] }}</option>
-                                    @endforeach
-                                </select>
+                                <x-ui.combobox
+                                    name="variation_id"
+                                    id="stock-variation"
+                                    :options="$variationOptions->all()"
+                                    :selected="$defaultVariationId"
+                                    placeholder="Pilih produk / variasi"
+                                    search-placeholder="Cari nama produk, variasi, atau SKU..."
+                                />
                                 @error('variation_id')
                                     <p class="form-error">{{ $message }}</p>
                                 @enderror
