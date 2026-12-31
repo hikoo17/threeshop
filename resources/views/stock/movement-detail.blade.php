@@ -118,7 +118,7 @@
                                     {{ $d['product']['name'] }}
                                 @endif
                             </p>
-                            <p class="mt-1 text-xs text-ink-500">{{ $d['variation']['name'] }} · SKU {{ $d['product']['sku'] }}</p>
+                            <p class="mt-1 text-xs text-ink-500">{{ $d['variation']['name'] }}@if (! empty($d['product']['sku'])) &middot; SKU {{ $d['product']['sku'] }}@endif</p>
                             <p class="mt-1 text-[11px] text-ink-500">Gudang: {{ $d['warehouse'] }}@if ($d['variation']['min_stock'] !== null) · Min. stok: {{ $num($d['variation']['min_stock']) }}@endif</p>
                         </div>
                     </div>

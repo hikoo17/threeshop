@@ -149,7 +149,7 @@ class StockController extends Controller
                 $variation->id => [
                     'name' => $variation->product?->name ?? 'Produk',
                     'variation' => $variation->isDefault() ? 'Utama' : ($variation->name ?: 'Varian'),
-                    'sku' => $variation->sku ?: ($variation->product?->sku ?: ($variation->product?->external_item_id ?: '—')),
+                    'sku' => $variation->sku ?: ($variation->product?->sku ?: ''),
                     'image_url' => $variation->image_url ?: $variation->product?->image_url,
                     'hpp' => (float) $variation->cost_price,
                     'price' => (float) $variation->price,
@@ -362,7 +362,7 @@ class StockController extends Controller
             'variation_id' => $variation->id,
             'product_id' => $product?->id,
             'name' => $product?->name ?? 'Produk',
-            'sku' => $variation->sku ?: ($product?->sku ?: ($product?->external_item_id ?: '—')),
+            'sku' => $variation->sku ?: ($product?->sku ?: ''),
             'variation' => $variation->isDefault() ? 'Utama' : ($variation->name ?: 'Varian'),
             'image_url' => $variation->image_url ?: $product?->image_url,
             'stock' => max(0, (int) $variation->stock_available),
@@ -938,7 +938,7 @@ class StockController extends Controller
             'variation' => [
                 'id' => $variation?->id,
                 'name' => $variation ? ($variation->isDefault() ? 'Utama' : ($variation->name ?: 'Varian')) : '—',
-                'sku' => $variation?->sku ?: ($product?->sku ?: '—'),
+                'sku' => $variation?->sku ?: ($product?->sku ?: ''),
                 'min_stock' => $variation?->min_stock,
             ],
             'warehouse' => $shop?->name ?? 'Gudang Utama',

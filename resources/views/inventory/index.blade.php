@@ -246,7 +246,7 @@
                                             </p>
                                         @endif
                                     </td>
-                                    <td class="text-xs text-ink-700">{{ $variation->sku ?: ($product?->sku ?: '—') }}</td>
+                                    <td class="text-xs text-ink-700">{{ $variation->sku ?: ($product?->sku ?: '') }}</td>
                                     <td>
                                         <p class="max-w-[150px] truncate text-xs font-semibold text-ink-900">{{ $variation->shop?->name ?? '—' }}</p>
                                     </td>

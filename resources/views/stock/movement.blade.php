@@ -519,7 +519,7 @@
                                 </template>
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate text-sm font-bold text-ink-900" x-text="preview.name"></p>
-                                    <p class="truncate text-xs text-ink-500"><span x-text="preview.variation"></span> &middot; <span x-text="preview.sku"></span></p>
+                                    <p class="truncate text-xs text-ink-500"><span x-text="preview.variation"></span><template x-if="preview.sku"><span> &middot; <span x-text="preview.sku"></span></span></template></p>
                                     <p class="mt-0.5 truncate text-[11px] text-ink-400" x-text="preview.shop"></p>
                                 </div>
                             </div>
