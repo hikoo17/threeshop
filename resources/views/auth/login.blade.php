@@ -108,7 +108,6 @@
     <div class="my-4 h-px bg-ink-100" aria-hidden="true"></div>
 
     <div class="text-center">
-        <p class="text-xs font-semibold text-ink-600">Tutax Solutions Commerce</p>
-        <p class="mt-1 text-[10px] text-ink-400">&copy; 2026 All rights reserved.</p>
+        <p class="text-[10px] text-ink-400">&copy; 2026 All rights reserved.</p>
     </div>
 @endsection
