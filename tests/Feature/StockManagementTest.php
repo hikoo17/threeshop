@@ -523,7 +523,11 @@ class StockManagementTest extends TestCase
         $user = User::factory()->create();
         $this->makeStockProduct($user);
 
-        $response = $this->actingAs($user)->get(route('stock.export'));
+        $csv = $this->actingAs($user)->get(route('stock.export'));
+        $csv->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $csv->headers->get('content-type'));
+
+        $response = $this->actingAs($user)->get(route('stock.export.excel'));
         $response->assertOk();
         $this->assertStringContainsString('spreadsheetml.sheet', (string) $response->headers->get('content-type'));
         $content = $response->streamedContent();

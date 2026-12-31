@@ -92,19 +92,26 @@
                 <div>
                     <h2 class="section-title">Pergerakan Stok</h2>
                     <p class="section-subtitle">{{ $num($movements->total()) }} transaksi ditampilkan</p>
-                    <div class="mt-2.5 inline-flex flex-wrap items-center gap-1 rounded-lg bg-ink-100 p-1">
-                        @foreach (['' => 'Semua', 'in' => 'Barang Masuk', 'out' => 'Barang Keluar'] as $typeValue => $typeLabel)
-                            <a href="{{ route('stock.history', array_filter(['type' => $typeValue ?: null] + $queryBase)) }}"
-                               class="rounded-md px-2.5 py-1 text-[11px] font-semibold transition {{ $filters['type'] === $typeValue ? 'bg-white text-forest-700 shadow-xs' : 'text-ink-600 hover:text-ink-900' }}">
-                                {{ $typeLabel }}
-                            </a>
-                        @endforeach
-                    </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <a href="{{ route('stock.movements.export', $exportQuery) }}" class="btn btn-sm inline-flex items-center gap-1.5 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 focus-visible:ring-emerald-500" title="Ekspor barang masuk/keluar ke Excel">
-                        <i data-lucide="file-spreadsheet" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
-                        <span class="hidden sm:inline">Ekspor Excel</span>
+                    <a href="{{ route('stock.in') }}" class="btn btn-stock-in btn-sm">
+                        <i data-lucide="arrow-down-to-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        Barang Masuk
+                    </a>
+                    <a href="{{ route('stock.out') }}" class="btn btn-stock-out btn-sm">
+                        <i data-lucide="arrow-up-from-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        Barang Keluar
+                    </a>
+                    <a href="{{ route('stock.history.export', $exportQuery) }}" class="btn btn-sm inline-flex items-center gap-1.5 bg-teal-600 text-white shadow-sm hover:bg-teal-700 focus-visible:ring-teal-500" title="Ekspor data ke CSV">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <path d="M14 2v6h6"/>
+                            <path d="M8 13h2"/>
+                            <path d="M14 13h2"/>
+                            <path d="M8 17h2"/>
+                            <path d="M14 17h2"/>
+                        </svg>
+                        <span class="hidden sm:inline">Ekspor CSV</span>
                     </a>
                 </div>
             </div>
@@ -228,6 +235,17 @@
                         </div>
                     </details>
 
+                    {{-- Chip arah transaksi (selaras dengan chip status di halaman Stok) --}}
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            @foreach (['' => 'Semua', 'in' => 'Barang Masuk', 'out' => 'Barang Keluar'] as $typeValue => $typeLabel)
+                                <a href="{{ route('stock.history', array_filter(['type' => $typeValue ?: null] + $queryBase)) }}"
+                                   class="rounded-md px-2.5 py-1 text-[11px] font-semibold transition {{ $filters['type'] === $typeValue ? 'bg-forest-600 text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200' }}">
+                                    {{ $typeLabel }}
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
                 </form>
             </div>
 

@@ -150,6 +150,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/stock/keluar', [StockController::class, 'outgoing'])->name('stock.out');
     Route::get('/stock/riwayat', [StockController::class, 'history'])->name('stock.history');
     Route::get('/stock/export', [StockController::class, 'exportStock'])->name('stock.export');
+    Route::get('/stock/export/excel', [StockController::class, 'exportStockExcel'])->name('stock.export.excel');
     Route::get('/stock/export/movements', [StockController::class, 'exportMovements'])->name('stock.movements.export');
     Route::get('/stock/riwayat/export', [StockController::class, 'exportHistory'])->name('stock.history.export');
     Route::get('/stock/riwayat/{movement}', [StockController::class, 'movementDetailPage'])->whereNumber('movement')->name('stock.movements.show');

@@ -522,7 +522,47 @@ class StockController extends Controller
         }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
-    public function exportStock(Request $request, StockMovementExcelExporter $exporter)
+    public function exportStock(Request $request)
+    {
+        $user = $request->user();
+        $shopIds = $this->context->productShopIds($request);
+        $filters = $this->stockListingFilters($request);
+        $variations = $this->stockListingQuery((int) $user->id, $shopIds, $filters)
+            ->limit(5000)
+            ->get();
+
+        $filename = 'daftar-stok-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($variations) {
+            $output = fopen('php://output', 'w');
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, [
+                'Produk', 'Variasi', 'SKU', 'Toko', 'Stok Utama', 'Stok Minimum', 'Stok PO',
+                'Status', 'HPP', 'Harga Jual', 'Nilai Stok',
+            ]);
+
+            foreach ($variations as $variation) {
+                $row = $this->stockRow($variation, $this->stockStatus($variation));
+                fputcsv($output, [
+                    $row['name'],
+                    $row['variation'],
+                    $row['sku'],
+                    $row['shop'],
+                    $row['stock'],
+                    $row['min_stock'],
+                    $row['po'],
+                    $row['status_label'],
+                    $row['hpp'],
+                    $row['price'],
+                    $row['stock'] * $row['hpp'],
+                ]);
+            }
+
+            fclose($output);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function exportStockExcel(Request $request, StockMovementExcelExporter $exporter)
     {
         $user = $request->user();
         $shopIds = $this->context->productShopIds($request);
