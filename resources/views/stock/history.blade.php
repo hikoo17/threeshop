@@ -113,9 +113,6 @@
                         </svg>
                         <span class="hidden sm:inline">Ekspor CSV</span>
                     </a>
-                    <a href="{{ route('stock.history', request()->query()) }}" class="btn btn-ghost btn-icon" title="Muat ulang riwayat" aria-label="Muat ulang riwayat">
-                        <i data-lucide="refresh-cw" class="h-4 w-4" aria-hidden="true"></i>
-                    </a>
                 </div>
             </div>
 
