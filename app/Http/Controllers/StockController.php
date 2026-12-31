@@ -510,11 +510,10 @@ class StockController extends Controller
 
     public function exportMovements(Request $request, StockMovementExcelExporter $exporter)
     {
-        $type = in_array($request->query('type'), [StockMovement::TYPE_IN, StockMovement::TYPE_OUT], true)
-            ? (string) $request->query('type')
-            : null;
+        $filters = $this->historyFilters($request);
+        $type = $filters['type'] !== '' ? $filters['type'] : null;
         $shopIds = $this->context->productShopIds($request);
-        $binary = $exporter->build((int) $request->user()->id, $shopIds, $type);
+        $binary = $exporter->build((int) $request->user()->id, $shopIds, $type, $filters);
         $suffix = $type === StockMovement::TYPE_IN ? 'masuk' : ($type === StockMovement::TYPE_OUT ? 'keluar' : 'masuk-keluar');
         $filename = 'rekap-barang-'.$suffix.'-'.now()->format('Ymd-His').'.xlsx';
 
@@ -523,44 +522,22 @@ class StockController extends Controller
         }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
-    public function exportStock(Request $request)
+    public function exportStock(Request $request, StockMovementExcelExporter $exporter)
     {
         $user = $request->user();
         $shopIds = $this->context->productShopIds($request);
         $filters = $this->stockListingFilters($request);
-        $variations = $this->stockListingQuery((int) $user->id, $shopIds, $filters)
+        $rows = $this->stockListingQuery((int) $user->id, $shopIds, $filters)
             ->limit(5000)
-            ->get();
+            ->get()
+            ->map(fn (ProductVariation $variation) => $this->stockRow($variation, $this->stockStatus($variation)))
+            ->all();
+        $binary = $exporter->buildStockList($rows);
+        $filename = 'daftar-stok-'.now()->format('Ymd-His').'.xlsx';
 
-        $filename = 'daftar-stok-'.now()->format('Ymd-His').'.csv';
-
-        return response()->streamDownload(function () use ($variations) {
-            $output = fopen('php://output', 'w');
-            fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, [
-                'Produk', 'Variasi', 'SKU', 'Toko', 'Stok Utama', 'Stok Minimum', 'Stok PO',
-                'Status', 'HPP', 'Harga Jual', 'Nilai Stok',
-            ]);
-
-            foreach ($variations as $variation) {
-                $row = $this->stockRow($variation, $this->stockStatus($variation));
-                fputcsv($output, [
-                    $row['name'],
-                    $row['variation'],
-                    $row['sku'],
-                    $row['shop'],
-                    $row['stock'],
-                    $row['min_stock'],
-                    $row['po'],
-                    $row['status_label'],
-                    $row['hpp'],
-                    $row['price'],
-                    $row['stock'] * $row['hpp'],
-                ]);
-            }
-
-            fclose($output);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return response()->streamDownload(function () use ($binary) {
+            echo $binary;
+        }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     public function movementDetail(Request $request, int $movement)

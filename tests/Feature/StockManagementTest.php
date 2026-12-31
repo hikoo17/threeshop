@@ -518,17 +518,27 @@ class StockManagementTest extends TestCase
         }
     }
 
-    public function test_stock_list_export_returns_csv(): void
+    public function test_stock_list_export_returns_excel_workbook(): void
     {
         $user = User::factory()->create();
         $this->makeStockProduct($user);
 
         $response = $this->actingAs($user)->get(route('stock.export'));
         $response->assertOk();
-        $this->assertStringContainsString('text/csv', (string) $response->headers->get('content-type'));
+        $this->assertStringContainsString('spreadsheetml.sheet', (string) $response->headers->get('content-type'));
         $content = $response->streamedContent();
-        $this->assertStringContainsString('Produk Stok', $content);
-        $this->assertStringContainsString('Stok Utama', $content);
+        $this->assertStringStartsWith('PK', $content);
+
+        $tmp = tempnam(sys_get_temp_dir(), 'xlsx-stock-');
+        file_put_contents($tmp, $content);
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($tmp) === true);
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $this->assertNotFalse($sheet);
+        $this->assertStringContainsString('LAPORAN REKAP PERSEDIAAN BARANG', $sheet);
+        $this->assertStringContainsString('autoFilter', (string) $zip->getFromName('xl/tables/table1.xml'));
+        $zip->close();
+        @unlink($tmp);
     }
 
     public function test_stock_movement_excel_export_returns_workbook(): void
@@ -565,8 +575,14 @@ class StockManagementTest extends TestCase
         file_put_contents($tmp, $content);
         $zip = new \ZipArchive();
         $this->assertTrue($zip->open($tmp) === true);
-        $this->assertNotFalse($zip->getFromName('xl/worksheets/sheet1.xml'));
-        $this->assertNotFalse($zip->getFromName('xl/worksheets/sheet2.xml'));
+        $sheet1 = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $sheet2 = $zip->getFromName('xl/worksheets/sheet2.xml');
+        $this->assertNotFalse($sheet1);
+        $this->assertNotFalse($sheet2);
+        $this->assertStringContainsString('PLATFORM', $sheet1);
+        $this->assertStringContainsString('KETERANGAN', $sheet1);
+        $this->assertStringContainsString('NAMA TOKO', $sheet2);
+        $this->assertStringContainsString('autoFilter', (string) $zip->getFromName('xl/tables/table2.xml'));
         $zip->close();
         @unlink($tmp);
     }
