@@ -140,7 +140,7 @@
                                 >
                             </div>
                         </div>
-                        <div class="w-full min-w-0 sm:w-[220px] lg:w-[250px]">
+                        <div class="w-full min-w-0 sm:w-[200px] lg:w-[220px]">
                             <label for="history-variation" class="sr-only">Produk</label>
                             <x-ui.combobox
                                 name="variation"
@@ -152,7 +152,7 @@
                                 :auto-submit="true"
                             />
                         </div>
-                        <div class="w-full min-w-0 sm:w-[170px] lg:w-[200px]">
+                        <div class="w-full min-w-0 sm:w-[150px] lg:w-[170px]">
                             <label for="history-category" class="sr-only">Kategori transaksi</label>
                             <select id="history-category" name="category" onchange="this.form.submit()" class="input">
                                 <option value="">Semua Kategori</option>
@@ -161,7 +161,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="w-full min-w-0 sm:w-[130px]">
+                        <div class="w-full min-w-0 sm:w-[120px]">
                             <label for="history-sort" class="sr-only">Urutan</label>
                             <select id="history-sort" name="sort" onchange="this.form.submit()" class="input">
                                 <option value="desc" @selected($filters['sort'] === 'desc')>Terbaru</option>

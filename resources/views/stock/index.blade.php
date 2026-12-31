@@ -145,7 +145,7 @@
                             <input id="stock-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Cari produk / SKU / kode" class="input pl-9">
                         </div>
                     </div>
-                    <div class="w-full min-w-0 sm:w-[220px] lg:w-[250px]">
+                    <div class="w-full min-w-0 sm:w-[200px] lg:w-[220px]">
                         <label for="stock-shop" class="sr-only">Toko</label>
                         <select id="stock-shop" name="shop" onchange="this.form.submit()" class="input">
                             <option value="all" @selected(! $selectedShop)>Semua Toko</option>
@@ -205,6 +205,7 @@
                                 <th scope="col" class="text-right">Backorder</th>
                                 <th scope="col" class="text-right">Stok Minimum</th>
                                 <th scope="col" class="text-right">Stok PO</th>
+                                <th scope="col">Status PO</th>
                                 <th scope="col">Status</th>
                                 <th scope="col" class="text-right">HPP</th>
                                 <th scope="col" class="text-right">Harga Jual</th>
@@ -249,12 +250,12 @@
                                     <td class="text-right">
                                         @if ($row['po'] > 0)
                                             <span class="text-xs font-normal text-ink-900">{{ $num($row['po']) }}</span>
-                                            @if ($row['po_in_progress'])
-                                                <p class="text-xs font-normal text-ink-900">Dalam proses</p>
-                                            @endif
                                         @else
                                             <span class="text-xs font-normal text-ink-900">—</span>
                                         @endif
+                                    </td>
+                                    <td class="text-xs font-normal text-ink-900">
+                                        {{ $row['po_in_progress'] ? 'Dalam proses' : '—' }}
                                     </td>
                                     <td><x-ui.badge :tone="$row['status_tone']">{{ $row['status_label'] }}</x-ui.badge></td>
                                     <td class="text-right text-xs text-ink-900">{{ $fmt($row['hpp']) }}</td>
@@ -319,10 +320,11 @@
                                     <p class="text-[10px] text-ink-500">Stok PO</p>
                                     <p class="text-sm font-semibold text-sky-700">{{ $num($row['po']) }}</p>
                                 </div>
+                                <div class="col-span-2">
+                                    <p class="text-[10px] text-ink-500">Status PO</p>
+                                    <p class="text-xs font-semibold text-ink-900">{{ $row['po_in_progress'] ? 'Dalam proses' : '—' }}</p>
+                                </div>
                             </div>
-                            @if ($row['po_in_progress'])
-                                <p class="text-[11px] font-medium text-sky-700">Dalam proses, stok utama masih habis.</p>
-                            @endif
                             <div class="flex items-center justify-end gap-1">
                                 <button type="button" class="btn btn-secondary btn-sm" @click="openCost({{ $row['variation_id'] }})">Atur HPP</button>
                                 <button type="button" class="btn btn-secondary btn-sm" @click="openPo({{ $row['variation_id'] }})">Atur PO</button>
