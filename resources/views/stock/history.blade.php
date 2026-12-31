@@ -127,6 +127,7 @@
                             'categoryLabel' => $movement->categoryLabel(),
                             'image' => $variation?->image_url ?: $product?->image_url,
                             'canDelete' => $movement->source !== 'order' && $movement->transaction_category !== 'marketplace_order',
+                            'hasStockSnapshot' => ! ((int) $movement->stock_before === 0 && (int) $movement->stock_after === 0 && $movement->metadata === null),
                         ];
                     });
                 @endphp
@@ -188,12 +189,16 @@
                                         <p class="mt-1 max-w-[170px] truncate text-[11px] text-ink-500" title="{{ $row['categoryLabel'] }}">{{ $row['categoryLabel'] }}</p>
                                     </td>
                                     <td class="text-right text-xs font-semibold {{ $isIn ? 'text-emerald-700' : 'text-sky-700' }}">
-                                        {{ $movement->stock_after !== $movement->stock_before ? (($movement->stock_after > $movement->stock_before) ? '+' : '-') : '' }}{{ $movement->stock_after !== $movement->stock_before ? $num($row['qty']) : '0' }}
+                                        {{ $isIn ? '+' : '-' }}{{ $num($row['qty']) }}
                                     </td>
                                     <td class="text-right text-xs text-ink-600">
-                                        <span>{{ $num($movement->stock_before) }}</span>
-                                        <i data-lucide="arrow-right" class="mx-0.5 inline h-3 w-3 text-ink-400" aria-hidden="true"></i>
-                                        <span class="font-semibold text-ink-800">{{ $num($movement->stock_after) }}</span>
+                                        @if ($row['hasStockSnapshot'])
+                                            <span>{{ $num($movement->stock_before) }}</span>
+                                            <i data-lucide="arrow-right" class="mx-0.5 inline h-3 w-3 text-ink-400" aria-hidden="true"></i>
+                                            <span class="font-semibold text-ink-800">{{ $num($movement->stock_after) }}</span>
+                                        @else
+                                            <span class="text-ink-400">—</span>
+                                        @endif
                                     </td>
                                     <td class="text-right text-xs text-ink-700">{{ $fmt($row['unitValue']) }}</td>
                                     <td class="text-right text-xs text-ink-700">{{ $fmt($row['amount']) }}</td>
@@ -264,11 +269,11 @@
                             <div class="grid grid-cols-3 gap-2 rounded-xl bg-ink-50/70 p-3 text-center tabular-nums">
                                 <div>
                                     <p class="text-[10px] uppercase tracking-wide text-ink-400">Jumlah</p>
-                                    <p class="mt-0.5 text-sm font-bold {{ $isIn ? 'text-emerald-700' : 'text-sky-700' }}">{{ $movement->stock_after !== $movement->stock_before ? (($movement->stock_after > $movement->stock_before) ? '+' : '-') : '' }}{{ $movement->stock_after !== $movement->stock_before ? $num($row['qty']) : '0' }}</p>
+                                    <p class="mt-0.5 text-sm font-bold {{ $isIn ? 'text-emerald-700' : 'text-sky-700' }}">{{ $isIn ? '+' : '-' }}{{ $num($row['qty']) }}</p>
                                 </div>
                                 <div>
                                     <p class="text-[10px] uppercase tracking-wide text-ink-400">Stok</p>
-                                    <p class="mt-0.5 text-xs font-semibold text-ink-800">{{ $num($movement->stock_before) }} → {{ $num($movement->stock_after) }}</p>
+                                    <p class="mt-0.5 text-xs font-semibold text-ink-800">{{ $row['hasStockSnapshot'] ? $num($movement->stock_before).' → '.$num($movement->stock_after) : '—' }}</p>
                                 </div>
                                 <div>
                                     <p class="text-[10px] uppercase tracking-wide text-ink-400">{{ $row['isSale'] ? 'Penjualan' : 'Nilai' }}</p>
