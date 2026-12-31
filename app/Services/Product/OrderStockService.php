@@ -81,7 +81,9 @@ class OrderStockService
                 }
 
                 $quantity = (int) $row['qty'];
-                $variation->stock_available = max(0, (int) $variation->stock_available - $quantity);
+                $stockBefore = (int) $variation->stock_available;
+                $stockAfter = max(0, $stockBefore - $quantity);
+                $variation->stock_available = $stockAfter;
                 $variation->save();
 
                 $total = (float) $row['total'];
@@ -94,13 +96,17 @@ class OrderStockService
                     'variation_id' => $variation->id,
                     'type' => StockMovement::TYPE_OUT,
                     'source' => 'order',
+                    'transaction_category' => 'marketplace_order',
                     'quantity' => $quantity,
+                    'stock_before' => $stockBefore,
+                    'stock_after' => $stockAfter,
                     'unit_cost' => (float) $variation->cost_price,
                     'unit_price' => $unitPrice,
                     'total_amount' => round($total > 0 ? $total : $unitPrice * $quantity, 2),
                     'reference_no' => $order->external_order_id,
                     'channel' => $order->marketplace?->name ?? ucfirst((string) $order->marketplace?->code),
                     'note' => 'Penjualan otomatis dari order',
+                    'metadata' => ['order_status' => $order->status, 'order_status_group' => $order->status_group],
                     'occurred_at' => ($order->pay_time ?? $order->order_created_at ?? now())->toDateString(),
                 ]);
 

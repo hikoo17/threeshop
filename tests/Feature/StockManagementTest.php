@@ -188,9 +188,22 @@ class StockManagementTest extends TestCase
             'variation_id' => $variation->id,
             'type' => 'out',
             'source' => 'order',
+            'transaction_category' => 'marketplace_order',
             'reference_no' => 'ORDER-1001',
             'quantity' => 4,
+            'stock_before' => 10,
+            'stock_after' => 6,
         ]);
+
+        $this->actingAs($user)->post(route('stock.movements.store'), [
+            'variation_id' => $variation->id,
+            'type' => StockMovement::TYPE_OUT,
+            'transaction_category' => 'marketplace_order',
+            'quantity' => 1,
+            'reference_no' => 'ORDER-1001',
+            'channel' => 'Shopee',
+        ])->assertSessionHasErrors('reference_no');
+        $this->assertSame(6, (int) $variation->refresh()->stock_available);
 
         $service->syncOrder($order->refresh()->load('items'));
         $this->assertSame(6, (int) $variation->refresh()->stock_available);
@@ -203,5 +216,153 @@ class StockManagementTest extends TestCase
             'source' => 'order',
             'reference_no' => 'ORDER-1001',
         ]);
+    }
+
+    public function test_transaction_categories_audit_stock_and_idempotency(): void
+    {
+        $user = User::factory()->create();
+        $variation = $this->makeStockProduct($user);
+        $baseUrl = route('stock.movements.store');
+
+        $this->actingAs($user)->post($baseUrl, [
+            'variation_id' => $variation->id,
+            'type' => 'in',
+            'transaction_category' => 'purchase',
+            'quantity' => 5,
+            'unit_cost' => 12000,
+            'discount' => 1000,
+            'extra_cost' => 500,
+            'supplier_name' => 'PT Sumber Jaya',
+            'purchase_order_no' => 'PO-2026-001',
+            'reference_no' => 'INV-001',
+            'channel' => 'Supplier',
+            'occurred_at' => now()->toDateString(),
+            'idempotency_key' => 'purchase-key-1',
+        ])->assertRedirect();
+
+        $purchase = StockMovement::query()->where('idempotency_key', 'purchase-key-1')->firstOrFail();
+        $this->assertSame('purchase', $purchase->transaction_category);
+        $this->assertSame(10, $purchase->stock_before);
+        $this->assertSame(15, $purchase->stock_after);
+        $this->assertSame('PT Sumber Jaya', $purchase->supplier_name);
+        $this->assertSame('PO-2026-001', $purchase->purchase_order_no);
+        $this->assertEquals(59500, (float) $purchase->total_amount);
+        $this->assertSame(15, (int) $variation->refresh()->stock_available);
+        $this->assertEquals(12000, (float) $variation->cost_price);
+
+        $this->actingAs($user)->post($baseUrl, [
+            'variation_id' => $variation->id,
+            'type' => 'in',
+            'transaction_category' => 'purchase',
+            'quantity' => 5,
+            'unit_cost' => 12000,
+            'occurred_at' => now()->toDateString(),
+            'idempotency_key' => 'purchase-key-1',
+        ])->assertRedirect();
+
+        $this->assertSame(1, StockMovement::query()->where('idempotency_key', 'purchase-key-1')->count());
+        $this->assertSame(15, (int) $variation->refresh()->stock_available);
+
+        $this->actingAs($user)->post($baseUrl, [
+            'variation_id' => $variation->id,
+            'type' => 'in',
+            'transaction_category' => 'customer_return',
+            'quantity' => 2,
+            'condition' => 'damaged',
+            'reference_no' => 'RET-001',
+            'occurred_at' => now()->toDateString(),
+        ])->assertRedirect();
+
+        $damagedReturn = StockMovement::query()->where('reference_no', 'RET-001')->firstOrFail();
+        $this->assertSame(15, $damagedReturn->stock_before);
+        $this->assertSame(15, $damagedReturn->stock_after);
+        $this->assertFalse($damagedReturn->metadata['affects_stock']);
+        $this->assertSame(15, (int) $variation->refresh()->stock_available);
+
+        $this->actingAs($user)->delete(route('stock.movements.destroy', $damagedReturn->id))->assertRedirect();
+        $this->assertSame(15, (int) $variation->refresh()->stock_available);
+
+        $this->actingAs($user)->post($baseUrl, [
+            'variation_id' => $variation->id,
+            'type' => 'in',
+            'transaction_category' => 'opening_stock',
+            'quantity' => 4,
+            'unit_cost' => 11000,
+            'occurred_at' => now()->toDateString(),
+        ])->assertRedirect();
+        $this->assertSame(19, (int) $variation->refresh()->stock_available);
+        $this->assertEquals(11000, (float) $variation->cost_price);
+
+        $this->actingAs($user)->post($baseUrl, [
+            'variation_id' => $variation->id,
+            'type' => 'in',
+            'transaction_category' => 'customer_return',
+            'quantity' => 1,
+            'condition' => 'sellable',
+            'occurred_at' => now()->toDateString(),
+        ])->assertRedirect();
+        $this->assertSame(20, (int) $variation->refresh()->stock_available);
+        $this->assertEquals(11000, (float) $variation->cost_price);
+
+        $this->actingAs($user)->post($baseUrl, [
+            'variation_id' => $variation->id,
+            'type' => 'in',
+            'transaction_category' => 'adjustment_in',
+            'quantity' => 2,
+            'note' => 'Selisih hitung stok',
+            'occurred_at' => now()->toDateString(),
+        ])->assertRedirect();
+        $this->assertSame(22, (int) $variation->refresh()->stock_available);
+        $this->assertEquals(11000, (float) $variation->cost_price);
+
+        $this->actingAs($user)->post($baseUrl, [
+            'variation_id' => $variation->id,
+            'type' => 'out',
+            'transaction_category' => 'sale_manual',
+            'quantity' => 2,
+            'unit_price' => 25000,
+            'discount' => 1000,
+            'channel' => 'Manual',
+            'occurred_at' => now()->toDateString(),
+        ])->assertRedirect();
+        $sale = StockMovement::query()->where('transaction_category', 'sale_manual')->firstOrFail();
+        $this->assertEquals(49000, (float) $sale->total_amount);
+        $this->assertSame(20, (int) $variation->refresh()->stock_available);
+
+        $outCases = [
+            ['internal_use', 'internal_purpose', 'Pemakaian toko'],
+            ['damaged', 'damage_type', 'Pecah'],
+            ['lost', 'lost_reason', 'Hilang saat kirim'],
+            ['supplier_return', 'supplier_name', 'PT Sumber Jaya'],
+            ['adjustment_out', 'note', 'Koreksi stok'],
+        ];
+
+        foreach ($outCases as [$category, $field, $value]) {
+            $this->actingAs($user)->post($baseUrl, [
+                'variation_id' => $variation->id,
+                'type' => 'out',
+                'transaction_category' => $category,
+                'quantity' => 1,
+                $field => $value,
+                'occurred_at' => now()->toDateString(),
+            ])->assertRedirect();
+
+            $row = StockMovement::query()->where('transaction_category', $category)->firstOrFail();
+            $this->assertSame(0.0, (float) $row->unit_price);
+            $this->assertEquals(11000, (float) $row->total_amount);
+            $this->assertSame((int) $row->stock_before - 1, (int) $row->stock_after);
+        }
+
+        $this->assertSame(15, (int) $variation->refresh()->stock_available);
+
+        $this->actingAs($user)->post($baseUrl, [
+            'variation_id' => $variation->id,
+            'type' => 'out',
+            'transaction_category' => 'purchase',
+            'quantity' => 1,
+            'occurred_at' => now()->toDateString(),
+        ])->assertSessionHasErrors('transaction_category');
+
+        $this->actingAs($user)->get(route('stock.history', ['category' => 'damaged']))->assertOk()->assertSee('Barang Rusak / Cacat');
     }
 }

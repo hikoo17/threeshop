@@ -10,7 +10,9 @@ use App\Support\StoreContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class StockController extends Controller
@@ -59,6 +61,7 @@ class StockController extends Controller
             'q' => trim((string) $request->query('q', '')),
             'variation' => (int) $request->query('variation', 0),
             'type' => in_array($request->query('type'), [StockMovement::TYPE_IN, StockMovement::TYPE_OUT], true) ? (string) $request->query('type') : '',
+            'category' => array_key_exists((string) $request->query('category'), StockMovement::CATEGORY_LABELS) ? (string) $request->query('category') : '',
             'date_from' => $dateOrNull($request->query('date_from')),
             'date_to' => $dateOrNull($request->query('date_to')),
             'sort' => $request->query('sort') === 'asc' ? 'asc' : 'desc',
@@ -75,6 +78,8 @@ class StockController extends Controller
                 $q->where('reference_no', 'like', $like)
                     ->orWhere('note', 'like', $like)
                     ->orWhere('channel', 'like', $like)
+                    ->orWhere('supplier_name', 'like', $like)
+                    ->orWhere('purchase_order_no', 'like', $like)
                     ->orWhereHas('variation', fn (Builder $v) => $v->where('name', 'like', $like)->orWhere('sku', 'like', $like))
                     ->orWhereHas('product', fn (Builder $p) => $p->where('name', 'like', $like)->orWhere('sku', 'like', $like)->orWhere('external_item_id', 'like', $like));
             });
@@ -86,6 +91,10 @@ class StockController extends Controller
 
         if ($filters['type'] !== '') {
             $query->where('type', $filters['type']);
+        }
+
+        if ($filters['category'] !== '') {
+            $query->where('transaction_category', $filters['category']);
         }
 
         if ($filters['date_from'] !== null) {
@@ -105,6 +114,7 @@ class StockController extends Controller
         $filtered = $filters['q'] !== ''
             || $filters['variation'] > 0
             || $filters['type'] !== ''
+            || $filters['category'] !== ''
             || $filters['date_from'] !== null
             || $filters['date_to'] !== null
             || $filters['sort'] !== 'desc';
@@ -114,6 +124,7 @@ class StockController extends Controller
             'filters' => $filters,
             'filtered' => $filtered,
             'variationOptions' => $variationOptions,
+            'categoryLabels' => StockMovement::CATEGORY_LABELS,
         ]);
     }
 
@@ -178,12 +189,22 @@ class StockController extends Controller
         $initialMovement = in_array($request->query('movement'), [StockMovement::TYPE_IN, StockMovement::TYPE_OUT], true) ? (string) $request->query('movement') : '';
 
         if (in_array($tab, ['masuk', 'keluar'], true)) {
+            $supplierOptions = StockMovement::query()
+                ->where('user_id', $user->id)
+                ->whereNotNull('supplier_name')
+                ->where('supplier_name', '!=', '')
+                ->distinct()
+                ->orderBy('supplier_name')
+                ->pluck('supplier_name')
+                ->all();
+
             return view('stock.movement', [
                 'variationOptions' => $variationOptions,
                 'variationPreviews' => $variationPreviews,
                 'initialVariationId' => $initialVariationId,
                 'initialMovement' => $initialMovement,
                 'channelOptions' => $channelOptions,
+                'supplierOptions' => $supplierOptions,
                 'filters' => ['tab' => $tab],
                 'selectedShop' => $this->context->selectedShop($request),
                 'contextShops' => $this->context->productShops($request),
@@ -407,17 +428,42 @@ class StockController extends Controller
 
     public function storeMovement(Request $request): RedirectResponse
     {
+        $incomingCategories = StockService::INCOMING_CATEGORIES;
+        $outgoingCategories = StockService::OUTGOING_CATEGORIES;
+
         $validated = $request->validate([
             'variation_id' => ['required', 'integer'],
             'type' => ['required', Rule::in([StockMovement::TYPE_IN, StockMovement::TYPE_OUT])],
+            'transaction_category' => ['nullable', 'string', Rule::in(array_merge($incomingCategories, $outgoingCategories))],
             'quantity' => ['required', 'integer', 'min:1', 'max:100000000'],
-            'unit_cost' => ['nullable', 'numeric', 'min:0'],
-            'unit_price' => ['nullable', 'numeric', 'min:0'],
+            'unit_cost' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'unit_price' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'discount' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'extra_cost' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
             'reference_no' => ['nullable', 'string', 'max:191'],
             'channel' => ['nullable', 'string', 'max:40'],
+            'supplier_name' => ['nullable', 'string', 'max:191'],
+            'purchase_order_no' => ['nullable', 'string', 'max:191'],
             'note' => ['nullable', 'string', 'max:500'],
-            'occurred_at' => ['nullable', 'date'],
+            'condition' => ['nullable', Rule::in(['sellable', 'damaged', 'unsellable'])],
+            'damage_type' => ['nullable', 'string', 'max:120'],
+            'internal_purpose' => ['nullable', 'string', 'max:191'],
+            'lost_reason' => ['nullable', 'string', 'max:191'],
+            'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
+            'idempotency_key' => ['nullable', 'string', 'max:80'],
+            'occurred_at' => ['nullable', 'date', 'before_or_equal:today'],
         ]);
+
+        $type = $validated['type'];
+        $category = $validated['transaction_category'] ?? null;
+        $category = $category ?: ($type === StockMovement::TYPE_IN ? 'purchase' : 'sale_manual');
+
+        $allowed = $type === StockMovement::TYPE_IN ? $incomingCategories : $outgoingCategories;
+        if (! in_array($category, $allowed, true)) {
+            throw ValidationException::withMessages([
+                'transaction_category' => 'Kategori transaksi tidak sesuai dengan arah pergerakan stok.',
+            ]);
+        }
 
         $userId = (int) $request->user()->id;
 
@@ -426,10 +472,70 @@ class StockController extends Controller
             ->whereHas('product', fn (Builder $q) => $q->where('user_id', $userId))
             ->firstOrFail();
 
-        $this->stock->record($variation, $validated);
+        $referenceNo = trim((string) ($validated['reference_no'] ?? ''));
+        if ($category === 'marketplace_order' && $referenceNo !== '') {
+            $alreadyReduced = StockMovement::query()
+                ->where('variation_id', $variation->id)
+                ->where('type', StockMovement::TYPE_OUT)
+                ->where('reference_no', $referenceNo)
+                ->where(function (Builder $q) {
+                    $q->where('source', 'order')->orWhere('transaction_category', 'marketplace_order');
+                })
+                ->exists();
 
-        $label = $validated['type'] === StockMovement::TYPE_IN ? 'Barang masuk' : 'Barang keluar';
+            if ($alreadyReduced) {
+                throw ValidationException::withMessages([
+                    'reference_no' => 'Pesanan marketplace dengan nomor ini sudah mengurangi stok. Transaksi tidak dicatat ulang untuk mencegah stok ganda.',
+                ]);
+            }
+        }
 
-        return back()->with('success', $label.' berhasil dicatat. Stok utama sudah diperbarui.');
+        $condition = $validated['condition'] ?? 'sellable';
+        $affectsStock = ! ($category === 'customer_return' && in_array($condition, ['damaged', 'unsellable'], true));
+        $metadata = [
+            'condition' => $condition,
+            'damage_type' => $validated['damage_type'] ?? null,
+            'internal_purpose' => $validated['internal_purpose'] ?? null,
+            'lost_reason' => $validated['lost_reason'] ?? null,
+        ];
+        $metadata = array_filter($metadata, fn ($value) => $value !== null && $value !== '');
+
+        $attachmentPath = null;
+        if ($request->hasFile('attachment')) {
+            $file = $request->file('attachment');
+            $directory = public_path('uploads/stock');
+            if (! is_dir($directory)) {
+                mkdir($directory, 0775, true);
+            }
+            $filename = Str::uuid()->toString().'.'.($file->extension() ?: 'bin');
+            $file->move($directory, $filename);
+            $attachmentPath = 'uploads/stock/'.$filename;
+        }
+
+        $channel = trim((string) ($validated['channel'] ?? ''));
+        if ($channel === '') {
+            $channel = match ($category) {
+                'purchase' => 'Supplier',
+                'marketplace_order' => 'Marketplace',
+                'sale_manual' => 'Manual',
+                default => null,
+            };
+        }
+
+        $movement = $this->stock->record($variation, array_merge($validated, [
+            'transaction_category' => $category,
+            'source' => 'manual',
+            'channel' => $channel,
+            'metadata' => $metadata,
+            'affects_stock' => $affectsStock,
+            'attachment_path' => $attachmentPath,
+        ]));
+
+        $label = StockMovement::CATEGORY_LABELS[$category] ?? ($type === StockMovement::TYPE_IN ? 'Barang masuk' : 'Barang keluar');
+        $message = $movement->wasRecentlyCreated
+            ? $label.' berhasil dicatat. Stok utama sudah diperbarui.'
+            : 'Transaksi yang sama sudah tercatat sebelumnya, tidak ada stok yang diubah lagi.';
+
+        return back()->with('success', $message);
     }
 }
