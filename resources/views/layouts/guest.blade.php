@@ -16,7 +16,7 @@
         <div class="pointer-events-none absolute left-1/2 top-0 h-72 w-[38rem] -translate-x-1/2 rounded-full bg-white/70 blur-3xl" aria-hidden="true"></div>
 
         <main class="relative w-full max-w-[360px]">
-            <div class="rounded-xl border border-white/80 bg-white px-5 py-6 shadow-[0_20px_55px_-30px_rgba(18,46,120,0.28),0_1px_4px_rgba(18,46,120,0.04)] sm:px-7 sm:py-8">
+            <div class="rounded-xl border border-white/80 bg-white px-6 py-10 shadow-[0_20px_55px_-30px_rgba(18,46,120,0.28),0_1px_4px_rgba(18,46,120,0.04)] sm:px-8 sm:py-14">
                 <div class="mb-5 flex justify-center">
                     <a href="{{ url('/') }}" class="group flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-400 focus-visible:ring-offset-4">
                         <img src="{{ asset('images/tutax-logo.png') }}" alt="Tutax" class="h-9 w-auto object-contain">
