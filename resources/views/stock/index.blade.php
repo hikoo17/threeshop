@@ -13,11 +13,11 @@
         'sort' => $filters['sort'] !== 'stock_asc' ? $filters['sort'] : null,
     ]);
     $summaryCards = [
-        ['label' => 'Total SKU / Varian', 'value' => $num($summary['total_sku']), 'icon' => 'package', 'tone' => 'bg-forest-50 text-forest-700 ring-forest-600/10', 'valueClass' => 'text-ink-900'],
+        ['label' => 'Total Varian', 'value' => $num($summary['total_sku']), 'icon' => 'package', 'tone' => 'bg-forest-50 text-forest-700 ring-forest-600/10', 'valueClass' => 'text-ink-900'],
         ['label' => 'Stok Aman', 'value' => $num($summary['aman']), 'icon' => 'circle-check', 'tone' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/10', 'valueClass' => 'text-emerald-700'],
         ['label' => 'Stok Menipis', 'value' => $num($summary['menipis']), 'icon' => 'triangle-alert', 'tone' => 'bg-amber-50 text-amber-700 ring-amber-600/10', 'valueClass' => 'text-amber-700'],
         ['label' => 'Stok Habis', 'value' => $num($summary['habis']), 'icon' => 'circle-slash', 'tone' => 'bg-red-50 text-red-700 ring-red-600/10', 'valueClass' => 'text-red-700'],
-        ['label' => 'Backorder', 'value' => $num($summary['backorder']), 'icon' => 'history', 'tone' => 'bg-rose-50 text-rose-700 ring-rose-600/10', 'valueClass' => 'text-rose-700'],
+        ['label' => 'Backorder', 'value' => $num($summary['backorder']), 'icon' => 'history', 'tone' => 'bg-violet-50 text-violet-700 ring-violet-600/10', 'valueClass' => 'text-violet-700'],
     ];
 @endphp
 
@@ -89,16 +89,11 @@
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-ink-500 tabular-nums">
-                                <span>Stok <b class="{{ in_array($alert['status_code'], ['habis', 'backorder'], true) ? 'text-red-700' : 'text-amber-700' }}">{{ $num($alert['stock']) }}</b></span>
-                                <span>Min <b class="text-ink-900">{{ $num($alert['min_stock']) }}</b></span>
-                                @if ($alert['po'] > 0)
-                                    <span class="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
-                                        PO <b>{{ $num($alert['po']) }}</b>
-                                    </span>
-                                    @if ($alert['po_in_progress'])
-                                        <span class="rounded-md border border-sky-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">PO berjalan</span>
-                                    @endif
+                                <span>Stok <b class="{{ $alert['status_code'] === 'backorder' ? 'text-violet-700' : ($alert['status_code'] === 'habis' ? 'text-red-700' : 'text-amber-700') }}">{{ $num($alert['stock']) }}</b></span>
+                                @if ($alert['backorder'] > 0)
+                                    <span>Backorder <b class="text-violet-700">{{ $num($alert['backorder']) }}</b></span>
                                 @endif
+                                <span>Min <b class="text-ink-900">{{ $num($alert['min_stock']) }}</b></span>
                                 <x-ui.badge :tone="$alert['status_tone']">{{ $alert['status_label'] }}</x-ui.badge>
                             </div>
                         </div>
@@ -238,14 +233,17 @@
                                         </div>
                                     </td>
                                     <td class="text-right">
-                                        <span class="text-sm font-extrabold {{ in_array($row['status_code'], ['habis', 'backorder'], true) ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900') }}">{{ $num($row['stock']) }}</span>
+                                        <span class="text-sm font-extrabold {{ $row['status_code'] === 'backorder' ? 'text-violet-700' : ($row['status_code'] === 'habis' ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900')) }}">{{ $num($row['stock']) }}</span>
+                                        @if ($row['backorder'] > 0)
+                                            <p class="text-[10px] font-semibold text-violet-600">Backorder {{ $num($row['backorder']) }}</p>
+                                        @endif
                                     </td>
                                     <td class="text-right text-xs text-ink-600">{{ $num($row['min_stock']) }}</td>
                                     <td class="text-right">
                                         @if ($row['po'] > 0)
                                             <span class="text-xs font-semibold text-sky-700">{{ $num($row['po']) }}</span>
                                             @if ($row['po_in_progress'])
-                                                <p class="text-[10px] font-medium text-sky-600">PO dalam proses</p>
+                                                <p class="text-[10px] font-medium text-sky-600">Dalam proses</p>
                                             @endif
                                         @else
                                             <span class="text-xs text-ink-400">—</span>
@@ -300,7 +298,10 @@
                             <div class="grid grid-cols-3 gap-2 rounded-lg bg-ink-50 px-3 py-2 text-center">
                                 <div>
                                     <p class="text-[10px] text-ink-500">Stok</p>
-                                    <p class="text-sm font-extrabold {{ in_array($row['status_code'], ['habis', 'backorder'], true) ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900') }}">{{ $num($row['stock']) }}</p>
+                                    <p class="text-sm font-extrabold {{ $row['status_code'] === 'backorder' ? 'text-violet-700' : ($row['status_code'] === 'habis' ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900')) }}">{{ $num($row['stock']) }}</p>
+                                    @if ($row['backorder'] > 0)
+                                        <p class="text-[10px] font-semibold text-violet-600">BO {{ $num($row['backorder']) }}</p>
+                                    @endif
                                 </div>
                                 <div>
                                     <p class="text-[10px] text-ink-500">Minimum</p>
@@ -312,7 +313,7 @@
                                 </div>
                             </div>
                             @if ($row['po_in_progress'])
-                                <p class="text-[11px] font-medium text-sky-700">PO dalam proses, stok utama masih habis.</p>
+                                <p class="text-[11px] font-medium text-sky-700">Dalam proses, stok utama masih habis.</p>
                             @endif
                             <div class="flex items-center justify-end gap-1">
                                 <button type="button" class="btn btn-secondary btn-sm" @click="openCost({{ $row['variation_id'] }})">Atur HPP</button>

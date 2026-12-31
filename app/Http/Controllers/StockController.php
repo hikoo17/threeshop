@@ -153,7 +153,8 @@ class StockController extends Controller
                     'image_url' => $variation->image_url ?: $variation->product?->image_url,
                     'hpp' => (float) $variation->cost_price,
                     'price' => (float) $variation->price,
-                    'stock' => (int) $variation->stock_available,
+                    'stock' => max(0, (int) $variation->stock_available),
+                    'backorder' => max(0, (int) $variation->backorder_qty),
                     'min_stock' => (int) $variation->min_stock,
                     'stock_po' => (int) $variation->stock_po,
                     'shop' => $variation->shop?->name ?? '—',
@@ -259,11 +260,12 @@ class StockController extends Controller
      */
     private function stockStatus(ProductVariation $variation): array
     {
-        $stock = (int) $variation->stock_available;
+        $stock = max(0, (int) $variation->stock_available);
+        $backorder = max(0, (int) $variation->backorder_qty);
         $minimum = max(0, (int) $variation->min_stock);
 
-        if ($stock < 0) {
-            return ['code' => 'backorder', 'label' => 'Backorder', 'tone' => 'danger'];
+        if ($backorder > 0) {
+            return ['code' => 'backorder', 'label' => 'Backorder', 'tone' => 'violet'];
         }
 
         if ($stock === 0) {
@@ -314,24 +316,29 @@ class StockController extends Controller
         if ($filters['stock_status'] !== '') {
             $statusFilter = $filters['stock_status'];
             $query->where(function (Builder $q) use ($statusFilter) {
-                if ($statusFilter === 'habis' || $statusFilter === 'attention') {
-                    $q->where('stock_available', '<=', 0);
+                if ($statusFilter === 'backorder' || $statusFilter === 'attention') {
+                    $q->where('backorder_qty', '>', 0);
                 }
 
-                if ($statusFilter === 'backorder') {
-                    $q->where('stock_available', '<', 0);
+                if ($statusFilter === 'habis' || $statusFilter === 'attention') {
+                    $method = $statusFilter === 'attention' ? 'orWhere' : 'where';
+                    $q->{$method}(function (Builder $qq) {
+                        $qq->where('stock_available', '<=', 0)->where('backorder_qty', '<=', 0);
+                    });
                 }
 
                 if ($statusFilter === 'menipis' || $statusFilter === 'attention') {
                     $method = $statusFilter === 'attention' ? 'orWhere' : 'where';
                     $q->{$method}(function (Builder $qq) {
                         $qq->where('stock_available', '>', 0)
+                            ->where('backorder_qty', '<=', 0)
                             ->whereColumn('stock_available', '<=', 'min_stock');
                     });
                 }
 
                 if ($statusFilter === 'aman') {
-                    $q->whereColumn('stock_available', '>', 'min_stock');
+                    $q->whereColumn('stock_available', '>', 'min_stock')
+                        ->where('backorder_qty', '<=', 0);
                 }
             });
         }
@@ -358,7 +365,8 @@ class StockController extends Controller
             'sku' => $variation->sku ?: ($product?->sku ?: ($product?->external_item_id ?: '—')),
             'variation' => $variation->isDefault() ? 'Utama' : ($variation->name ?: 'Varian'),
             'image_url' => $variation->image_url ?: $product?->image_url,
-            'stock' => (int) $variation->stock_available,
+            'stock' => max(0, (int) $variation->stock_available),
+            'backorder' => max(0, (int) $variation->backorder_qty),
             'min_stock' => max(0, (int) $variation->min_stock),
             'po' => (int) $variation->stock_po,
             'hpp' => (float) $variation->cost_price,

@@ -265,7 +265,8 @@ class StockManagementTest extends TestCase
         $service->syncOrder($order->refresh()->load('items'));
 
         $variation->refresh();
-        $this->assertSame(-2, (int) $variation->stock_available);
+        $this->assertSame(0, (int) $variation->stock_available);
+        $this->assertSame(2, (int) $variation->backorder_qty);
         $this->assertSame(5, (int) $variation->stock_po);
         $this->actingAs($user)->get(route('stock.index'))->assertOk()->assertSee('Backorder');
 
@@ -280,6 +281,7 @@ class StockManagementTest extends TestCase
 
         $variation->refresh();
         $this->assertSame(3, (int) $variation->stock_available);
+        $this->assertSame(0, (int) $variation->backorder_qty);
         $this->assertSame(0, (int) $variation->stock_po);
     }
 

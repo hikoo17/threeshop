@@ -75,10 +75,8 @@ class StockService
                 }
             }
 
-            $currentStock = (int) $variation->stock_available;
-            $stockDelta = $affectsStock
-                ? ($type === StockMovement::TYPE_IN ? $quantity : -$quantity)
-                : 0;
+            $currentStock = max(0, (int) $variation->stock_available);
+            $currentBackorder = max(0, (int) $variation->backorder_qty);
 
             if ($type === StockMovement::TYPE_OUT && $affectsStock && $quantity > $currentStock) {
                 throw ValidationException::withMessages([
@@ -86,7 +84,18 @@ class StockService
                 ]);
             }
 
-            $newStock = $currentStock + $stockDelta;
+            $backorderSettled = 0;
+            $newBackorder = $currentBackorder;
+
+            if (! $affectsStock) {
+                $newStock = $currentStock;
+            } elseif ($type === StockMovement::TYPE_IN) {
+                $backorderSettled = min($currentBackorder, $quantity);
+                $newBackorder = $currentBackorder - $backorderSettled;
+                $newStock = $currentStock + ($quantity - $backorderSettled);
+            } else {
+                $newStock = $currentStock - $quantity;
+            }
 
             $rawUnitCost = is_numeric($data['unit_cost'] ?? null) && (float) $data['unit_cost'] > 0
                 ? round((float) $data['unit_cost'], 2)
@@ -123,6 +132,7 @@ class StockService
             }
 
             $variation->stock_available = $newStock;
+            $variation->backorder_qty = $newBackorder;
             $variation->save();
 
             if (! array_key_exists('affects_stock', $metadata)) {
@@ -136,6 +146,9 @@ class StockService
             }
             if ($poConsumed > 0) {
                 $metadata['po_consumed'] = $poConsumed;
+            }
+            if ($backorderSettled > 0) {
+                $metadata['backorder_settled'] = $backorderSettled;
             }
 
             $movement = StockMovement::query()->create([
@@ -172,6 +185,7 @@ class StockService
                     'stock_before' => ['before' => null, 'after' => $currentStock],
                     'stock_after' => ['before' => null, 'after' => $newStock],
                     'stock_po' => $poConsumed > 0 ? ['before' => $poBefore, 'after' => $poBefore - $poConsumed] : null,
+                    'backorder_qty' => $backorderSettled > 0 ? ['before' => $currentBackorder, 'after' => $newBackorder] : null,
                 ]),
                 'reason' => null,
             ]);
@@ -180,6 +194,7 @@ class StockService
             if ($product) {
                 $product->forceFill([
                     'stock_available' => (int) ProductVariation::query()->where('product_id', $product->id)->sum('stock_available'),
+                    'backorder_qty' => (int) ProductVariation::query()->where('product_id', $product->id)->sum('backorder_qty'),
                 ])->save();
             }
 
@@ -213,18 +228,33 @@ class StockService
                 ->find($movement->variation_id);
 
             if ($variation) {
-                $impact = $this->stockImpact($movement);
-                $currentStock = (int) $variation->stock_available;
-                $newStock = $currentStock - $impact;
+                $metadata = is_array($movement->metadata) ? $movement->metadata : [];
+                $currentStock = max(0, (int) $variation->stock_available);
+                $currentBackorder = max(0, (int) $variation->backorder_qty);
+                $newStock = $currentStock;
+                $newBackorder = $currentBackorder;
+                $quantity = (int) $movement->quantity;
 
-                if ($newStock < 0) {
-                    throw ValidationException::withMessages([
-                        'movement' => 'Transaksi tidak dapat dibatalkan karena stok utama sudah terpakai atau berubah.',
-                    ]);
+                if ($this->affectsStock($movement)) {
+                    if ($movement->type === StockMovement::TYPE_IN) {
+                        $backorderSettled = min($quantity, (int) ($metadata['backorder_settled'] ?? 0));
+                        $availableAdded = $quantity - $backorderSettled;
+
+                        if ($availableAdded > $currentStock) {
+                            throw ValidationException::withMessages([
+                                'movement' => 'Transaksi tidak dapat dibatalkan karena stok utama sudah terpakai atau berubah.',
+                            ]);
+                        }
+
+                        $newStock = $currentStock - $availableAdded;
+                        $newBackorder = $currentBackorder + $backorderSettled;
+                    } else {
+                        $newStock = $currentStock + $quantity;
+                    }
                 }
 
                 $variation->stock_available = $newStock;
-                $metadata = is_array($movement->metadata) ? $movement->metadata : [];
+                $variation->backorder_qty = $newBackorder;
                 $poConsumed = (int) ($metadata['po_consumed'] ?? 0);
                 if ($poConsumed > 0 && $movement->type === StockMovement::TYPE_IN) {
                     $variation->stock_po = (int) $variation->stock_po + $poConsumed;
@@ -235,10 +265,11 @@ class StockService
                     'stock_movement_id' => $movement->id,
                     'user_id' => $actorId,
                     'action' => 'cancelled',
-                    'changes' => [
+                    'changes' => array_filter([
                         'stock_before' => ['before' => $currentStock, 'after' => $newStock],
-                        'quantity_impact' => ['before' => $impact, 'after' => 0],
-                    ],
+                        'backorder_qty' => $newBackorder !== $currentBackorder ? ['before' => $currentBackorder, 'after' => $newBackorder] : null,
+                        'quantity_impact' => ['before' => $this->stockImpact($movement), 'after' => 0],
+                    ]),
                     'reason' => $reason,
                 ]);
             }
@@ -253,6 +284,7 @@ class StockService
             if ($variation?->product) {
                 $variation->product->forceFill([
                     'stock_available' => (int) ProductVariation::query()->where('product_id', $variation->product_id)->sum('stock_available'),
+                    'backorder_qty' => (int) ProductVariation::query()->where('product_id', $variation->product_id)->sum('backorder_qty'),
                 ])->save();
             }
 
@@ -394,12 +426,16 @@ class StockService
             }
 
             $hasSnapshot = $this->hasStockSnapshot($movement);
-            $oldBefore = $hasSnapshot ? (int) $movement->stock_before : max(0, $currentStock - $oldEffect);
-            $oldAfter = $hasSnapshot ? (int) $movement->stock_after : $currentStock;
+            $oldBefore = $hasSnapshot ? max(0, (int) $movement->stock_before) : max(0, $currentStock - $oldEffect);
+            $oldAfter = $hasSnapshot ? max(0, (int) $movement->stock_after) : $currentStock;
             $newBefore = $oldBefore;
             $newAfter = $oldBefore + $newEffect;
 
             if ($stockDelta !== 0) {
+                if ($newStock < 0) {
+                    $variation->backorder_qty = max(0, (int) $variation->backorder_qty) + abs($newStock);
+                    $newStock = 0;
+                }
                 $variation->stock_available = $newStock;
                 $variation->save();
             }
@@ -452,6 +488,7 @@ class StockService
 
             $variation->product?->forceFill([
                 'stock_available' => (int) ProductVariation::query()->where('product_id', $variation->product_id)->sum('stock_available'),
+                'backorder_qty' => (int) ProductVariation::query()->where('product_id', $variation->product_id)->sum('backorder_qty'),
             ])->save();
 
             return $variation;

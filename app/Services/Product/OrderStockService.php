@@ -68,7 +68,16 @@ class OrderStockService
             foreach ($existing as $movement) {
                 $variation = ProductVariation::query()->lockForUpdate()->find($movement->variation_id);
                 if ($variation) {
-                    $variation->stock_available = (int) $variation->stock_available + (int) $movement->quantity;
+                    $metadata = is_array($movement->metadata) ? $movement->metadata : [];
+                    $usedAvailable = array_key_exists('stock_available_used', $metadata)
+                        ? (int) $metadata['stock_available_used']
+                        : (int) $movement->quantity;
+                    $backorderAdded = (int) ($metadata['backorder_added'] ?? 0);
+
+                    $variation->stock_available = (int) $variation->stock_available + $usedAvailable;
+                    if ($backorderAdded > 0) {
+                        $variation->backorder_qty = max(0, (int) $variation->backorder_qty - $backorderAdded);
+                    }
                     $variation->save();
                     $affected[] = $variation->product_id;
                 }
@@ -82,9 +91,15 @@ class OrderStockService
                 }
 
                 $quantity = (int) $row['qty'];
-                $stockBefore = (int) $variation->stock_available;
-                $stockAfter = $stockBefore - $quantity;
+                $stockBefore = max(0, (int) $variation->stock_available);
+                $backorderBefore = max(0, (int) $variation->backorder_qty);
+                $usedAvailable = min($stockBefore, $quantity);
+                $backorderAdded = max(0, $quantity - $usedAvailable);
+                $stockAfter = $stockBefore - $usedAvailable;
+                $backorderAfter = $backorderBefore + $backorderAdded;
+
                 $variation->stock_available = $stockAfter;
+                $variation->backorder_qty = $backorderAfter;
                 $variation->save();
 
                 $total = (float) $row['total'];
@@ -107,7 +122,14 @@ class OrderStockService
                     'reference_no' => $order->external_order_id,
                     'channel' => $order->marketplace?->name ?? ucfirst((string) $order->marketplace?->code),
                     'note' => 'Penjualan otomatis dari order',
-                    'metadata' => ['order_status' => $order->status, 'order_status_group' => $order->status_group],
+                    'metadata' => [
+                        'order_status' => $order->status,
+                        'order_status_group' => $order->status_group,
+                        'stock_available_used' => $usedAvailable,
+                        'backorder_added' => $backorderAdded,
+                        'backorder_before' => $backorderBefore,
+                        'backorder_after' => $backorderAfter,
+                    ],
                     'occurred_at' => ($order->pay_time ?? $order->order_created_at ?? now())->toDateString(),
                 ]);
 
@@ -115,11 +137,12 @@ class OrderStockService
                     'stock_movement_id' => $movement->id,
                     'user_id' => $order->user_id,
                     'action' => 'created',
-                    'changes' => [
+                    'changes' => array_filter([
                         'quantity' => ['before' => null, 'after' => $quantity],
                         'stock_before' => ['before' => null, 'after' => $stockBefore],
                         'stock_after' => ['before' => null, 'after' => $stockAfter],
-                    ],
+                        'backorder_qty' => $backorderAdded > 0 ? ['before' => $backorderBefore, 'after' => $backorderAfter] : null,
+                    ]),
                     'reason' => null,
                 ]);
 
@@ -131,6 +154,7 @@ class OrderStockService
                 if ($product) {
                     $product->forceFill([
                         'stock_available' => (int) ProductVariation::query()->where('product_id', $productId)->sum('stock_available'),
+                        'backorder_qty' => (int) ProductVariation::query()->where('product_id', $productId)->sum('backorder_qty'),
                     ])->save();
                 }
             }

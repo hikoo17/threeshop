@@ -362,6 +362,7 @@ class ProductCatalogService
                 ? $this->originalPrice($price, $baseOriginal)
                 : (float) $product->original_price,
             'stock_available' => (int) $variations->sum('stock_available'),
+            'backorder_qty' => (int) $variations->sum('backorder_qty'),
             'stock_po' => (int) $variations->sum('stock_po'),
             'stock_reserved' => (int) $variations->sum('stock_reserved'),
             'has_model' => $real->isNotEmpty(),
