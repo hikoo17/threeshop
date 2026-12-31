@@ -104,35 +104,32 @@
                             @endif
                         </div>
                         <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-                            <select name="supplier" class="input min-w-0">
+                            <select name="supplier" onchange="this.form.submit()" class="input min-w-0">
                                 <option value="">Semua Supplier</option>
                                 @foreach ($supplierOptions as $supplier)
                                     <option value="{{ $supplier }}" @selected($filters['supplier'] === $supplier)>{{ $supplier }}</option>
                                 @endforeach
                             </select>
-                            <select name="channel" class="input min-w-0">
+                            <select name="channel" onchange="this.form.submit()" class="input min-w-0">
                                 <option value="">Semua Kanal</option>
                                 @foreach ($channelOptions as $channel)
                                     <option value="{{ $channel }}" @selected($filters['channel'] === $channel)>{{ $channel }}</option>
                                 @endforeach
                             </select>
-                            <select name="user" class="input min-w-0">
+                            <select name="user" onchange="this.form.submit()" class="input min-w-0">
                                 <option value="0">Semua Pengguna</option>
                                 @foreach ($userOptions as $userOption)
                                     <option value="{{ $userOption->id }}" @selected($filters['user'] === (int) $userOption->id)>{{ $userOption->name }}</option>
                                 @endforeach
                             </select>
-                            <select name="status" class="input min-w-0">
+                            <select name="status" onchange="this.form.submit()" class="input min-w-0">
                                 <option value="">Semua Status</option>
                                 @foreach ($statusLabels as $value => $label)
                                     <option value="{{ $value }}" @selected($filters['status'] === $value)>{{ $label }}</option>
                                 @endforeach
                             </select>
-                            <input type="date" name="date_from" value="{{ $filters['date_from'] }}" max="{{ now()->toDateString() }}" class="input min-w-0" title="Tanggal mulai">
-                            <input type="date" name="date_to" value="{{ $filters['date_to'] }}" max="{{ now()->toDateString() }}" class="input min-w-0" title="Tanggal akhir">
-                        </div>
-                        <div class="mt-2 flex justify-end">
-                            <button type="submit" class="btn btn-secondary btn-sm">Terapkan Filter</button>
+                            <input type="date" name="date_from" value="{{ $filters['date_from'] }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()" class="input min-w-0" title="Tanggal mulai">
+                            <input type="date" name="date_to" value="{{ $filters['date_to'] }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()" class="input min-w-0" title="Tanggal akhir">
                         </div>
                     </div>
                 </form>
