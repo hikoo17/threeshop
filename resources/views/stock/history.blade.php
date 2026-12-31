@@ -128,8 +128,8 @@
                         <input type="hidden" name="type" value="{{ $filters['type'] }}">
                     @endif
 
-                    <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-12 lg:items-center">
-                        <div class="lg:col-span-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="min-w-[220px] flex-1">
                             <label for="history-search" class="sr-only">Cari riwayat</label>
                             <div class="relative">
                                 <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true"></i>
@@ -143,7 +143,7 @@
                                 >
                             </div>
                         </div>
-                        <div class="lg:col-span-3">
+                        <div class="w-full min-w-0 sm:w-[220px] lg:w-[250px]">
                             <label for="history-variation" class="sr-only">Produk</label>
                             <select id="history-variation" name="variation" onchange="this.form.submit()" class="input">
                                 <option value="0">Semua Produk</option>
@@ -152,7 +152,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="lg:col-span-2">
+                        <div class="w-full min-w-0 sm:w-[170px] lg:w-[200px]">
                             <label for="history-category" class="sr-only">Kategori transaksi</label>
                             <select id="history-category" name="category" onchange="this.form.submit()" class="input">
                                 <option value="">Semua Kategori</option>
@@ -161,14 +161,14 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="lg:col-span-2">
+                        <div class="w-full min-w-0 sm:w-[130px]">
                             <label for="history-sort" class="sr-only">Urutan</label>
                             <select id="history-sort" name="sort" onchange="this.form.submit()" class="input">
                                 <option value="desc" @selected($filters['sort'] === 'desc')>Terbaru</option>
                                 <option value="asc" @selected($filters['sort'] === 'asc')>Terlama</option>
                             </select>
                         </div>
-                        <div class="flex items-center justify-end lg:col-span-1">
+                        <div class="flex shrink-0 items-center justify-end">
                             @if ($filtered)
                                 <a href="{{ route('stock.history') }}" class="btn btn-ghost btn-icon" title="Atur ulang filter" aria-label="Atur ulang filter">
                                     <i data-lucide="rotate-ccw" class="h-4 w-4" aria-hidden="true"></i>
