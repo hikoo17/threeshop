@@ -317,7 +317,7 @@
                         </div>
 
                         {{-- Detail Pihak / Alasan Kondisional --}}
-                        <div x-show="showSupplier" x-cloak class="grid gap-4 border-t border-ink-200/60 pt-4 sm:grid-cols-2">
+                        <div x-show="showSupplier" x-cloak class="grid gap-4 sm:grid-cols-2">
                             <div>
                                 <label for="stock-supplier" class="label">Supplier</label>
                                 <input id="stock-supplier" name="supplier_name" type="text" list="stock-supplier-options" maxlength="191" value="{{ old('supplier_name') }}" placeholder="Nama supplier / vendor" class="input">
@@ -384,7 +384,7 @@
                         </div>
 
                         {{-- Nilai & Biaya --}}
-                        <div x-show="showSalePrice || showDiscount || isPurchase" x-cloak class="grid gap-4 border-t border-ink-200/60 pt-4 sm:grid-cols-2">
+                        <div x-show="showSalePrice || showDiscount || isPurchase" x-cloak class="grid gap-4 sm:grid-cols-2">
                             <div x-show="showSalePrice" x-cloak>
                                 <label for="stock-unit-price" class="label">Harga Jual per Unit</label>
                                 <input id="stock-unit-price" name="unit_price" x-model="unitPrice" type="number" min="0" step="0.01" :placeholder="preview ? angka(preview.price) : '0'" class="input tabular-nums">
@@ -412,7 +412,7 @@
                         </div>
 
                         {{-- Catatan & Lampiran --}}
-                        <div class="space-y-4 border-t border-ink-200/60 pt-4">
+                        <div class="space-y-4">
                             <div>
                                 <label for="stock-note" class="label">
                                     Catatan
@@ -436,17 +436,27 @@
                                 <label for="stock-attachment" class="label">
                                     Lampiran
                                 </label>
-                                <input
-                                    id="stock-attachment"
-                                    name="attachments[]"
-                                    type="file"
-                                    accept="image/*,application/pdf"
-                                    multiple
-                                    x-ref="attachmentInput"
-                                    @change="handleAttachments($event)"
-                                    class="block w-full text-xs text-ink-600 file:mr-3 file:rounded-lg file:border-0 file:bg-ink-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-ink-700 hover:file:bg-ink-200"
+                                <label
+                                    for="stock-attachment"
+                                    class="group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ink-200 bg-ink-50/50 px-4 py-6 text-center transition hover:border-forest-300 hover:bg-forest-50/40"
                                 >
-                                <p class="form-hint">Bisa pilih beberapa file (maks. 3): foto barang, invoice, surat jalan, atau bukti retur. Maks. 4 MB per file.</p>
+                                    <span class="flex h-10 w-10 items-center justify-center rounded-full bg-white text-forest-600 shadow-xs ring-1 ring-ink-200 transition group-hover:ring-forest-200">
+                                        <i data-lucide="image-plus" class="h-5 w-5" aria-hidden="true"></i>
+                                    </span>
+                                    <span class="text-xs font-semibold text-ink-800">Pilih file atau tarik ke sini</span>
+                                    <span class="text-[11px] text-ink-500">Maks. 3 file &middot; JPG, PNG, WebP, atau PDF &middot; 4 MB per file</span>
+                                    <input
+                                        id="stock-attachment"
+                                        name="attachments[]"
+                                        type="file"
+                                        accept="image/*,application/pdf"
+                                        multiple
+                                        x-ref="attachmentInput"
+                                        @change="handleAttachments($event)"
+                                        class="sr-only"
+                                    >
+                                </label>
+                                <p class="form-hint">Bisa pilih beberapa file: foto barang, invoice, surat jalan, atau bukti retur.</p>
                                 <p x-show="attachmentWarning" x-text="attachmentWarning" class="mt-1 text-[11px] font-medium text-amber-700"></p>
                                 <div x-show="attachmentPreviews.length > 0" x-cloak class="mt-3 space-y-2">
                                     <template x-for="(attachment, index) in attachmentPreviews" :key="index">
@@ -481,7 +491,7 @@
                             Pesanan marketplace yang sudah tersinkron otomatis sudah mengurangi stok. Nomor pesanan yang sama akan ditolak untuk mencegah pengurangan ganda.
                         </div>
 
-                        <div class="flex flex-wrap items-center justify-end gap-3 border-t border-ink-200/70 pt-4">
+                        <div class="flex flex-wrap items-center justify-end gap-3">
                             <button type="submit" class="btn btn-primary" :disabled="isInsufficient">
                                 <i data-lucide="save" class="h-4 w-4" aria-hidden="true"></i>
                                 {{ $isIncoming ? 'Simpan Barang Masuk' : 'Simpan Barang Keluar' }}
