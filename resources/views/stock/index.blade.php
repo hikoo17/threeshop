@@ -17,9 +17,9 @@
     $currentRoute = $isMasuk ? 'stock.in' : ($isKeluar ? 'stock.out' : 'stock.index');
 
     $summaryCards = [
-        ['label' => 'Stok Utama', 'value' => $num($summary['total_stock']), 'icon' => 'warehouse', 'tone' => 'bg-forest-50 text-forest-700 ring-forest-600/10', 'valueClass' => 'text-ink-900', 'span' => ''],
-        ['label' => 'Nilai Stok', 'value' => $fmt($summary['total_value']), 'icon' => 'wallet', 'tone' => 'bg-sky-50 text-sky-700 ring-sky-600/10', 'valueClass' => 'text-ink-900', 'span' => ''],
-        ['label' => 'Total Penjualan', 'value' => $fmt($summary['total_sales']), 'icon' => 'trending-up', 'tone' => 'bg-amber-50 text-amber-700 ring-amber-600/10', 'valueClass' => 'text-ink-900', 'span' => ''],
+        ['label' => 'Stok Utama', 'value' => $num($summary['total_stock']), 'icon' => 'warehouse', 'tone' => 'bg-forest-50 text-forest-700 ring-forest-600/10', 'valueClass' => 'text-ink-900', 'span' => 'xl:col-span-2'],
+        ['label' => 'Nilai Stok', 'value' => $fmt($summary['total_value']), 'icon' => 'wallet', 'tone' => 'bg-sky-50 text-sky-700 ring-sky-600/10', 'valueClass' => 'text-ink-900', 'span' => 'xl:col-span-2'],
+        ['label' => 'Total Penjualan', 'value' => $fmt($summary['total_sales']), 'icon' => 'trending-up', 'tone' => 'bg-amber-50 text-amber-700 ring-amber-600/10', 'valueClass' => 'text-ink-900', 'span' => 'xl:col-span-2'],
         ['label' => 'Total Pembelian', 'value' => $fmt($summary['total_purchase']), 'icon' => 'shopping-cart', 'tone' => 'bg-orange-50 text-orange-700 ring-orange-600/10', 'valueClass' => 'text-ink-900', 'span' => ''],
         [
             'label' => 'Laba Total',
@@ -70,7 +70,7 @@
 
         @if ($isRekap)
             {{-- Ringkasan --}}
-            <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Ringkasan stok">
+            <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-6" aria-label="Ringkasan stok">
                 @foreach ($summaryCards as $card)
                     <div class="card flex items-center gap-4 p-4 sm:p-5 {{ $card['span'] }}">
                         <span class="icon-tile {{ $card['tone'] }} ring-1 ring-inset">
