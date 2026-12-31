@@ -371,15 +371,6 @@
     font-family: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif !important;
 }
 
-.swal2-icon {
-    width: 3.25rem !important;
-    height: 3.25rem !important;
-    margin: 0 auto 0.9rem !important;
-}
-
-.swal2-icon .swal2-icon-content {
-    font-size: 1.6rem !important;
-}
 
 .swal2-title {
     margin: 0 !important;
