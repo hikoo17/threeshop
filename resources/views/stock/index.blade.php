@@ -20,14 +20,14 @@
         ['label' => 'Stok Utama', 'value' => $num($summary['total_stock']), 'icon' => 'warehouse', 'tone' => 'bg-forest-50 text-forest-700 ring-forest-600/10', 'valueClass' => 'text-ink-900', 'span' => 'xl:col-span-2'],
         ['label' => 'Nilai Stok', 'value' => $fmt($summary['total_value']), 'icon' => 'wallet', 'tone' => 'bg-sky-50 text-sky-700 ring-sky-600/10', 'valueClass' => 'text-ink-900', 'span' => 'xl:col-span-2'],
         ['label' => 'Total Penjualan', 'value' => $fmt($summary['total_sales']), 'icon' => 'trending-up', 'tone' => 'bg-amber-50 text-amber-700 ring-amber-600/10', 'valueClass' => 'text-ink-900', 'span' => 'xl:col-span-2'],
-        ['label' => 'Total Pembelian', 'value' => $fmt($summary['total_purchase']), 'icon' => 'shopping-cart', 'tone' => 'bg-orange-50 text-orange-700 ring-orange-600/10', 'valueClass' => 'text-ink-900', 'span' => ''],
+        ['label' => 'Total Pembelian', 'value' => $fmt($summary['total_purchase']), 'icon' => 'shopping-cart', 'tone' => 'bg-orange-50 text-orange-700 ring-orange-600/10', 'valueClass' => 'text-ink-900', 'span' => 'sm:col-span-2 xl:col-span-3'],
         [
             'label' => 'Laba Total',
             'value' => $fmt($summary['total_profit']),
             'icon' => 'chart-no-axes-combined',
             'tone' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/10',
             'valueClass' => $summary['total_profit'] >= 0 ? 'text-emerald-700' : 'text-red-700',
-            'span' => 'sm:col-span-2 xl:col-span-4',
+            'span' => 'sm:col-span-2 xl:col-span-3',
         ],
     ];
 @endphp
