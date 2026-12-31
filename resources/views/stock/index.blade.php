@@ -108,6 +108,14 @@
                 <div>
                     <h2 class="section-title">Daftar Stok</h2>
                     <p class="section-subtitle">{{ $num($rows->total()) }} varian ditampilkan</p>
+                    <div class="mt-2.5 inline-flex flex-wrap items-center gap-1 rounded-lg bg-ink-100 p-1">
+                        @foreach (['' => 'Semua', 'aman' => 'Aman', 'menipis' => 'Menipis', 'habis' => 'Habis', 'backorder' => 'Backorder'] as $statusValue => $statusLabel)
+                            <a href="{{ route('stock.index', array_filter(['stock_status' => $statusValue ?: null] + $queryBase)) }}"
+                               class="rounded-md px-2.5 py-1 text-[11px] font-semibold transition {{ $filters['stock_status'] === $statusValue ? 'bg-white text-forest-700 shadow-xs' : 'text-ink-600 hover:text-ink-900' }}">
+                                {{ $statusLabel }}
+                            </a>
+                        @endforeach
+                    </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
                     <a href="{{ route('stock.in') }}" class="btn btn-stock-in btn-sm">
@@ -163,15 +171,6 @@
                         @endif
                     </div>
                 </form>
-
-                <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    @foreach (['' => 'Semua', 'aman' => 'Aman', 'menipis' => 'Menipis', 'habis' => 'Habis', 'backorder' => 'Backorder'] as $statusValue => $statusLabel)
-                        <a href="{{ route('stock.index', array_filter(['stock_status' => $statusValue ?: null] + $queryBase)) }}"
-                           class="rounded-md px-2.5 py-1 text-[11px] font-semibold transition {{ $filters['stock_status'] === $statusValue ? 'bg-forest-600 text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200' }}">
-                            {{ $statusLabel }}
-                        </a>
-                    @endforeach
-                </div>
             </div>
 
             @if ($rows->isEmpty())
