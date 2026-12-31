@@ -229,7 +229,7 @@
                                                 @else
                                                     <p class="max-w-[220px] truncate text-xs font-normal text-ink-900" title="{{ $row['name'] }}">{{ $row['name'] }}</p>
                                                 @endif
-                                                <p class="truncate text-xs text-ink-900">{{ $row['variation'] }} &middot; {{ $row['sku'] }}</p>
+                                                <p class="truncate text-xs text-ink-900">{{ $row['variation'] }}@if ($row['sku'] && $row['sku'] !== '—') &middot; {{ $row['sku'] }}@endif</p>
                                             </div>
                                         </div>
                                     </td>
@@ -295,7 +295,7 @@
                                         @else
                                             <p class="truncate text-[13px] font-semibold text-ink-900">{{ $row['name'] }}</p>
                                         @endif
-                                        <p class="truncate text-[11px] text-ink-500">{{ $row['variation'] }} &middot; {{ $row['sku'] }}</p>
+                                        <p class="truncate text-[11px] text-ink-500">{{ $row['variation'] }}@if ($row['sku'] && $row['sku'] !== '—') &middot; {{ $row['sku'] }}@endif</p>
                                     </div>
                                 </div>
                                 <x-ui.badge :tone="$row['status_tone']">{{ $row['status_label'] }}</x-ui.badge>
