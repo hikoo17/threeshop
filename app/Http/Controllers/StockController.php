@@ -867,7 +867,7 @@ class StockController extends Controller
             'internal_purpose' => ['nullable', 'string', 'max:191'],
             'lost_reason' => ['nullable', 'string', 'max:191'],
             'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
-            'attachments' => ['nullable', 'array', 'max:5'],
+            'attachments' => ['nullable', 'array', 'max:3'],
             'attachments.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
             'idempotency_key' => ['nullable', 'string', 'max:80'],
             'occurred_at' => ['nullable', 'date', 'before_or_equal:today'],

@@ -59,12 +59,8 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
-                    <a href="{{ route('stock.history') }}" class="btn btn-secondary btn-sm">
-                        <i data-lucide="arrow-left" class="h-4 w-4" aria-hidden="true"></i>
-                        Kembali
-                    </a>
                     @if ($d['can_correct'])
-                        <button type="button" @click="openCorrection()" class="btn btn-secondary btn-sm">
+                        <button type="button" @click="openCorrection()" class="btn btn-sm bg-amber-500 text-white shadow-sm hover:bg-amber-600 focus-visible:ring-amber-400">
                             <i data-lucide="pencil" class="h-3.5 w-3.5" aria-hidden="true"></i>
                             Koreksi
                         </button>
@@ -266,6 +262,67 @@
                 </section>
             </div>
         </div>
+
+        {{-- Modal koreksi transaksi --}}
+        <div
+            x-show="correctionOpen"
+            x-cloak
+            x-transition.opacity
+            class="fixed inset-0 z-[80] flex items-center justify-center bg-ink-950/50 p-4 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="correction-title"
+            @keydown.escape.window="if (correctionOpen) closeCorrection()"
+        >
+            <div class="w-full max-w-lg overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-pop" @click.stop>
+                <div class="flex items-start justify-between gap-3 border-b border-ink-100 px-5 py-4">
+                    <div>
+                        <h2 id="correction-title" class="text-base font-bold text-ink-900">Koreksi Transaksi</h2>
+                        <p class="mt-0.5 text-xs text-ink-500">Perubahan akan tercatat di audit trail.</p>
+                    </div>
+                    <button type="button" @click="closeCorrection()" class="btn btn-ghost btn-icon" aria-label="Tutup modal koreksi">
+                        <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <form @submit.prevent="submitCorrection()" class="space-y-4 p-5">
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="correction-quantity" class="label">Jumlah</label>
+                            <input id="correction-quantity" type="number" min="1" step="1" x-model.number="correctionForm.quantity" class="input tabular-nums">
+                        </div>
+                        <div>
+                            <label for="correction-reference" class="label">Nomor Referensi</label>
+                            <input id="correction-reference" type="text" maxlength="191" x-model="correctionForm.reference_no" class="input">
+                        </div>
+                        <div>
+                            <label for="correction-supplier" class="label">Supplier</label>
+                            <input id="correction-supplier" type="text" maxlength="191" x-model="correctionForm.supplier_name" class="input">
+                        </div>
+                        <div>
+                            <label for="correction-po" class="label">No. Purchase Order</label>
+                            <input id="correction-po" type="text" maxlength="191" x-model="correctionForm.purchase_order_no" class="input">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="correction-note" class="label">Catatan</label>
+                        <textarea id="correction-note" rows="2" maxlength="500" x-model="correctionForm.note" class="input resize-y"></textarea>
+                    </div>
+                    <div>
+                        <label for="correction-reason" class="label">Alasan Koreksi <span class="font-normal text-red-600">*</span></label>
+                        <textarea id="correction-reason" rows="2" maxlength="500" required x-model="correctionForm.correction_reason" placeholder="Contoh: kesalahan jumlah penerimaan" class="input resize-y"></textarea>
+                    </div>
+                    <p x-show="correctionError" x-text="correctionError" class="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700"></p>
+                    <div class="flex justify-end gap-2 border-t border-ink-100 pt-4">
+                        <button type="button" @click="closeCorrection()" class="btn btn-secondary btn-sm">Batal</button>
+                        <button type="submit" class="btn btn-sm bg-amber-500 text-white shadow-sm hover:bg-amber-600 focus-visible:ring-amber-400" :disabled="correctionSaving">
+                            <span x-show="!correctionSaving">Simpan Koreksi</span>
+                            <span x-show="correctionSaving">Menyimpan...</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 @endsection
 
@@ -274,11 +331,72 @@
         function movementDetailPage(config) {
             const csrf = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 
-            const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-            }[char]));
+            const freshCorrection = () => ({
+                quantity: config.correction?.quantity ?? '',
+                reference_no: config.correction?.reference_no ?? '',
+                supplier_name: config.correction?.supplier_name ?? '',
+                purchase_order_no: config.correction?.purchase_order_no ?? '',
+                note: config.correction?.note ?? '',
+                correction_reason: '',
+            });
 
             return {
+                correctionOpen: false,
+                correctionSaving: false,
+                correctionError: '',
+                correctionForm: freshCorrection(),
+
+                openCorrection() {
+                    this.correctionForm = freshCorrection();
+                    this.correctionError = '';
+                    this.correctionOpen = true;
+                },
+
+                closeCorrection() {
+                    if (this.correctionSaving) return;
+                    this.correctionOpen = false;
+                },
+
+                async submitCorrection() {
+                    if (!this.correctionForm.correction_reason?.trim()) {
+                        this.correctionError = 'Alasan koreksi wajib diisi.';
+                        return;
+                    }
+
+                    this.correctionSaving = true;
+                    this.correctionError = '';
+
+                    try {
+                        const response = await fetch(config.updateUrl, {
+                            method: 'PUT',
+                            credentials: 'same-origin',
+                            headers: {
+                                Accept: 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRF-TOKEN': csrf(),
+                            },
+                            body: JSON.stringify({
+                                ...this.correctionForm,
+                                quantity: Number(this.correctionForm.quantity) || null,
+                            }),
+                        });
+                        const data = await response.json().catch(() => ({}));
+
+                        if (!response.ok) {
+                            const firstError = data.errors ? Object.values(data.errors).flat()[0] : null;
+                            throw new Error(firstError || data.message || 'Gagal mengoreksi transaksi.');
+                        }
+
+                        await Swal.fire({ icon: 'success', title: 'Berhasil', text: data.message || 'Transaksi dikoreksi.', confirmButtonColor: '#d97706' });
+                        window.location.reload();
+                    } catch (error) {
+                        this.correctionError = error.message || 'Gagal mengoreksi transaksi.';
+                    } finally {
+                        this.correctionSaving = false;
+                    }
+                },
+
                 async openCancel() {
                     const result = await Swal.fire({
                         icon: 'warning',
@@ -320,94 +438,6 @@
                         window.location.reload();
                     } catch (error) {
                         await Swal.fire({ icon: 'error', title: 'Gagal', text: error.message || 'Gagal membatalkan transaksi.', confirmButtonColor: '#1d4ed8' });
-                    }
-                },
-
-                async openCorrection() {
-                    const correction = config.correction || {};
-
-                    const html = `
-                        <div class="space-y-3 text-left">
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold text-slate-600">Jumlah</label>
-                                <input id="corr-quantity" type="number" min="1" step="1" class="swal2-input !mt-0 !w-full !max-w-none" value="${escapeHtml(correction.quantity)}">
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold text-slate-600">Nomor Referensi</label>
-                                <input id="corr-reference" type="text" class="swal2-input !mt-0 !w-full !max-w-none" value="${escapeHtml(correction.reference_no || '')}">
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold text-slate-600">Supplier</label>
-                                <input id="corr-supplier" type="text" class="swal2-input !mt-0 !w-full !max-w-none" value="${escapeHtml(correction.supplier_name || '')}">
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold text-slate-600">No. Purchase Order</label>
-                                <input id="corr-po" type="text" class="swal2-input !mt-0 !w-full !max-w-none" value="${escapeHtml(correction.purchase_order_no || '')}">
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold text-slate-600">Catatan</label>
-                                <textarea id="corr-note" rows="2" class="swal2-textarea !mt-0 !w-full !max-w-none">${escapeHtml(correction.note || '')}</textarea>
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold text-slate-600">Alasan Koreksi <span class="text-red-500">*</span></label>
-                                <textarea id="corr-reason" rows="2" class="swal2-textarea !mt-0 !w-full !max-w-none" placeholder="Contoh: kesalahan jumlah penerimaan"></textarea>
-                            </div>
-                        </div>
-                    `;
-
-                    const result = await Swal.fire({
-                        title: 'Koreksi Transaksi',
-                        html,
-                        width: 620,
-                        focusConfirm: false,
-                        showCancelButton: true,
-                        confirmButtonText: 'Simpan Koreksi',
-                        cancelButtonText: 'Batal',
-                        confirmButtonColor: '#1d4ed8',
-                        cancelButtonColor: '#64748b',
-                        reverseButtons: true,
-                        preConfirm: () => {
-                            const reason = document.getElementById('corr-reason')?.value.trim();
-                            if (!reason) {
-                                Swal.showValidationMessage('Alasan koreksi wajib diisi.');
-                                return false;
-                            }
-                            return {
-                                quantity: Number(document.getElementById('corr-quantity')?.value) || null,
-                                reference_no: document.getElementById('corr-reference')?.value || '',
-                                supplier_name: document.getElementById('corr-supplier')?.value || '',
-                                purchase_order_no: document.getElementById('corr-po')?.value || '',
-                                note: document.getElementById('corr-note')?.value || '',
-                                correction_reason: reason,
-                            };
-                        },
-                    });
-
-                    if (!result.isConfirmed || !result.value) return;
-
-                    try {
-                        const response = await fetch(config.updateUrl, {
-                            method: 'PUT',
-                            credentials: 'same-origin',
-                            headers: {
-                                Accept: 'application/json',
-                                'Content-Type': 'application/json',
-                                'X-Requested-With': 'XMLHttpRequest',
-                                'X-CSRF-TOKEN': csrf(),
-                            },
-                            body: JSON.stringify(result.value),
-                        });
-                        const data = await response.json().catch(() => ({}));
-
-                        if (!response.ok) {
-                            const firstError = data.errors ? Object.values(data.errors).flat()[0] : null;
-                            throw new Error(firstError || data.message || 'Gagal mengoreksi transaksi.');
-                        }
-
-                        await Swal.fire({ icon: 'success', title: 'Berhasil', text: data.message || 'Transaksi dikoreksi.', confirmButtonColor: '#1d4ed8' });
-                        window.location.reload();
-                    } catch (error) {
-                        await Swal.fire({ icon: 'error', title: 'Gagal', text: error.message || 'Gagal mengoreksi transaksi.', confirmButtonColor: '#1d4ed8' });
                     }
                 },
             };

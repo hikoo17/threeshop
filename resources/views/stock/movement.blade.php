@@ -26,11 +26,23 @@
             discount: @js(old('discount', '')),
             extraCost: @js(old('extra_cost', '')),
             attachmentPreviews: [],
+            attachmentWarning: '',
             handleAttachments(event) {
                 this.attachmentPreviews.forEach((item) => {
                     if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
                 });
-                this.attachmentPreviews = Array.from(event.target.files || []).map((file) => {
+                let files = Array.from(event.target.files || []);
+                this.attachmentWarning = '';
+                if (files.length > 3) {
+                    files = files.slice(0, 3);
+                    this.attachmentWarning = 'Maksimal 3 lampiran. Hanya 3 file pertama yang digunakan.';
+                    if (typeof DataTransfer !== 'undefined' && event.target) {
+                        const transfer = new DataTransfer();
+                        files.forEach((file) => transfer.items.add(file));
+                        event.target.files = transfer.files;
+                    }
+                }
+                this.attachmentPreviews = files.map((file) => {
                     const isImage = file.type.startsWith('image/');
                     const isPdf = file.type === 'application/pdf';
                     return {
@@ -422,7 +434,7 @@
 
                             <div>
                                 <label for="stock-attachment" class="label">
-                                    Lampiran <span class="font-normal text-ink-400">(opsional)</span>
+                                    Lampiran
                                 </label>
                                 <input
                                     id="stock-attachment"
@@ -434,7 +446,8 @@
                                     @change="handleAttachments($event)"
                                     class="block w-full text-xs text-ink-600 file:mr-3 file:rounded-lg file:border-0 file:bg-ink-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-ink-700 hover:file:bg-ink-200"
                                 >
-                                <p class="form-hint">Bisa pilih beberapa file: foto barang, invoice, surat jalan, atau bukti retur. Maks. 4 MB per file.</p>
+                                <p class="form-hint">Bisa pilih beberapa file (maks. 3): foto barang, invoice, surat jalan, atau bukti retur. Maks. 4 MB per file.</p>
+                                <p x-show="attachmentWarning" x-text="attachmentWarning" class="mt-1 text-[11px] font-medium text-amber-700"></p>
                                 <div x-show="attachmentPreviews.length > 0" x-cloak class="mt-3 space-y-2">
                                     <template x-for="(attachment, index) in attachmentPreviews" :key="index">
                                         <div class="flex items-center gap-3 rounded-xl border border-ink-200 bg-ink-50/60 p-3">
