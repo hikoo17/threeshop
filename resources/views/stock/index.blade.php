@@ -25,7 +25,7 @@
             'label' => 'Laba Total',
             'value' => $fmt($summary['total_profit']),
             'icon' => 'chart-no-axes-combined',
-            'tone' => 'bg-violet-50 text-violet-700 ring-violet-600/10',
+            'tone' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/10',
             'valueClass' => $summary['total_profit'] >= 0 ? 'text-emerald-700' : 'text-red-700',
             'span' => 'sm:col-span-2 xl:col-span-4',
         ],
