@@ -27,6 +27,20 @@
             extraCost: @js(old('extra_cost', '')),
             attachmentPreviews: [],
             attachmentWarning: '',
+            attachmentDragging: false,
+            handleAttachmentDrop(event) {
+                this.attachmentDragging = false;
+                const files = Array.from(event.dataTransfer?.files || []);
+                if (!files.length || !this.$refs.attachmentInput) {
+                    return;
+                }
+                if (typeof DataTransfer !== 'undefined') {
+                    const transfer = new DataTransfer();
+                    files.slice(0, 3).forEach((file) => transfer.items.add(file));
+                    this.$refs.attachmentInput.files = transfer.files;
+                }
+                this.handleAttachments({ target: this.$refs.attachmentInput });
+            },
             handleAttachments(event) {
                 this.attachmentPreviews.forEach((item) => {
                     if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
@@ -438,10 +452,14 @@
                                 </label>
                                 <label
                                     for="stock-attachment"
-                                    class="group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-[2.5px] border-dashed border-ink-300 bg-ink-50/50 px-4 py-8 text-center transition hover:border-forest-300 hover:bg-forest-50/40"
+                                    class="upload-dropzone group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl bg-ink-50/50 px-4 py-10 text-center transition hover:bg-forest-50/40"
+                                    :class="{ 'is-dragging bg-forest-50/70': attachmentDragging }"
+                                    @dragover.prevent="attachmentDragging = true"
+                                    @dragleave.prevent="attachmentDragging = false"
+                                    @drop.prevent="handleAttachmentDrop($event)"
                                 >
-                                    <span class="flex h-10 w-10 items-center justify-center rounded-full bg-white text-forest-600 shadow-xs ring-1 ring-ink-200 transition group-hover:ring-forest-200">
-                                        <i data-lucide="image-plus" class="h-5 w-5" aria-hidden="true"></i>
+                                    <span class="flex h-11 w-11 items-center justify-center rounded-full bg-white text-forest-600 shadow-xs ring-1 ring-ink-200 transition group-hover:ring-forest-200">
+                                        <i data-lucide="upload" class="h-5 w-5" aria-hidden="true"></i>
                                     </span>
                                     <span class="text-xs font-semibold text-ink-800">Pilih file atau tarik ke sini</span>
                                     <span class="text-[11px] text-ink-500">Maks. 3 file &middot; JPG, PNG, WebP, atau PDF &middot; 4 MB per file</span>
@@ -506,7 +524,6 @@
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <h2 class="section-title">Ringkasan</h2>
-                            <p class="mt-1 text-xs text-ink-500">Perkiraan perubahan stok & nilai.</p>
                         </div>
                         <span
                             class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
@@ -542,23 +559,23 @@
                     <dl x-cloak class="mt-5 space-y-2.5 text-sm tabular-nums">
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-ink-500">Stok Saat Ini</dt>
-                            <dd class="font-semibold text-ink-900" x-text="preview ? angka(stockBefore) : '?'"></dd>
+                            <dd class="font-semibold text-ink-900" x-text="preview ? angka(stockBefore) : '-'"></dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-ink-500">Stok Minimum</dt>
-                            <dd class="font-semibold text-ink-900" x-text="preview ? angka(preview?.min_stock ?? 0) : '?'"></dd>
+                            <dd class="font-semibold text-ink-900" x-text="preview ? angka(preview?.min_stock ?? 0) : '-'"></dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-ink-500" x-text="movementType === 'in' ? 'Jumlah Masuk' : 'Jumlah Keluar'"></dt>
                             <dd
                                 class="font-semibold"
                                 :class="stockDelta > 0 ? 'text-emerald-700' : (stockDelta < 0 ? 'text-sky-700' : 'text-ink-500')"
-                                x-text="preview ? ((stockDelta > 0 ? '+' : stockDelta < 0 ? '-' : '') + angka(Math.abs(stockDelta))) : '?'"
+                                x-text="preview ? ((stockDelta > 0 ? '+' : stockDelta < 0 ? '-' : '') + angka(Math.abs(stockDelta))) : '-'"
                             ></dd>
                         </div>
                         <div class="flex items-center justify-between gap-4 border-t border-ink-200/70 pt-3">
                             <dt class="font-semibold text-ink-700">Stok Setelah</dt>
-                            <dd class="text-base font-bold" :class="stockAfter < 0 ? 'text-red-600' : 'text-ink-900'" x-text="preview ? angka(stockAfter) : '?'"></dd>
+                            <dd class="text-base font-bold" :class="stockAfter < 0 ? 'text-red-600' : 'text-ink-900'" x-text="preview ? angka(stockAfter) : '-'"></dd>
                         </div>
                     </dl>
 
@@ -575,11 +592,11 @@
                     <div x-cloak class="mt-5 space-y-2.5 border-t border-ink-200/70 pt-4 text-sm tabular-nums">
                         <div class="flex items-center justify-between gap-4">
                             <span class="text-ink-500" x-text="unitLabel"></span>
-                            <span class="font-semibold text-ink-900" x-text="preview ? rupiah(unitValue) : '?'"></span>
+                            <span class="font-semibold text-ink-900" x-text="preview ? rupiah(unitValue) : '-'"></span>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <span class="text-ink-500" x-text="totalLabel"></span>
-                            <span class="text-base font-bold text-ink-900" x-text="preview ? rupiah(previewTotal) : '?'"></span>
+                            <span class="text-base font-bold text-ink-900" x-text="preview ? rupiah(previewTotal) : '-'"></span>
                         </div>
                     </div>
 
