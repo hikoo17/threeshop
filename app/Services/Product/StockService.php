@@ -86,7 +86,7 @@ class StockService
                 ]);
             }
 
-            $newStock = max(0, $currentStock + $stockDelta);
+            $newStock = $currentStock + $stockDelta;
 
             $rawUnitCost = is_numeric($data['unit_cost'] ?? null) && (float) $data['unit_cost'] > 0
                 ? round((float) $data['unit_cost'], 2)
@@ -115,6 +115,13 @@ class StockService
                 $totalAmount = round($quantity * $costPrice, 2);
             }
 
+            $poBefore = (int) $variation->stock_po;
+            $poConsumed = 0;
+            if ($type === StockMovement::TYPE_IN && $category === 'purchase' && $affectsStock && $poBefore > 0) {
+                $poConsumed = min($poBefore, $quantity);
+                $variation->stock_po = $poBefore - $poConsumed;
+            }
+
             $variation->stock_available = $newStock;
             $variation->save();
 
@@ -126,6 +133,9 @@ class StockService
             }
             if ($extraCost > 0) {
                 $metadata['extra_cost'] = $extraCost;
+            }
+            if ($poConsumed > 0) {
+                $metadata['po_consumed'] = $poConsumed;
             }
 
             $movement = StockMovement::query()->create([
@@ -157,11 +167,12 @@ class StockService
                 'stock_movement_id' => $movement->id,
                 'user_id' => $data['actor_id'] ?? $movement->user_id,
                 'action' => 'created',
-                'changes' => [
+                'changes' => array_filter([
                     'quantity' => ['before' => null, 'after' => $quantity],
                     'stock_before' => ['before' => null, 'after' => $currentStock],
                     'stock_after' => ['before' => null, 'after' => $newStock],
-                ],
+                    'stock_po' => $poConsumed > 0 ? ['before' => $poBefore, 'after' => $poBefore - $poConsumed] : null,
+                ]),
                 'reason' => null,
             ]);
 
@@ -213,6 +224,11 @@ class StockService
                 }
 
                 $variation->stock_available = $newStock;
+                $metadata = is_array($movement->metadata) ? $movement->metadata : [];
+                $poConsumed = (int) ($metadata['po_consumed'] ?? 0);
+                if ($poConsumed > 0 && $movement->type === StockMovement::TYPE_IN) {
+                    $variation->stock_po = (int) $variation->stock_po + $poConsumed;
+                }
                 $variation->save();
 
                 StockMovementAudit::query()->create([

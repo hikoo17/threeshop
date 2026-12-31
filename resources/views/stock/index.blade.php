@@ -88,7 +88,7 @@
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-ink-500 tabular-nums">
-                                <span>Stok <b class="{{ $alert['status_code'] === 'habis' ? 'text-red-700' : 'text-amber-700' }}">{{ $num($alert['stock']) }}</b></span>
+                                <span>Stok <b class="{{ in_array($alert['status_code'], ['habis', 'backorder'], true) ? 'text-red-700' : 'text-amber-700' }}">{{ $num($alert['stock']) }}</b></span>
                                 <span>Min <b class="text-ink-900">{{ $num($alert['min_stock']) }}</b></span>
                                 @if ($alert['po'] > 0)
                                     <span class="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
@@ -176,7 +176,7 @@
                 </form>
 
                 <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    @foreach (['' => 'Semua', 'habis' => 'Habis', 'menipis' => 'Menipis', 'aman' => 'Aman'] as $statusValue => $statusLabel)
+                    @foreach (['' => 'Semua', 'habis' => 'Habis', 'menipis' => 'Menipis', 'backorder' => 'Backorder', 'aman' => 'Aman'] as $statusValue => $statusLabel)
                         <a href="{{ route('stock.index', array_filter(['stock_status' => $statusValue ?: null] + $queryBase)) }}"
                            class="rounded-md px-2.5 py-1 text-[11px] font-semibold transition {{ $filters['stock_status'] === $statusValue ? 'bg-forest-600 text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200' }}">
                             {{ $statusLabel }}
@@ -237,7 +237,7 @@
                                         </div>
                                     </td>
                                     <td class="text-right">
-                                        <span class="text-sm font-extrabold {{ $row['status_code'] === 'habis' ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900') }}">{{ $num($row['stock']) }}</span>
+                                        <span class="text-sm font-extrabold {{ in_array($row['status_code'], ['habis', 'backorder'], true) ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900') }}">{{ $num($row['stock']) }}</span>
                                     </td>
                                     <td class="text-right text-xs text-ink-600">{{ $num($row['min_stock']) }}</td>
                                     <td class="text-right">
@@ -299,7 +299,7 @@
                             <div class="grid grid-cols-3 gap-2 rounded-lg bg-ink-50 px-3 py-2 text-center">
                                 <div>
                                     <p class="text-[10px] text-ink-500">Stok</p>
-                                    <p class="text-sm font-extrabold {{ $row['status_code'] === 'habis' ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900') }}">{{ $num($row['stock']) }}</p>
+                                    <p class="text-sm font-extrabold {{ in_array($row['status_code'], ['habis', 'backorder'], true) ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900') }}">{{ $num($row['stock']) }}</p>
                                 </div>
                                 <div>
                                     <p class="text-[10px] text-ink-500">Minimum</p>

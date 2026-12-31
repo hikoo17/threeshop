@@ -203,7 +203,7 @@ class StockController extends Controller
 
         $filters = $this->stockListingFilters($request);
 
-        $summary = ['total_sku' => 0, 'aman' => 0, 'menipis' => 0, 'habis' => 0];
+        $summary = ['total_sku' => 0, 'aman' => 0, 'menipis' => 0, 'habis' => 0, 'backorder' => 0];
         $alertRows = [];
 
         foreach ($allVariations as $variation) {
@@ -217,7 +217,7 @@ class StockController extends Controller
         }
 
         usort($alertRows, function (array $a, array $b): int {
-            $priority = ['habis' => 0, 'menipis' => 1];
+            $priority = ['backorder' => 0, 'habis' => 1, 'menipis' => 2];
             $left = $priority[$a['status_code']] ?? 2;
             $right = $priority[$b['status_code']] ?? 2;
 
@@ -262,7 +262,11 @@ class StockController extends Controller
         $stock = (int) $variation->stock_available;
         $minimum = max(0, (int) $variation->min_stock);
 
-        if ($stock <= 0) {
+        if ($stock < 0) {
+            return ['code' => 'backorder', 'label' => 'Backorder', 'tone' => 'danger'];
+        }
+
+        if ($stock === 0) {
             return ['code' => 'habis', 'label' => 'Habis', 'tone' => 'danger'];
         }
 
@@ -282,7 +286,7 @@ class StockController extends Controller
         return [
             'q' => trim((string) $request->query('q', '')),
             'tab' => 'rekap',
-            'stock_status' => in_array($request->query('stock_status'), ['habis', 'menipis', 'aman', 'attention'], true) ? (string) $request->query('stock_status') : '',
+            'stock_status' => in_array($request->query('stock_status'), ['habis', 'menipis', 'aman', 'backorder', 'attention'], true) ? (string) $request->query('stock_status') : '',
             'sort' => in_array($request->query('sort'), ['stock_asc', 'stock_desc', 'name_asc'], true) ? (string) $request->query('sort') : 'stock_asc',
         ];
     }
@@ -312,6 +316,10 @@ class StockController extends Controller
             $query->where(function (Builder $q) use ($statusFilter) {
                 if ($statusFilter === 'habis' || $statusFilter === 'attention') {
                     $q->where('stock_available', '<=', 0);
+                }
+
+                if ($statusFilter === 'backorder') {
+                    $q->where('stock_available', '<', 0);
                 }
 
                 if ($statusFilter === 'menipis' || $statusFilter === 'attention') {

@@ -227,6 +227,62 @@ class StockManagementTest extends TestCase
         ]);
     }
 
+    public function test_order_can_create_backorder_when_stock_is_empty_and_po_arrival_covers_it(): void
+    {
+        $user = User::factory()->create();
+        $variation = $this->makeStockProduct($user);
+        $variation->update(['stock_available' => 0, 'stock_po' => 5]);
+        $product = $variation->product;
+        $product->update(['external_item_id' => '2002']);
+
+        $order = Order::query()->create([
+            'user_id' => $user->id,
+            'marketplace_id' => $product->marketplace_id,
+            'shop_id' => $product->shop_id,
+            'external_order_id' => 'ORDER-2002',
+            'status' => 'READY_TO_SHIP',
+            'status_group' => 'pending',
+            'currency' => 'IDR',
+            'total_amount' => 40000,
+            'items_count' => 1,
+            'items_quantity' => 2,
+        ]);
+
+        OrderItem::query()->create([
+            'order_id' => $order->id,
+            'shop_id' => $product->shop_id,
+            'external_item_id' => '2002',
+            'external_model_id' => '0',
+            'item_name' => 'Produk Stok',
+            'quantity' => 2,
+            'unit_price' => 20000,
+            'original_price' => 20000,
+            'line_total' => 40000,
+            'currency' => 'IDR',
+        ]);
+
+        $service = app(OrderStockService::class);
+        $service->syncOrder($order->refresh()->load('items'));
+
+        $variation->refresh();
+        $this->assertSame(-2, (int) $variation->stock_available);
+        $this->assertSame(5, (int) $variation->stock_po);
+        $this->actingAs($user)->get(route('stock.index'))->assertOk()->assertSee('Backorder');
+
+        $this->actingAs($user)->post(route('stock.movements.store'), [
+            'variation_id' => $variation->id,
+            'type' => StockMovement::TYPE_IN,
+            'transaction_category' => 'purchase',
+            'quantity' => 5,
+            'unit_cost' => 10000,
+            'occurred_at' => now()->toDateString(),
+        ])->assertRedirect();
+
+        $variation->refresh();
+        $this->assertSame(3, (int) $variation->stock_available);
+        $this->assertSame(0, (int) $variation->stock_po);
+    }
+
     public function test_transaction_categories_audit_stock_and_idempotency(): void
     {
         $user = User::factory()->create();

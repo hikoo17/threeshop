@@ -83,7 +83,7 @@ class OrderStockService
 
                 $quantity = (int) $row['qty'];
                 $stockBefore = (int) $variation->stock_available;
-                $stockAfter = max(0, $stockBefore - $quantity);
+                $stockAfter = $stockBefore - $quantity;
                 $variation->stock_available = $stockAfter;
                 $variation->save();
 
