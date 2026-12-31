@@ -50,7 +50,7 @@
         <x-ui.breadcrumb :items="[['label' => 'Stok', 'url' => route('stock.index')], ['label' => $isIncoming ? 'Barang Masuk' : 'Barang Keluar']]" />
 
         <div class="grid gap-5 lg:grid-cols-3">
-            <div class="lg:col-span-2">
+            <div class="min-w-0 lg:col-span-2">
                 <section class="card overflow-hidden">
                     <div class="flex items-center gap-2.5 border-b border-ink-200/70 px-5 py-4 sm:px-6">
                         <span class="flex h-9 w-9 items-center justify-center rounded-lg {{ $isIncoming ? 'bg-emerald-50 text-emerald-600' : 'bg-sky-50 text-sky-600' }}">
@@ -127,8 +127,8 @@
                 </section>
             </div>
 
-            <div>
-                <section class="card p-5 sm:p-6 lg:sticky lg:top-24">
+            <div class="min-w-0">
+                <section class="card overflow-hidden p-5 sm:p-6 lg:sticky lg:top-24">
                     <h2 class="section-title">Ringkasan</h2>
                     <p class="mt-1 text-xs text-ink-500">Perkiraan perubahan stok.</p>
 
@@ -145,8 +145,8 @@
                                 </template>
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate text-sm font-bold text-ink-900" x-text="preview.name"></p>
-                                    <p class="text-[11px] text-ink-500"><span x-text="preview.variation"></span> &middot; <span x-text="preview.sku"></span></p>
-                                    <p class="mt-1 text-[11px] text-ink-500" x-text="preview.shop"></p>
+                                    <p class="break-words text-[11px] text-ink-500 [overflow-wrap:anywhere]"><span x-text="preview.variation"></span> &middot; <span x-text="preview.sku"></span></p>
+                                    <p class="mt-1 break-words text-[11px] text-ink-500 [overflow-wrap:anywhere]" x-text="preview.shop"></p>
                                 </div>
                             </div>
                         </div>

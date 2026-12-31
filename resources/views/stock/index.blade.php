@@ -17,16 +17,17 @@
     $currentRoute = $isMasuk ? 'stock.in' : ($isKeluar ? 'stock.out' : 'stock.index');
 
     $summaryCards = [
-        ['label' => 'Stok Utama', 'value' => $num($summary['total_stock']), 'icon' => 'warehouse', 'tone' => 'bg-forest-50 text-forest-700 ring-forest-600/10', 'valueClass' => 'text-ink-900'],
-        ['label' => 'Nilai Stok', 'value' => $fmt($summary['total_value']), 'icon' => 'wallet', 'tone' => 'bg-sky-50 text-sky-700 ring-sky-600/10', 'valueClass' => 'text-ink-900'],
-        ['label' => 'Total Penjualan', 'value' => $fmt($summary['total_sales']), 'icon' => 'trending-up', 'tone' => 'bg-amber-50 text-amber-700 ring-amber-600/10', 'valueClass' => 'text-ink-900'],
-        ['label' => 'Total Pembelian', 'value' => $fmt($summary['total_purchase']), 'icon' => 'shopping-cart', 'tone' => 'bg-orange-50 text-orange-700 ring-orange-600/10', 'valueClass' => 'text-ink-900'],
+        ['label' => 'Stok Utama', 'value' => $num($summary['total_stock']), 'icon' => 'warehouse', 'tone' => 'bg-forest-50 text-forest-700 ring-forest-600/10', 'valueClass' => 'text-ink-900', 'span' => ''],
+        ['label' => 'Nilai Stok', 'value' => $fmt($summary['total_value']), 'icon' => 'wallet', 'tone' => 'bg-sky-50 text-sky-700 ring-sky-600/10', 'valueClass' => 'text-ink-900', 'span' => ''],
+        ['label' => 'Total Penjualan', 'value' => $fmt($summary['total_sales']), 'icon' => 'trending-up', 'tone' => 'bg-amber-50 text-amber-700 ring-amber-600/10', 'valueClass' => 'text-ink-900', 'span' => ''],
+        ['label' => 'Total Pembelian', 'value' => $fmt($summary['total_purchase']), 'icon' => 'shopping-cart', 'tone' => 'bg-orange-50 text-orange-700 ring-orange-600/10', 'valueClass' => 'text-ink-900', 'span' => ''],
         [
             'label' => 'Laba Total',
             'value' => $fmt($summary['total_profit']),
             'icon' => 'chart-no-axes-combined',
             'tone' => 'bg-violet-50 text-violet-700 ring-violet-600/10',
             'valueClass' => $summary['total_profit'] >= 0 ? 'text-emerald-700' : 'text-red-700',
+            'span' => 'sm:col-span-2 xl:col-span-4',
         ],
     ];
 @endphp
@@ -71,7 +72,7 @@
             {{-- Ringkasan --}}
             <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan stok">
                 @foreach ($summaryCards as $card)
-                    <div class="card flex items-center gap-4 p-4 sm:p-5">
+                    <div class="card flex items-center gap-4 p-4 sm:p-5 {{ $card['span'] }}">
                         <span class="icon-tile {{ $card['tone'] }} ring-1 ring-inset">
                             <i data-lucide="{{ $card['icon'] }}" class="h-5 w-5" aria-hidden="true"></i>
                         </span>
@@ -168,7 +169,7 @@
                     </x-ui.empty>
                 @else
                     <div class="overflow-x-auto">
-                        <table class="table min-w-[1280px]">
+                        <table class="table min-w-[1080px]">
                             <thead class="sticky top-0 z-10 bg-ink-50/90 backdrop-blur-sm">
                                 <tr>
                                     <th scope="col">No</th>
@@ -258,7 +259,7 @@
                                         <span>HPP: <b class="text-ink-900" x-text="rupiah(preview?.hpp)"></b></span>
                                         <span>Harga jual: <b class="text-ink-900" x-text="rupiah(preview?.price)"></b></span>
                                         <span>Stok: <b class="text-ink-900" x-text="preview?.stock"></b></span>
-                                        <span class="truncate">Toko: <b class="text-ink-900" x-text="preview?.shop"></b></span>
+                                        <span class="min-w-0 break-words [overflow-wrap:anywhere]">Toko: <b class="break-words text-ink-900" x-text="preview?.shop"></b></span>
                                     </div>
                                 </div>
                             </div>
