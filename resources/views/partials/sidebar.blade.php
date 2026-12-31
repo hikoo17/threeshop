@@ -5,7 +5,7 @@
 
     $groups = [
         'Utama' => [
-            ['label' => 'Dasbor', 'icon' => 'layout-dashboard', 'route' => 'dashboard', 'active' => request()->routeIs('dashboard')],
+            ['label' => 'Dashboard', 'icon' => 'layout-dashboard', 'route' => 'dashboard', 'active' => request()->routeIs('dashboard')],
             ['label' => 'Toko Terhubung', 'icon' => 'store', 'route' => 'shops.index', 'active' => request()->routeIs('shops.*'), 'badge' => $attention],
             ['label' => 'Koneksi Toko', 'icon' => 'plug-zap', 'route' => 'connections.index', 'active' => request()->routeIs('connections.*') || request()->routeIs('integrations.*') || request()->routeIs('mock.consent*')],
         ],
