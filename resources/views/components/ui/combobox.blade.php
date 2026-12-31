@@ -3,7 +3,7 @@
     'id' => null,
     'options' => [],
     'selected' => '',
-    'placeholder' => 'Pilih opsi',
+    'placeholder' => 'Pilih atau ketik...',
     'searchPlaceholder' => 'Cari...',
     'autoSubmit' => false,
 ])
@@ -28,27 +28,33 @@
         name: @js($name),
         autoSubmit: @js((bool) $autoSubmit),
     })"
-    @click.outside="open = false"
+    @click.outside="close()"
 >
     <input type="hidden" name="{{ $name }}" :value="value">
 
-    <button
-        type="button"
-        id="{{ $componentId }}"
-        x-ref="trigger"
-        @click="toggle()"
-        @keydown.enter.prevent="toggle()"
-        @keydown.space.prevent="toggle()"
-        @keydown.arrow-down.prevent="openList()"
-        class="input flex items-center justify-between gap-2 text-left"
-        :class="open ? 'border-forest-500 ring-2 ring-forest-500/20' : ''"
-        aria-haspopup="listbox"
-        :aria-expanded="open"
-        aria-controls="{{ $componentId }}-listbox"
-    >
-        <span class="truncate" :class="selectedLabel ? 'text-ink-900' : 'text-ink-400'" x-text="selectedLabel || placeholder"></span>
-        <i data-lucide="chevron-down" class="h-4 w-4 shrink-0 text-ink-400 transition-transform duration-150" :class="open && 'rotate-180'" aria-hidden="true"></i>
-    </button>
+    <div class="relative">
+        <input
+            type="text"
+            id="{{ $componentId }}"
+            x-ref="input"
+            x-model="query"
+            @focus="onFocus()"
+            @input="onInput()"
+            @keydown.arrow-down.prevent="move(1)"
+            @keydown.arrow-up.prevent="move(-1)"
+            @keydown.enter.prevent="selectHighlighted()"
+            @keydown.escape.prevent="close()"
+            placeholder="{{ $placeholder }}"
+            autocomplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            :aria-expanded="open"
+            aria-controls="{{ $componentId }}-listbox"
+            class="input pr-9 text-left"
+            :class="open ? 'border-forest-500 ring-2 ring-forest-500/20' : ''"
+        >
+        <i data-lucide="chevron-down" class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400 transition-transform duration-150" :class="open && 'rotate-180'" aria-hidden="true"></i>
+    </div>
 
     <div
         x-show="open"
@@ -56,29 +62,12 @@
         x-transition.opacity.duration.100ms
         class="absolute z-40 mt-1 w-full overflow-hidden rounded-lg border border-ink-200 bg-white shadow-pop"
     >
-        <div class="border-b border-ink-100 p-2">
-            <div class="relative">
-                <i data-lucide="search" class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-400" aria-hidden="true"></i>
-                <input
-                    x-ref="search"
-                    x-model="query"
-                    type="search"
-                    placeholder="{{ $searchPlaceholder }}"
-                    class="input h-8 py-1.5 pl-8 text-[11px]"
-                    @keydown.arrow-down.prevent="move(1)"
-                    @keydown.arrow-up.prevent="move(-1)"
-                    @keydown.enter.prevent="selectHighlighted()"
-                    @keydown.escape.prevent="close()"
-                >
-            </div>
-        </div>
-
         <ul id="{{ $componentId }}-listbox" role="listbox" class="alert-scroll max-h-56 overflow-y-auto py-1">
             <template x-for="(option, index) in filtered" :key="option.value">
                 <li role="option" :aria-selected="option.value === value">
                     <button
                         type="button"
-                        @click="select(option)"
+                        @mousedown.prevent="select(option)"
                         @mouseenter="highlighted = index"
                         class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors"
                         :class="highlighted === index ? 'bg-forest-50 text-forest-800' : 'text-ink-700 hover:bg-ink-50'"
