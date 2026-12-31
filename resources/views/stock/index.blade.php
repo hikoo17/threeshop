@@ -205,7 +205,7 @@
                                 <th scope="col" class="text-right">Backorder</th>
                                 <th scope="col" class="text-right">Stok Minimum</th>
                                 <th scope="col" class="text-right">Stok PO</th>
-                                <th scope="col">Status PO</th>
+                                <th scope="col" class="text-right">Status PO</th>
                                 <th scope="col">Status</th>
                                 <th scope="col" class="text-right">HPP</th>
                                 <th scope="col" class="text-right">Harga Jual</th>
@@ -254,7 +254,7 @@
                                             <span class="text-xs font-normal text-ink-900">—</span>
                                         @endif
                                     </td>
-                                    <td class="text-xs font-normal text-ink-900">
+                                    <td class="text-right text-xs font-normal text-ink-900">
                                         {{ $row['po_in_progress'] ? 'Dalam proses' : '—' }}
                                     </td>
                                     <td><x-ui.badge :tone="$row['status_tone']">{{ $row['status_label'] }}</x-ui.badge></td>
