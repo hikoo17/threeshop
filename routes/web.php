@@ -144,6 +144,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/stock/masuk', [StockController::class, 'incoming'])->name('stock.in');
     Route::get('/stock/keluar', [StockController::class, 'outgoing'])->name('stock.out');
     Route::get('/stock/riwayat', [StockController::class, 'history'])->name('stock.history');
+    Route::get('/stock/export', [StockController::class, 'exportStock'])->name('stock.export');
     Route::get('/stock/riwayat/export', [StockController::class, 'exportHistory'])->name('stock.history.export');
     Route::get('/stock/riwayat/{movement}', [StockController::class, 'movementDetailPage'])->whereNumber('movement')->name('stock.movements.show');
     Route::get('/stock/movements/{movement}/detail', [StockController::class, 'movementDetail'])->whereNumber('movement')->name('stock.movements.detail');

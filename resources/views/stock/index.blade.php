@@ -122,18 +122,14 @@
                         <i data-lucide="arrow-up-from-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         Barang Keluar
                     </a>
-                    <button type="button" class="btn btn-secondary btn-sm" @click="openCost()">
-                        <i data-lucide="badge-dollar-sign" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                        Atur HPP
-                    </button>
-                    <button type="button" class="btn btn-secondary btn-sm" @click="openPo()">
-                        <i data-lucide="clock" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                        Atur Stok PO
-                    </button>
-                    <button type="button" class="btn btn-secondary btn-sm" @click="openMin()">
-                        <i data-lucide="settings" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                        Atur Stok Minimum
-                    </button>
+                    <a href="{{ route('products.create') }}" class="btn btn-primary btn-sm">
+                        <i data-lucide="plus" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        Tambah Produk
+                    </a>
+                    <a href="{{ route('stock.export', array_filter($queryBase + ['stock_status' => $filters['stock_status'] ?: null])) }}" class="btn btn-secondary btn-sm">
+                        <i data-lucide="file-spreadsheet" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        Export CSV
+                    </a>
                 </div>
             </div>
 
@@ -208,7 +204,7 @@
                                 <th scope="col">Status</th>
                                 <th scope="col" class="text-right">HPP</th>
                                 <th scope="col" class="text-right">Harga Jual</th>
-                                <th scope="col" class="text-right">Aksi</th>
+                                <th scope="col">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-ink-100 bg-white tabular-nums">
@@ -250,8 +246,8 @@
                                     <td><x-ui.badge :tone="$row['status_tone']">{{ $row['status_label'] }}</x-ui.badge></td>
                                     <td class="text-right text-xs text-ink-700">{{ $fmt($row['hpp']) }}</td>
                                     <td class="text-right text-xs font-semibold text-ink-900">{{ $fmt($row['price']) }}</td>
-                                    <td class="text-right">
-                                        <div class="flex items-center justify-end gap-0.5">
+                                    <td>
+                                        <div class="flex items-center justify-start gap-0.5">
                                             <button type="button" class="btn btn-ghost btn-icon" title="Atur HPP" aria-label="Atur HPP {{ $row['name'] }}" @click="openCost({{ $row['variation_id'] }})">
                                                 <i data-lucide="badge-dollar-sign" class="h-3.5 w-3.5" aria-hidden="true"></i>
                                             </button>

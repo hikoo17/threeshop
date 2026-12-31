@@ -460,6 +460,19 @@ class StockManagementTest extends TestCase
         }
     }
 
+    public function test_stock_list_export_returns_csv(): void
+    {
+        $user = User::factory()->create();
+        $this->makeStockProduct($user);
+
+        $response = $this->actingAs($user)->get(route('stock.export'));
+        $response->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $response->headers->get('content-type'));
+        $content = $response->streamedContent();
+        $this->assertStringContainsString('Produk Stok', $content);
+        $this->assertStringContainsString('Stok Utama', $content);
+    }
+
     public function test_transaction_correction_and_cancellation_keep_audit_history(): void
     {
         $user = User::factory()->create();

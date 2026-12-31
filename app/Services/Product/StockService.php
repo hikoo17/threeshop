@@ -274,10 +274,31 @@ class StockService
 
         $updates = [];
         $changes = [];
+        $metadata = is_array($movement->metadata) ? $movement->metadata : [];
 
         if ($newQuantity !== $oldQuantity) {
             $updates['quantity'] = $newQuantity;
             $changes['quantity'] = ['before' => $oldQuantity, 'after' => $newQuantity];
+        }
+
+        $oldCategory = $movement->transaction_category;
+        $newCategory = $oldCategory;
+        if (array_key_exists('transaction_category', $data) && $data['transaction_category'] !== null && $data['transaction_category'] !== '') {
+            $newCategory = (string) $data['transaction_category'];
+            $allowedCategories = $movement->type === StockMovement::TYPE_IN
+                ? self::INCOMING_CATEGORIES
+                : self::OUTGOING_CATEGORIES;
+
+            if (! in_array($newCategory, $allowedCategories, true)) {
+                throw ValidationException::withMessages([
+                    'transaction_category' => 'Kategori transaksi tidak sesuai dengan arah pergerakan stok.',
+                ]);
+            }
+
+            if ($newCategory !== $oldCategory) {
+                $updates['transaction_category'] = $newCategory;
+                $changes['transaction_category'] = ['before' => $oldCategory, 'after' => $newCategory];
+            }
         }
 
         foreach (['reference_no', 'supplier_name', 'purchase_order_no', 'note'] as $field) {
@@ -294,13 +315,48 @@ class StockService
             }
         }
 
+        $oldDiscount = (float) ($metadata['discount'] ?? 0);
+        $newDiscount = array_key_exists('discount', $data) && $data['discount'] !== null
+            ? max(0, round((float) $data['discount'], 2))
+            : $oldDiscount;
+        if (abs($newDiscount - $oldDiscount) > 0.0001) {
+            $changes['discount'] = ['before' => $oldDiscount, 'after' => $newDiscount];
+            if ($newDiscount > 0) {
+                $metadata['discount'] = $newDiscount;
+            } else {
+                unset($metadata['discount']);
+            }
+            $updates['metadata'] = $metadata !== [] ? $metadata : null;
+        }
+
+        $oldExtraCost = (float) ($metadata['extra_cost'] ?? 0);
+        $newExtraCost = array_key_exists('extra_cost', $data) && $data['extra_cost'] !== null
+            ? max(0, round((float) $data['extra_cost'], 2))
+            : $oldExtraCost;
+        if (abs($newExtraCost - $oldExtraCost) > 0.0001) {
+            $changes['extra_cost'] = ['before' => $oldExtraCost, 'after' => $newExtraCost];
+            if ($newExtraCost > 0) {
+                $metadata['extra_cost'] = $newExtraCost;
+            } else {
+                unset($metadata['extra_cost']);
+            }
+            $updates['metadata'] = $metadata !== [] ? $metadata : null;
+        }
+
+        if (! empty($data['attachment_changes'])) {
+            $changes['attachments'] = [
+                'before' => $data['attachment_count_before'] ?? null,
+                'after' => $data['attachment_count_after'] ?? null,
+            ];
+        }
+
         if ($changes === []) {
             throw ValidationException::withMessages([
                 'correction_reason' => 'Tidak ada perubahan data yang perlu dikoreksi.',
             ]);
         }
 
-        $variation = DB::transaction(function () use ($movement, $updates, $changes, $newQuantity, $oldQuantity, $actorId, $data) {
+        $variation = DB::transaction(function () use ($movement, $updates, $changes, $newQuantity, $oldQuantity, $newCategory, $oldCategory, $newDiscount, $oldDiscount, $newExtraCost, $oldExtraCost, $actorId, $data) {
             $movement->refresh();
             $variation = ProductVariation::query()
                 ->with('product')
@@ -335,19 +391,27 @@ class StockService
             $updates['stock_before'] = $newBefore;
             $updates['stock_after'] = $newAfter;
 
-            if ($newQuantity !== $oldQuantity) {
-                $discount = (float) ($movement->metadata['discount'] ?? 0);
-                $extraCost = (float) ($movement->metadata['extra_cost'] ?? 0);
+            $changedFinancials = $newQuantity !== $oldQuantity
+                || $newCategory !== $oldCategory
+                || abs($newDiscount - $oldDiscount) > 0.0001
+                || abs($newExtraCost - $oldExtraCost) > 0.0001;
+
+            if ($changedFinancials) {
                 $unitCost = (float) $movement->unit_cost;
                 $unitPrice = (float) $movement->unit_price;
 
                 if ($movement->type === StockMovement::TYPE_IN) {
-                    $updates['total_amount'] = $movement->transaction_category === 'purchase'
-                        ? max(0, round($newQuantity * $unitCost + $extraCost - $discount, 2))
+                    $updates['total_amount'] = $newCategory === 'purchase'
+                        ? max(0, round($newQuantity * $unitCost + $newExtraCost - $newDiscount, 2))
                         : round($newQuantity * $unitCost, 2);
-                } elseif (in_array($movement->transaction_category, ['sale_manual', 'marketplace_order'], true)) {
-                    $updates['total_amount'] = max(0, round($newQuantity * $unitPrice - $discount, 2));
+                } elseif (in_array($newCategory, ['sale_manual', 'marketplace_order'], true)) {
+                    if ($unitPrice <= 0) {
+                        $unitPrice = (float) $variation->price;
+                        $updates['unit_price'] = $unitPrice;
+                    }
+                    $updates['total_amount'] = max(0, round($newQuantity * $unitPrice - $newDiscount, 2));
                 } else {
+                    $updates['unit_price'] = 0;
                     $updates['total_amount'] = round($newQuantity * $unitCost, 2);
                 }
             }

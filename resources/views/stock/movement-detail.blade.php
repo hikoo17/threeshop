@@ -17,7 +17,11 @@
             : max(1, (int) round($bytes / 1024)) . ' KB';
     };
     $changeLabels = [
+        'transaction_category' => 'Kategori transaksi',
         'quantity' => 'Jumlah',
+        'discount' => 'Diskon',
+        'extra_cost' => 'Biaya tambahan',
+        'attachments' => 'Lampiran',
         'stock_before' => 'Stok sebelum',
         'stock_after' => 'Stok sesudah',
         'reference_no' => 'Referensi',
@@ -67,7 +71,10 @@
                     @endif
                     @if ($d['can_cancel'])
                         <button type="button" @click="openCancel()" class="btn btn-danger btn-sm">
-                            <i data-lucide="ban" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="m4.9 4.9 14.2 14.2"></path>
+                            </svg>
                             Batalkan
                         </button>
                     @endif
@@ -274,7 +281,7 @@
             aria-labelledby="correction-title"
             @keydown.escape.window="if (correctionOpen) closeCorrection()"
         >
-            <div class="w-full max-w-lg overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-pop" @click.stop>
+            <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-ink-200 bg-white shadow-pop" @click.stop>
                 <div class="flex items-start justify-between gap-3 border-b border-ink-100 px-5 py-4">
                     <div>
                         <h2 id="correction-title" class="text-base font-bold text-ink-900">Koreksi Transaksi</h2>
@@ -287,6 +294,14 @@
 
                 <form @submit.prevent="submitCorrection()" class="space-y-4 p-5">
                     <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="correction-category" class="label">Kategori Transaksi</label>
+                            <select id="correction-category" x-model="correctionForm.transaction_category" class="input">
+                                @foreach ($allowedCategories as $categoryOption)
+                                    <option value="{{ $categoryOption }}">{{ $categoryLabels[$categoryOption] ?? $categoryOption }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                         <div>
                             <label for="correction-quantity" class="label">Jumlah</label>
                             <input id="correction-quantity" type="number" min="1" step="1" x-model.number="correctionForm.quantity" class="input tabular-nums">
@@ -303,10 +318,44 @@
                             <label for="correction-po" class="label">No. Purchase Order</label>
                             <input id="correction-po" type="text" maxlength="191" x-model="correctionForm.purchase_order_no" class="input">
                         </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="correction-discount" class="label">Diskon</label>
+                                <input id="correction-discount" type="number" min="0" step="0.01" x-model.number="correctionForm.discount" class="input tabular-nums">
+                            </div>
+                            <div>
+                                <label for="correction-extra-cost" class="label">Biaya Tambahan</label>
+                                <input id="correction-extra-cost" type="number" min="0" step="0.01" x-model.number="correctionForm.extra_cost" class="input tabular-nums">
+                            </div>
+                        </div>
                     </div>
                     <div>
                         <label for="correction-note" class="label">Catatan</label>
                         <textarea id="correction-note" rows="2" maxlength="500" x-model="correctionForm.note" class="input resize-y"></textarea>
+                    </div>
+                    <div>
+                        <label class="label">Lampiran</label>
+                        <div class="space-y-2">
+                            @foreach ($d['attachments'] as $attachment)
+                                <div class="flex items-center justify-between gap-3 rounded-lg border border-ink-200 bg-ink-50/60 px-3 py-2">
+                                    <div class="min-w-0">
+                                        <p class="truncate text-xs font-semibold text-ink-800">{{ $attachment['name'] }}</p>
+                                        <p class="text-[10px] uppercase text-ink-400">{{ $attachment['extension'] ?: $attachment['mime_type'] }}</p>
+                                    </div>
+                                    @if ($attachment['id'])
+                                        <label class="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-red-600">
+                                            <input type="checkbox" value="{{ $attachment['id'] }}" x-model="correctionForm.remove_attachments" class="h-3.5 w-3.5 rounded border-ink-300 text-red-600 focus:ring-red-500">
+                                            Hapus
+                                        </label>
+                                    @else
+                                        <span class="shrink-0 text-[10px] text-ink-400">Lampiran lama</span>
+                                    @endif
+                                </div>
+                            @endforeach
+                            <input id="correction-attachments" type="file" x-ref="correctionAttachments" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" @change="correctionFiles = Array.from($event.target.files || [])" class="block w-full cursor-pointer text-xs text-ink-500 file:mr-3 file:rounded-lg file:border-0 file:bg-forest-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-forest-700 hover:file:bg-forest-100">
+                            <p class="text-[10px] text-ink-400">Tambah lampiran baru (maksimal 3 file total, JPG/PNG/WebP/PDF maks. 4 MB).</p>
+                            <p x-show="correctionFiles.length > 0" x-text="correctionFiles.map((file) => file.name).join(', ')" class="break-all text-[11px] font-medium text-forest-700"></p>
+                        </div>
                     </div>
                     <div>
                         <label for="correction-reason" class="label">Alasan Koreksi <span class="font-normal text-red-600">*</span></label>
@@ -332,12 +381,16 @@
             const csrf = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 
             const freshCorrection = () => ({
+                transaction_category: config.correction?.transaction_category ?? '',
                 quantity: config.correction?.quantity ?? '',
                 reference_no: config.correction?.reference_no ?? '',
                 supplier_name: config.correction?.supplier_name ?? '',
                 purchase_order_no: config.correction?.purchase_order_no ?? '',
+                discount: config.correction?.discount ?? 0,
+                extra_cost: config.correction?.extra_cost ?? 0,
                 note: config.correction?.note ?? '',
                 correction_reason: '',
+                remove_attachments: [],
             });
 
             return {
@@ -345,10 +398,13 @@
                 correctionSaving: false,
                 correctionError: '',
                 correctionForm: freshCorrection(),
+                correctionFiles: [],
 
                 openCorrection() {
                     this.correctionForm = freshCorrection();
+                    this.correctionFiles = [];
                     this.correctionError = '';
+                    if (this.$refs.correctionAttachments) this.$refs.correctionAttachments.value = '';
                     this.correctionOpen = true;
                 },
 
@@ -367,19 +423,29 @@
                     this.correctionError = '';
 
                     try {
+                        const formData = new FormData();
+                        formData.append('_method', 'PUT');
+                        formData.append('correction_reason', this.correctionForm.correction_reason.trim());
+                        formData.append('transaction_category', this.correctionForm.transaction_category || '');
+                        formData.append('quantity', Number(this.correctionForm.quantity) || '');
+                        formData.append('reference_no', this.correctionForm.reference_no ?? '');
+                        formData.append('supplier_name', this.correctionForm.supplier_name ?? '');
+                        formData.append('purchase_order_no', this.correctionForm.purchase_order_no ?? '');
+                        formData.append('discount', Number(this.correctionForm.discount) || 0);
+                        formData.append('extra_cost', Number(this.correctionForm.extra_cost) || 0);
+                        formData.append('note', this.correctionForm.note ?? '');
+                        (this.correctionForm.remove_attachments || []).forEach((id) => formData.append('remove_attachments[]', id));
+                        Array.from(this.$refs.correctionAttachments?.files || []).forEach((file) => formData.append('attachments[]', file));
+
                         const response = await fetch(config.updateUrl, {
-                            method: 'PUT',
+                            method: 'POST',
                             credentials: 'same-origin',
                             headers: {
                                 Accept: 'application/json',
-                                'Content-Type': 'application/json',
                                 'X-Requested-With': 'XMLHttpRequest',
                                 'X-CSRF-TOKEN': csrf(),
                             },
-                            body: JSON.stringify({
-                                ...this.correctionForm,
-                                quantity: Number(this.correctionForm.quantity) || null,
-                            }),
+                            body: formData,
                         });
                         const data = await response.json().catch(() => ({}));
 

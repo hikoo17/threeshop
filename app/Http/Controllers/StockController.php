@@ -201,12 +201,7 @@ class StockController extends Controller
             ]);
         }
 
-        $filters = [
-            'q' => trim((string) $request->query('q', '')),
-            'tab' => 'rekap',
-            'stock_status' => in_array($request->query('stock_status'), ['habis', 'menipis', 'aman', 'attention'], true) ? (string) $request->query('stock_status') : '',
-            'sort' => in_array($request->query('sort'), ['stock_asc', 'stock_desc', 'name_asc'], true) ? (string) $request->query('sort') : 'stock_asc',
-        ];
+        $filters = $this->stockListingFilters($request);
 
         $summary = ['total_sku' => 0, 'aman' => 0, 'menipis' => 0, 'habis' => 0];
         $alertRows = [];
@@ -232,50 +227,7 @@ class StockController extends Controller
         $alertsTotal = count($alertRows);
         $alerts = $alertRows;
 
-        $tableQuery = clone $baseQuery;
-
-        if ($filters['q'] !== '') {
-            $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $filters['q']).'%';
-            $tableQuery->where(function (Builder $q) use ($like) {
-                $q->where('product_variations.name', 'like', $like)
-                    ->orWhere('product_variations.sku', 'like', $like)
-                    ->orWhereHas('product', fn (Builder $p) => $p
-                        ->where('name', 'like', $like)
-                        ->orWhere('sku', 'like', $like)
-                        ->orWhere('external_item_id', 'like', $like));
-            });
-        }
-
-        if ($filters['stock_status'] !== '') {
-            $statusFilter = $filters['stock_status'];
-            $tableQuery->where(function (Builder $q) use ($statusFilter) {
-                if ($statusFilter === 'habis' || $statusFilter === 'attention') {
-                    $q->where('stock_available', '<=', 0);
-                }
-
-                if ($statusFilter === 'menipis' || $statusFilter === 'attention') {
-                    $method = $statusFilter === 'attention' ? 'orWhere' : 'where';
-                    $q->{$method}(function (Builder $qq) {
-                        $qq->where('stock_available', '>', 0)
-                            ->whereColumn('stock_available', '<=', 'min_stock');
-                    });
-                }
-
-                if ($statusFilter === 'aman') {
-                    $q->whereColumn('stock_available', '>', 'min_stock');
-                }
-            });
-        }
-
-        if ($filters['sort'] === 'stock_desc') {
-            $tableQuery->orderByDesc('stock_available');
-        } elseif ($filters['sort'] === 'name_asc') {
-            $tableQuery->orderBy('product_id');
-        } else {
-            $tableQuery->orderBy('stock_available');
-        }
-
-        $tableQuery->orderBy('product_id')->orderBy('id');
+        $tableQuery = $this->stockListingQuery((int) $user->id, $shopIds, $filters);
 
         $paginator = $tableQuery->paginate(15)->withQueryString();
         $rows = collect($paginator->items())
@@ -325,6 +277,68 @@ class StockController extends Controller
      * @param  array{code:string,label:string,tone:string}  $status
      * @return array<string, mixed>
      */
+    private function stockListingFilters(Request $request): array
+    {
+        return [
+            'q' => trim((string) $request->query('q', '')),
+            'tab' => 'rekap',
+            'stock_status' => in_array($request->query('stock_status'), ['habis', 'menipis', 'aman', 'attention'], true) ? (string) $request->query('stock_status') : '',
+            'sort' => in_array($request->query('sort'), ['stock_asc', 'stock_desc', 'name_asc'], true) ? (string) $request->query('sort') : 'stock_asc',
+        ];
+    }
+
+    private function stockListingQuery(int $userId, array $shopIds, array $filters): Builder
+    {
+        $query = ProductVariation::query()
+            ->with(['product:id,name,sku,image_url,currency,shop_id,created_at,item_created_at', 'shop:id,name,external_shop_id,is_mock,marketplace_id', 'shop.marketplace:id,code,name'])
+            ->whereHas('product', fn (Builder $q) => $q
+                ->where('user_id', $userId)
+                ->when($shopIds !== [], fn (Builder $qq) => $qq->whereIn('shop_id', $shopIds), fn (Builder $qq) => $qq->whereRaw('1 = 0')));
+
+        if ($filters['q'] !== '') {
+            $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $filters['q']).'%';
+            $query->where(function (Builder $q) use ($like) {
+                $q->where('product_variations.name', 'like', $like)
+                    ->orWhere('product_variations.sku', 'like', $like)
+                    ->orWhereHas('product', fn (Builder $p) => $p
+                        ->where('name', 'like', $like)
+                        ->orWhere('sku', 'like', $like)
+                        ->orWhere('external_item_id', 'like', $like));
+            });
+        }
+
+        if ($filters['stock_status'] !== '') {
+            $statusFilter = $filters['stock_status'];
+            $query->where(function (Builder $q) use ($statusFilter) {
+                if ($statusFilter === 'habis' || $statusFilter === 'attention') {
+                    $q->where('stock_available', '<=', 0);
+                }
+
+                if ($statusFilter === 'menipis' || $statusFilter === 'attention') {
+                    $method = $statusFilter === 'attention' ? 'orWhere' : 'where';
+                    $q->{$method}(function (Builder $qq) {
+                        $qq->where('stock_available', '>', 0)
+                            ->whereColumn('stock_available', '<=', 'min_stock');
+                    });
+                }
+
+                if ($statusFilter === 'aman') {
+                    $q->whereColumn('stock_available', '>', 'min_stock');
+                }
+            });
+        }
+
+        if ($filters['sort'] === 'stock_desc') {
+            $query->orderByDesc('stock_available');
+        } elseif ($filters['sort'] === 'name_asc') {
+            $query->orderBy('product_id');
+        } else {
+            $query->orderBy('stock_available');
+        }
+
+        return $query->orderBy('product_id')->orderBy('id');
+    }
+
     private function stockRow(ProductVariation $variation, array $status): array
     {
         $product = $variation->product;
@@ -477,6 +491,46 @@ class StockController extends Controller
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    public function exportStock(Request $request)
+    {
+        $user = $request->user();
+        $shopIds = $this->context->productShopIds($request);
+        $filters = $this->stockListingFilters($request);
+        $variations = $this->stockListingQuery((int) $user->id, $shopIds, $filters)
+            ->limit(5000)
+            ->get();
+
+        $filename = 'daftar-stok-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($variations) {
+            $output = fopen('php://output', 'w');
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, [
+                'Produk', 'Variasi', 'SKU', 'Toko', 'Stok Utama', 'Stok Minimum', 'Stok PO',
+                'Status', 'HPP', 'Harga Jual', 'Nilai Stok',
+            ]);
+
+            foreach ($variations as $variation) {
+                $row = $this->stockRow($variation, $this->stockStatus($variation));
+                fputcsv($output, [
+                    $row['name'],
+                    $row['variation'],
+                    $row['sku'],
+                    $row['shop'],
+                    $row['stock'],
+                    $row['min_stock'],
+                    $row['po'],
+                    $row['status_label'],
+                    $row['hpp'],
+                    $row['price'],
+                    $row['stock'] * $row['hpp'],
+                ]);
+            }
+
+            fclose($output);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     public function movementDetail(Request $request, int $movement)
     {
         $stockMovement = $this->ownedMovement($request, $movement)->load([
@@ -520,20 +574,87 @@ class StockController extends Controller
     {
         $validated = $request->validate([
             'correction_reason' => ['required', 'string', 'max:500'],
+            'transaction_category' => ['nullable', 'string', Rule::in(array_merge(StockService::INCOMING_CATEGORIES, StockService::OUTGOING_CATEGORIES))],
             'quantity' => ['nullable', 'integer', 'min:1', 'max:100000000'],
             'reference_no' => ['nullable', 'string', 'max:191'],
             'supplier_name' => ['nullable', 'string', 'max:191'],
             'purchase_order_no' => ['nullable', 'string', 'max:191'],
             'note' => ['nullable', 'string', 'max:500'],
+            'discount' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'extra_cost' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'attachments' => ['nullable', 'array', 'max:3'],
+            'attachments.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
+            'remove_attachments' => ['nullable', 'array'],
+            'remove_attachments.*' => ['integer'],
         ]);
 
         $stockMovement = $this->ownedMovement($request, $movement);
-        $updated = $this->stock->correctMovement($stockMovement, $validated, (int) $request->user()->id);
+        $existingAttachments = $stockMovement->attachments()->get();
+        $removeIds = collect($validated['remove_attachments'] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->intersect($existingAttachments->pluck('id'))
+            ->values();
+        $newFiles = $request->file('attachments', []);
+        if (! is_array($newFiles)) {
+            $newFiles = [$newFiles];
+        }
+        $newFiles = array_values(array_filter($newFiles, fn ($file) => $file && $file->isValid()));
+
+        $legacyCount = $stockMovement->attachment_path ? 1 : 0;
+        $beforeCount = $existingAttachments->count() + $legacyCount;
+        $afterCount = ($existingAttachments->count() - $removeIds->count()) + $legacyCount + count($newFiles);
+
+        if ($afterCount > 3) {
+            throw ValidationException::withMessages([
+                'attachments' => 'Total lampiran maksimal 3 file.',
+            ]);
+        }
+
+        $payload = $validated;
+        unset($payload['attachments'], $payload['remove_attachments']);
+        $payload['attachment_changes'] = $removeIds->isNotEmpty() || $newFiles !== [];
+        $payload['attachment_count_before'] = $beforeCount;
+        $payload['attachment_count_after'] = $afterCount;
+
+        $updated = $this->stock->correctMovement($stockMovement, $payload, (int) $request->user()->id);
+
+        foreach ($removeIds as $attachmentId) {
+            $attachment = $existingAttachments->firstWhere('id', $attachmentId);
+            if (! $attachment) {
+                continue;
+            }
+            $path = public_path($attachment->file_path);
+            if (is_file($path)) {
+                @unlink($path);
+            }
+            $attachment->delete();
+        }
+
+        if ($newFiles !== []) {
+            $directory = public_path('uploads/stock');
+            if (! is_dir($directory)) {
+                mkdir($directory, 0775, true);
+            }
+
+            foreach ($newFiles as $file) {
+                $originalName = $file->getClientOriginalName();
+                $mimeType = $file->getClientMimeType();
+                $size = $file->getSize();
+                $filename = Str::uuid()->toString().'.'.($file->extension() ?: 'bin');
+                $file->move($directory, $filename);
+                $updated->attachments()->create([
+                    'file_path' => 'uploads/stock/'.$filename,
+                    'original_name' => $originalName,
+                    'mime_type' => $mimeType,
+                    'size' => $size,
+                ]);
+            }
+        }
 
         if ($request->expectsJson()) {
             return response()->json([
                 'message' => 'Transaksi berhasil dikoreksi.',
-                'movement' => $this->serializeMovement($updated->load([
+                'movement' => $this->serializeMovement($updated->refresh()->load([
                     'product', 'variation.shop', 'variation.product', 'shop', 'user',
                     'cancelledBy', 'correctedBy', 'attachments', 'audits.user',
                 ])),
@@ -674,9 +795,15 @@ class StockController extends Controller
             'cancelledBy', 'correctedBy', 'attachments', 'audits.user',
         ]);
 
+        $allowedCategories = $stockMovement->type === StockMovement::TYPE_IN
+            ? StockService::INCOMING_CATEGORIES
+            : StockService::OUTGOING_CATEGORIES;
+
         return view('stock.movement-detail', [
             'movement' => $stockMovement,
             'detail' => $this->serializeMovement($stockMovement),
+            'categoryLabels' => StockMovement::CATEGORY_LABELS,
+            'allowedCategories' => $allowedCategories,
         ]);
     }
 
@@ -834,10 +961,13 @@ class StockController extends Controller
             'can_correct' => $canMutate,
             'can_cancel' => $canMutate,
             'correction' => [
+                'transaction_category' => $movement->transaction_category,
                 'quantity' => $quantity,
                 'reference_no' => $movement->reference_no,
                 'supplier_name' => $movement->supplier_name,
                 'purchase_order_no' => $movement->purchase_order_no,
+                'discount' => (float) ($metadata['discount'] ?? 0),
+                'extra_cost' => (float) ($metadata['extra_cost'] ?? 0),
                 'note' => $movement->note,
             ],
         ];

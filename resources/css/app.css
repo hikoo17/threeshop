@@ -348,3 +348,129 @@
 .alert-scroll::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
 }
+
+/* -------------------------------------------------------------------------- */
+/* SweetAlert2 theme aligned with app UI                                       */
+/* -------------------------------------------------------------------------- */
+
+.swal2-container {
+    z-index: 120 !important;
+    padding: 1rem !important;
+    background: rgba(16, 24, 35, 0.48) !important;
+    backdrop-filter: blur(4px);
+}
+
+.swal2-popup {
+    width: min(32rem, calc(100vw - 2rem)) !important;
+    margin: 0 !important;
+    padding: 1.5rem !important;
+    border: 1px solid #d6e0ea !important;
+    border-radius: 1rem !important;
+    background: #ffffff !important;
+    box-shadow: 0 28px 70px -24px rgba(11, 31, 85, 0.32) !important;
+    font-family: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+}
+
+.swal2-icon {
+    width: 3.25rem !important;
+    height: 3.25rem !important;
+    margin: 0 auto 0.9rem !important;
+}
+
+.swal2-icon .swal2-icon-content {
+    font-size: 1.6rem !important;
+}
+
+.swal2-title {
+    margin: 0 !important;
+    color: #1d2733 !important;
+    font-size: 1rem !important;
+    font-weight: 800 !important;
+    line-height: 1.4 !important;
+}
+
+.swal2-html-container {
+    margin: 0.45rem 0 0 !important;
+    color: #60758a !important;
+    font-size: 0.79rem !important;
+    line-height: 1.55 !important;
+}
+
+.swal2-input,
+.swal2-textarea,
+.swal2-select {
+    margin: 0.6rem auto 0 !important;
+    padding: 0.55rem 0.75rem !important;
+    border: 1px solid #d6e0ea !important;
+    border-radius: 0.5rem !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    color: #1d2733 !important;
+    font-family: inherit !important;
+    font-size: 0.79rem !important;
+    line-height: 1.4 !important;
+}
+
+.swal2-input:focus,
+.swal2-textarea:focus,
+.swal2-select:focus {
+    border-color: #3378ff !important;
+    box-shadow: 0 0 0 2px rgba(51, 120, 255, 0.16) !important;
+    outline: none !important;
+}
+
+.swal2-validation-message {
+    margin: 0.6rem 0 0 !important;
+    border-radius: 0.5rem !important;
+    background: #fef2f2 !important;
+    color: #b91c1c !important;
+    font-size: 0.7rem !important;
+    font-weight: 600 !important;
+}
+
+.swal2-actions {
+    gap: 0.5rem !important;
+    margin-top: 1.25rem !important;
+}
+
+.swal2-styled.swal2-confirm,
+.swal2-styled.swal2-cancel {
+    margin: 0 !important;
+    padding: 0.55rem 0.95rem !important;
+    border: 1px solid transparent !important;
+    border-radius: 0.5rem !important;
+    box-shadow: none !important;
+    font-family: inherit !important;
+    font-size: 0.75rem !important;
+    font-weight: 700 !important;
+    line-height: 1.2rem !important;
+}
+
+.swal2-styled.swal2-confirm:focus-visible,
+.swal2-styled.swal2-cancel:focus-visible {
+    outline: 2px solid rgba(51, 120, 255, 0.4) !important;
+    outline-offset: 2px !important;
+}
+
+.swal2-styled.swal2-cancel {
+    border-color: #d6e0ea !important;
+    background: #ffffff !important;
+    color: #4a5d70 !important;
+}
+
+.swal2-styled.swal2-cancel:hover {
+    background: #f6f8fb !important;
+}
+
+.swal2-close {
+    color: #8195a8 !important;
+    font-family: inherit !important;
+}
+
+.swal2-close:focus {
+    box-shadow: 0 0 0 2px rgba(51, 120, 255, 0.18) !important;
+}
+
+.swal2-loader {
+    border-color: #3378ff transparent #3378ff transparent !important;
+}
