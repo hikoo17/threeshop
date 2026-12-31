@@ -157,6 +157,10 @@
                             <dd class="font-semibold text-ink-900" x-text="angka(stockBefore)"></dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
+                            <dt class="text-ink-500">Stok Minimum</dt>
+                            <dd class="font-semibold text-ink-900" x-text="angka(preview?.min_stock ?? 0)"></dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
                             <dt class="text-ink-500" x-text="movementType === 'in' ? 'Jumlah Masuk' : 'Jumlah Keluar'"></dt>
                             <dd class="font-semibold" :class="movementType === 'in' ? 'text-emerald-700' : 'text-sky-700'" x-text="(movementType === 'in' ? '+' : '-') + angka(quantityValue)"></dd>
                         </div>

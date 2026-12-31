@@ -147,6 +147,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/stock/movements', [StockController::class, 'storeMovement'])->name('stock.movements.store');
     Route::put('/stock/cost', [StockController::class, 'updateCost'])->name('stock.cost.update');
     Route::put('/stock/po', [StockController::class, 'updatePo'])->name('stock.po.update');
+    Route::put('/stock/minimum', [StockController::class, 'updateMinimum'])->name('stock.minimum.update');
     Route::delete('/stock/movements/{movement}', [StockController::class, 'destroyMovement'])->whereNumber('movement')->name('stock.movements.destroy');
 
     // Analytics penjualan

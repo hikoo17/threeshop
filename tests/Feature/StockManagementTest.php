@@ -124,6 +124,14 @@ class StockManagementTest extends TestCase
             'stock_po' => 7,
         ])->assertRedirect();
         $this->assertSame(7, (int) $variation->refresh()->stock_po);
+
+        $this->actingAs($user)->put(route('stock.minimum.update'), [
+            'variation_id' => $variation->id,
+            'min_stock' => 20,
+        ])->assertRedirect();
+        $this->assertSame(20, (int) $variation->refresh()->min_stock);
+
+        $this->actingAs($user)->get(route('stock.index', ['stock_status' => 'menipis']))->assertOk()->assertSee('Produk Stok');
         $this->assertDatabaseHas('stock_movements', ['variation_id' => $variation->id, 'type' => 'out', 'quantity' => 3]);
 
         $this->actingAs($user)->post(route('stock.movements.store'), [
