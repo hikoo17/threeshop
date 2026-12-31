@@ -300,8 +300,8 @@
                             'hasSnapshot' => $hasSnapshot,
                             'attachmentCount' => $attachmentCount,
                             'txNo' => $movement->transaction_no ?: 'STK-' . str_pad((string) $movement->id, 6, '0', STR_PAD_LEFT),
-                            'variantLabel' => $variation?->isDefault() ? 'Utama' : ($variation?->name ?: 'Varian'),
-                            'skuLabel' => $variation?->sku ?: ($product?->sku ?: ($product?->external_item_id ?: '—')),
+                            'variantLabel' => ($variation?->isDefault() || strtolower((string) $variation?->name) === 'default') ? 'Utama' : ($variation?->name ?: 'Varian'),
+                            'skuLabel' => $variation?->sku ?: ($product?->sku ?: ''),
                         ];
                     });
                 @endphp
@@ -350,7 +350,7 @@
                                                     <p class="max-w-[240px] truncate text-[13px] font-semibold text-ink-900">{{ $row['product']?->name ?? 'Produk' }}</p>
                                                 @endif
                                                 <p class="flex max-w-[240px] items-center gap-1 truncate text-[11px] text-ink-500">
-                                                    <span class="truncate">{{ $row['variantLabel'] }} &middot; {{ $row['skuLabel'] }}</span>
+                                                    <span class="truncate">{{ $row['variantLabel'] }}@if ($row['skuLabel'] !== '') &middot; {{ $row['skuLabel'] }}@endif</span>
                                                     @if ($row['attachmentCount'] > 0)
                                                         <span class="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-ink-400" title="{{ $row['attachmentCount'] }} lampiran">
                                                             <i data-lucide="paperclip" class="h-3 w-3" aria-hidden="true"></i>{{ $row['attachmentCount'] }}
@@ -413,7 +413,7 @@
                                         @else
                                             <p class="truncate text-[13px] font-semibold text-ink-900">{{ $row['product']?->name ?? 'Produk' }}</p>
                                         @endif
-                                        <p class="truncate text-[11px] text-ink-500">{{ $row['variantLabel'] }} &middot; {{ $row['skuLabel'] }}</p>
+                                        <p class="truncate text-[11px] text-ink-500">{{ $row['variantLabel'] }}@if ($row['skuLabel'] !== '') &middot; {{ $row['skuLabel'] }}@endif</p>
                                     </div>
                                 </div>
                                 <x-ui.badge :tone="$isIn ? 'success' : 'info'">{{ $isIn ? 'Masuk' : 'Keluar' }}</x-ui.badge>
