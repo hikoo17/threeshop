@@ -63,10 +63,6 @@
                         <p class="section-subtitle">{{ $num($alertsTotal) }} varian membutuhkan perhatian</p>
                     </div>
                     <div class="flex items-center gap-1.5">
-                        <a href="{{ route('stock.index', array_filter(['stock_status' => 'attention'] + $queryBase)) }}" class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">
-                            Lihat semua
-                            <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                        </a>
                         <i data-lucide="chevron-down" class="h-4 w-4 text-ink-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
                     </div>
                 </div>
