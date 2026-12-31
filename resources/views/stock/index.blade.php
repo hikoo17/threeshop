@@ -203,7 +203,7 @@
                 </x-ui.empty>
             @else
                 <div class="hidden overflow-x-auto md:block">
-                    <table class="table min-w-[920px]">
+                    <table class="table w-full min-w-[920px]">
                         <thead class="sticky top-0 z-10 bg-ink-50/90 backdrop-blur-sm">
                             <tr>
                                 <th scope="col">Produk</th>

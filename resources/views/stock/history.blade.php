@@ -92,7 +92,7 @@
                 </x-ui.empty>
             @else
                 <div class="overflow-x-auto">
-                    <table class="table min-w-[1180px]">
+                    <table class="table w-full min-w-[1180px]">
                         <thead>
                             <tr>
                                 <th scope="col">Tanggal</th>
