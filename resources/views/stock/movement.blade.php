@@ -86,6 +86,22 @@
                 if (!validValues.includes(this.category)) {
                     this.category = validValues[0];
                 }
+
+                if (this.movementType === 'out' && (this.unitPrice === null || this.unitPrice === '')) {
+                    this.unitPrice = this.preview?.price ?? '';
+                }
+
+                this.$watch('variationId', () => {
+                    if (this.movementType === 'out') {
+                        this.unitPrice = this.preview?.price ?? '';
+                    }
+                });
+
+                this.$watch('category', () => {
+                    if (this.isSaleCategory && (this.unitPrice === null || this.unitPrice === '')) {
+                        this.unitPrice = this.preview?.price ?? '';
+                    }
+                });
             },
             get preview() {
                 return this.variationPreviews[String(this.variationId)] || null;
@@ -312,7 +328,7 @@
 
                             <div x-show="isPurchase" x-cloak>
                                 <label for="stock-po" class="label">No. Purchase Order</label>
-                                <input id="stock-po" name="purchase_order_no" type="text" maxlength="191" value="{{ old('purchase_order_no') }}" placeholder="Nomor PO (opsional)" class="input">
+                                <input id="stock-po" name="purchase_order_no" type="text" maxlength="191" value="{{ old('purchase_order_no') }}" placeholder="Nomor PO" class="input">
                                 @error('purchase_order_no')
                                     <p class="form-error">{{ $message }}</p>
                                 @enderror
@@ -365,7 +381,7 @@
                         {{-- Nilai & Biaya --}}
                         <div x-show="showSalePrice || showDiscount || isPurchase" x-cloak class="grid gap-4 border-t border-ink-200/60 pt-4 sm:grid-cols-2">
                             <div x-show="showSalePrice" x-cloak>
-                                <label for="stock-unit-price" class="label">Harga Jual per Unit <span class="font-normal text-ink-400">(opsional)</span></label>
+                                <label for="stock-unit-price" class="label">Harga Jual per Unit</label>
                                 <input id="stock-unit-price" name="unit_price" x-model="unitPrice" type="number" min="0" step="0.01" :placeholder="preview ? angka(preview.price) : '0'" class="input tabular-nums">
                                 <p class="form-hint">Kosongkan untuk memakai harga jual produk saat ini.</p>
                                 @error('unit_price')
@@ -413,7 +429,7 @@
 
                             <div>
                                 <label for="stock-attachment" class="label">
-                                    Lampiran <span class="font-normal text-ink-400">(opsional)</span>
+                                    Lampiran
                                 </label>
                                 <input
                                     id="stock-attachment"
