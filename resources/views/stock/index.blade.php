@@ -52,16 +52,37 @@
         </section>
 
         {{-- Stock alerts --}}
+        @php
+            $poAlertCount = collect($alerts)->filter(fn ($alert) => $alert['po_in_progress'] ?? false)->count();
+        @endphp
         <section class="card overflow-hidden" aria-label="Perlu perhatian">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3 sm:px-5">
-                <div>
-                    <h2 class="section-title">Perlu Perhatian</h2>
-                    <p class="section-subtitle">{{ $num($alertsTotal) }} varian membutuhkan perhatian</p>
+            <div class="border-b border-ink-100 px-4 py-3 sm:px-5">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <h2 class="section-title">Perlu Perhatian</h2>
+                        <p class="section-subtitle">{{ $num($alertsTotal) }} varian membutuhkan perhatian</p>
+                    </div>
+                    <a href="{{ route('stock.index', array_filter(['stock_status' => 'attention'] + $queryBase)) }}" class="btn btn-secondary btn-sm">
+                        Lihat semua
+                        <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                    </a>
                 </div>
-                <a href="{{ route('stock.index', array_filter(['stock_status' => 'attention'] + $queryBase)) }}" class="btn btn-secondary btn-sm">
-                    Lihat semua
-                    <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                </a>
+                <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                    <span class="inline-flex items-center gap-1 rounded-md bg-ink-100 px-2 py-0.5 text-ink-600">
+                        Total <b class="tabular-nums text-ink-900">{{ $num($alertsTotal) }}</b>
+                    </span>
+                    <span class="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-amber-700">
+                        Menipis <b class="tabular-nums">{{ $num($summary['menipis']) }}</b>
+                    </span>
+                    <span class="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-red-700">
+                        Habis <b class="tabular-nums">{{ $num($summary['habis']) }}</b>
+                    </span>
+                    @if ($poAlertCount > 0)
+                        <span class="inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-sky-700">
+                            PO berjalan <b class="tabular-nums">{{ $num($poAlertCount) }}</b>
+                        </span>
+                    @endif
+                </div>
             </div>
 
             @if (empty($alerts))
@@ -70,12 +91,12 @@
                     Semua stok dalam kondisi aman.
                 </div>
             @else
-                <div class="divide-y divide-ink-100">
+                <div class="alert-scroll max-h-[340px] divide-y divide-ink-100 overflow-y-auto overscroll-contain">
                     @foreach ($alerts as $alert)
-                        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-5">
+                        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-2.5 transition-colors hover:bg-ink-50/60 sm:px-5">
                             <div class="flex min-w-0 flex-1 items-center gap-2.5">
                                 @if ($alert['image_url'])
-                                    <img src="{{ $alert['image_url'] }}" alt="{{ $alert['name'] }}" class="h-8 w-8 shrink-0 rounded-lg border border-ink-100 object-cover" referrerpolicy="no-referrer">
+                                    <img src="{{ $alert['image_url'] }}" alt="{{ $alert['name'] }}" loading="lazy" class="h-8 w-8 shrink-0 rounded-lg border border-ink-100 object-cover" referrerpolicy="no-referrer">
                                 @else
                                     <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-ink-100 bg-ink-50 text-ink-400">
                                         <i data-lucide="package" class="h-3.5 w-3.5" aria-hidden="true"></i>
@@ -86,13 +107,15 @@
                                     <p class="truncate text-[11px] text-ink-500">{{ $alert['variation'] }} &middot; {{ $alert['sku'] }}</p>
                                 </div>
                             </div>
-                            <div class="flex flex-wrap items-center gap-2 text-[11px] text-ink-500">
-                                <span>Stok <b class="text-ink-900">{{ $num($alert['stock']) }}</b></span>
+                            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-ink-500 tabular-nums">
+                                <span>Stok <b class="{{ $alert['status_code'] === 'habis' ? 'text-red-700' : 'text-amber-700' }}">{{ $num($alert['stock']) }}</b></span>
                                 <span>Min <b class="text-ink-900">{{ $num($alert['min_stock']) }}</b></span>
                                 @if ($alert['po'] > 0)
-                                    <span>PO <b class="text-sky-700">{{ $num($alert['po']) }}</b></span>
+                                    <span class="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
+                                        PO <b>{{ $num($alert['po']) }}</b>
+                                    </span>
                                     @if ($alert['po_in_progress'])
-                                        <span class="rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">PO dalam proses</span>
+                                        <span class="rounded-md border border-sky-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">PO berjalan</span>
                                     @endif
                                 @endif
                                 <x-ui.badge :tone="$alert['status_tone']">{{ $alert['status_label'] }}</x-ui.badge>
@@ -100,11 +123,6 @@
                         </div>
                     @endforeach
                 </div>
-                @if ($alertsTotal > 5)
-                    <div class="border-t border-ink-100 px-4 py-2.5 text-center text-[11px] text-ink-500 sm:px-5">
-                        Menampilkan 5 dari {{ $num($alertsTotal) }} varian yang perlu perhatian.
-                    </div>
-                @endif
             @endif
         </section>
 

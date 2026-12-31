@@ -230,7 +230,7 @@ class StockController extends Controller
         });
 
         $alertsTotal = count($alertRows);
-        $alerts = array_slice($alertRows, 0, 5);
+        $alerts = $alertRows;
 
         $tableQuery = clone $baseQuery;
 
