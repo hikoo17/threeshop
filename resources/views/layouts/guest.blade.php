@@ -15,13 +15,16 @@
         <div class="pointer-events-none absolute inset-0 bg-dots opacity-70" aria-hidden="true"></div>
         <div class="pointer-events-none absolute left-1/2 top-0 h-72 w-[38rem] -translate-x-1/2 rounded-full bg-white/70 blur-3xl" aria-hidden="true"></div>
 
-        <main class="relative w-full max-w-[420px]">
-            <div class="rounded-[1.75rem] border border-white/80 bg-white px-6 py-8 shadow-[0_24px_70px_-32px_rgba(18,46,120,0.28),0_2px_8px_rgba(18,46,120,0.04)] sm:px-9 sm:py-10">
-                <div class="mb-7 flex flex-col items-center text-center">
-                    <a href="{{ url('/') }}" class="inline-flex rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-400 focus-visible:ring-offset-4">
-                        <img src="{{ asset('images/tutax-logo.png') }}" alt="Tutax" class="h-11 w-auto object-contain">
+        <main class="relative w-full max-w-[360px]">
+            <div class="rounded-xl border border-white/80 bg-white px-5 py-6 shadow-[0_20px_55px_-30px_rgba(18,46,120,0.28),0_1px_4px_rgba(18,46,120,0.04)] sm:px-7 sm:py-7">
+                <div class="mb-5 flex justify-center">
+                    <a href="{{ url('/') }}" class="group flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-400 focus-visible:ring-offset-4">
+                        <img src="{{ asset('images/tutax-logo.png') }}" alt="Tutax" class="h-9 w-auto object-contain">
+                        <span class="leading-none text-left">
+                            <span class="block text-[14px] font-extrabold tracking-tight text-forest-800">Tutax Solutions</span>
+                            <span class="mt-1 block text-[9px] font-semibold uppercase tracking-[0.22em] text-ink-400">Commerce</span>
+                        </span>
                     </a>
-                    <p class="mt-3 text-[9px] font-semibold uppercase tracking-[0.24em] text-ink-400">Tutax Solutions Commerce</p>
                 </div>
 
                 @yield('content')
