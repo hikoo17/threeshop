@@ -165,21 +165,20 @@ class StockMovementExcelExporter
         $rows = $sheet['rows'];
         $dateColumns = $sheet['dateColumns'] ?? [];
 
+        $lastCol = $this->columnLetter(max(1, count($headers)));
         $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            . '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>';
+            . '<dimension ref="A1:'.$lastCol.(count($rows) + 1).'"/>'
+            . '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>';
 
         if ($widths !== []) {
             $xml .= '<cols>';
             foreach ($widths as $i => $width) {
-                $col = $this->columnLetter($i + 1);
                 $xml .= '<col min="'.($i + 1).'" max="'.($i + 1).'" width="'.$width.'" customWidth="1"/>';
             }
             $xml .= '</cols>';
         }
 
-        $lastCol = $this->columnLetter(max(1, count($headers)));
-        $xml .= '<dimension ref="A1:'.$lastCol.(count($rows) + 1).'"/>';
         $xml .= '<sheetData>';
 
         $xml .= '<row r="1">';
@@ -256,6 +255,8 @@ class StockMovementExcelExporter
 
     private function xml(string $value): string
     {
+        $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $value) ?? $value;
+
         return htmlspecialchars($value, ENT_QUOTES | ENT_XML1, 'UTF-8');
     }
 }
