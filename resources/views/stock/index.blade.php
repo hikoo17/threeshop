@@ -105,7 +105,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="lg:col-span-2">
+                    <div class="lg:col-span-3">
                         <label for="stock-status" class="sr-only">Status produk</label>
                         <select id="stock-status" name="status" onchange="this.form.submit()" class="input">
                             <option value="">Semua Status</option>
@@ -113,8 +113,7 @@
                             <option value="inactive" @selected($filters['status'] === 'inactive')>Nonaktif</option>
                         </select>
                     </div>
-                    <div class="flex items-center justify-end gap-2 lg:col-span-2">
-                        <button type="submit" class="btn btn-secondary btn-sm">Cari</button>
+                    <div class="flex items-center justify-end lg:col-span-1">
                         @if ($filtered || $selectedShop)
                             <a href="{{ route($currentRoute) }}" class="btn btn-ghost btn-icon" title="Atur ulang filter" aria-label="Atur ulang filter">
                                 <i data-lucide="rotate-ccw" class="h-4 w-4" aria-hidden="true"></i>
@@ -169,10 +168,11 @@
                     </x-ui.empty>
                 @else
                     <div class="overflow-x-auto">
-                        <table class="table min-w-[1080px]">
+                        <table class="table min-w-[1140px]">
                             <thead class="sticky top-0 z-10 bg-ink-50/90 backdrop-blur-sm">
                                 <tr>
                                     <th scope="col">No</th>
+                                    <th scope="col">Tanggal Ditambahkan</th>
                                     <th scope="col">Kode</th>
                                     <th scope="col">Nama Barang</th>
                                     <th scope="col">Bagian</th>
@@ -188,8 +188,12 @@
                             </thead>
                             <tbody class="divide-y divide-ink-100 bg-white tabular-nums">
                                 @foreach ($reportRows as $row)
+                                    @php
+                                        $createdAt = $row['product']?->item_created_at ?? $row['product']?->created_at;
+                                    @endphp
                                     <tr class="transition-colors hover:bg-ink-50/60">
                                         <td class="text-xs text-ink-500">{{ $loop->iteration }}</td>
+                                        <td class="text-xs text-ink-600">{{ optional($createdAt)->format('d/m/Y') ?? '—' }}</td>
                                         <td class="mono text-xs text-ink-700">{{ $row['code'] }}</td>
                                         <td class="max-w-[260px] truncate text-[13px] font-semibold text-ink-900" title="{{ $row['name'] }}">{{ $row['name'] }}</td>
                                         <td class="text-xs text-ink-600">{{ $row['part'] }}</td>

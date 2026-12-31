@@ -38,7 +38,7 @@ class StockController extends Controller
         $shopIds = $this->context->productShopIds($request);
 
         $variations = ProductVariation::query()
-            ->with(['product:id,name,sku,external_item_id,shop_id', 'shop:id,name,marketplace_id', 'shop.marketplace:id,code,name'])
+            ->with(['product:id,name,sku,external_item_id,shop_id,created_at,item_created_at', 'shop:id,name,marketplace_id', 'shop.marketplace:id,code,name'])
             ->whereHas('product', fn (Builder $q) => $q
                 ->where('user_id', $user->id)
                 ->when($shopIds !== [], fn (Builder $qq) => $qq->whereIn('shop_id', $shopIds), fn (Builder $qq) => $qq->whereRaw('1 = 0')))
@@ -138,7 +138,7 @@ class StockController extends Controller
         ];
 
         $variationQuery = ProductVariation::query()
-            ->with(['product:id,name,sku,image_url,currency,shop_id', 'shop:id,name,external_shop_id,is_mock,marketplace_id', 'shop.marketplace:id,code,name'])
+            ->with(['product:id,name,sku,image_url,currency,shop_id,created_at,item_created_at', 'shop:id,name,external_shop_id,is_mock,marketplace_id', 'shop.marketplace:id,code,name'])
             ->whereHas('product', fn (Builder $q) => $q
                 ->where('user_id', $user->id)
                 ->when($shopIds !== [], fn (Builder $qq) => $qq->whereIn('shop_id', $shopIds), fn (Builder $qq) => $qq->whereRaw('1 = 0')));
