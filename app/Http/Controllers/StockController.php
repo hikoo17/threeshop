@@ -32,6 +32,93 @@ class StockController extends Controller
         return $this->renderStock($request, 'keluar');
     }
 
+    public function history(Request $request): View
+    {
+        $user = $request->user();
+        $shopIds = $this->context->productShopIds($request);
+
+        $variations = ProductVariation::query()
+            ->with(['product:id,name,sku,external_item_id,shop_id', 'shop:id,name,marketplace_id', 'shop.marketplace:id,code,name'])
+            ->whereHas('product', fn (Builder $q) => $q
+                ->where('user_id', $user->id)
+                ->when($shopIds !== [], fn (Builder $qq) => $qq->whereIn('shop_id', $shopIds), fn (Builder $qq) => $qq->whereRaw('1 = 0')))
+            ->orderBy('product_id')
+            ->orderBy('id')
+            ->get();
+
+        $variationOptions = $variations->map(fn (ProductVariation $variation) => [
+            'id' => $variation->id,
+            'label' => ($variation->product?->name ?? 'Produk') . ' — ' . ($variation->isDefault() ? 'Utama' : ($variation->name ?: 'Varian')),
+        ])->values();
+
+        $dateOrNull = function (mixed $value): ?string {
+            $text = is_string($value) ? trim($value) : '';
+
+            return preg_match('/^\d{4}-\d{2}-\d{2}$/', $text) ? $text : null;
+        };
+
+        $filters = [
+            'q' => trim((string) $request->query('q', '')),
+            'variation' => (int) $request->query('variation', 0),
+            'type' => in_array($request->query('type'), [StockMovement::TYPE_IN, StockMovement::TYPE_OUT], true) ? (string) $request->query('type') : '',
+            'date_from' => $dateOrNull($request->query('date_from')),
+            'date_to' => $dateOrNull($request->query('date_to')),
+            'sort' => $request->query('sort') === 'asc' ? 'asc' : 'desc',
+        ];
+
+        $query = StockMovement::query()
+            ->with(['variation:id,name,sku,image_url,product_id', 'product:id,name,sku,image_url,external_item_id', 'shop:id,name'])
+            ->where('user_id', $user->id)
+            ->whereIn('variation_id', $variations->pluck('id')->all());
+
+        if ($filters['q'] !== '') {
+            $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $filters['q']).'%';
+            $query->where(function (Builder $q) use ($like) {
+                $q->where('reference_no', 'like', $like)
+                    ->orWhere('note', 'like', $like)
+                    ->orWhere('channel', 'like', $like)
+                    ->orWhereHas('variation', fn (Builder $v) => $v->where('name', 'like', $like)->orWhere('sku', 'like', $like))
+                    ->orWhereHas('product', fn (Builder $p) => $p->where('name', 'like', $like)->orWhere('sku', 'like', $like)->orWhere('external_item_id', 'like', $like));
+            });
+        }
+
+        if ($filters['variation'] > 0) {
+            $query->where('variation_id', $filters['variation']);
+        }
+
+        if ($filters['type'] !== '') {
+            $query->where('type', $filters['type']);
+        }
+
+        if ($filters['date_from'] !== null) {
+            $query->whereDate('occurred_at', '>=', $filters['date_from']);
+        }
+
+        if ($filters['date_to'] !== null) {
+            $query->whereDate('occurred_at', '<=', $filters['date_to']);
+        }
+
+        $movements = $query
+            ->orderBy('occurred_at', $filters['sort'])
+            ->orderBy('id', $filters['sort'])
+            ->paginate(15)
+            ->withQueryString();
+
+        $filtered = $filters['q'] !== ''
+            || $filters['variation'] > 0
+            || $filters['type'] !== ''
+            || $filters['date_from'] !== null
+            || $filters['date_to'] !== null
+            || $filters['sort'] !== 'desc';
+
+        return view('stock.history', [
+            'movements' => $movements,
+            'filters' => $filters,
+            'filtered' => $filtered,
+            'variationOptions' => $variationOptions,
+        ]);
+    }
+
     public function index(Request $request): View
     {
         $tab = in_array($request->query('tab'), ['masuk', 'keluar'], true) ? (string) $request->query('tab') : 'rekap';
@@ -209,7 +296,9 @@ class StockController extends Controller
         $initialVariationId = (int) $request->query('variation', $variationOptions->first()['id'] ?? 0);
         $initialMovement = in_array($request->query('movement'), [StockMovement::TYPE_IN, StockMovement::TYPE_OUT], true) ? (string) $request->query('movement') : '';
 
-        return view('stock.index', [
+        $view = in_array($filters['tab'], ['masuk', 'keluar'], true) ? 'stock.movement' : 'stock.index';
+
+        return view($view, [
             'reportRows' => $reportRows,
             'variationOptions' => $variationOptions,
             'variationPreviews' => $variationPreviews,

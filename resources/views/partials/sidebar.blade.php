@@ -16,6 +16,7 @@
             ['label' => 'Stok', 'icon' => 'warehouse', 'route' => 'stock.index', 'active' => request()->routeIs('stock.index')],
             ['label' => 'Barang Masuk', 'icon' => 'arrow-down-to-line', 'route' => 'stock.in', 'active' => request()->routeIs('stock.in')],
             ['label' => 'Barang Keluar', 'icon' => 'arrow-up-from-line', 'route' => 'stock.out', 'active' => request()->routeIs('stock.out')],
+            ['label' => 'Riwayat Stok', 'icon' => 'history', 'route' => 'stock.history', 'active' => request()->routeIs('stock.history')],
             ['label' => 'Analitik', 'icon' => 'chart-column', 'route' => 'analytics.index', 'active' => request()->routeIs('analytics.*')],
         ],
         'Sistem' => [
