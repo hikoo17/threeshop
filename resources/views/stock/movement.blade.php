@@ -452,13 +452,16 @@
                                 </label>
                                 <label
                                     for="stock-attachment"
-                                    class="upload-dropzone group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl bg-ink-50/50 px-4 py-10 text-center transition hover:bg-forest-50/40"
+                                    class="upload-dropzone group relative flex cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl bg-ink-50/50 px-4 py-10 text-center transition hover:bg-forest-50/40"
                                     :class="{ 'is-dragging bg-forest-50/70': attachmentDragging }"
                                     @dragover.prevent="attachmentDragging = true"
                                     @dragleave.prevent="attachmentDragging = false"
                                     @drop.prevent="handleAttachmentDrop($event)"
                                 >
-                                    <span class="flex h-11 w-11 items-center justify-center rounded-full bg-white text-forest-600 shadow-xs ring-1 ring-ink-200 transition group-hover:ring-forest-200">
+                                    <svg class="pointer-events-none absolute inset-0 h-full w-full text-ink-400" aria-hidden="true">
+                                        <rect x="1.25" y="1.25" width="100%" height="100%" rx="11" ry="11" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="5 5" style="width: calc(100% - 2.5px); height: calc(100% - 2.5px);" />
+                                    </svg>
+                                    <span class="relative flex h-11 w-11 items-center justify-center rounded-full bg-white text-forest-600 shadow-xs ring-1 ring-ink-200 transition group-hover:ring-forest-200">
                                         <i data-lucide="upload" class="h-5 w-5" aria-hidden="true"></i>
                                     </span>
                                     <span class="text-xs font-semibold text-ink-800">Pilih file atau tarik ke sini</span>
