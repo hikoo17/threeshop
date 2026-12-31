@@ -136,7 +136,7 @@
     }
 
     .btn-stock-out {
-        @apply bg-red-600 text-white shadow-sm hover:bg-red-700 focus-visible:ring-red-500;
+        @apply bg-sky-600 text-white shadow-sm hover:bg-sky-700 focus-visible:ring-sky-500;
     }
 
     .btn-sm {
