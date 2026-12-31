@@ -17,6 +17,7 @@
         ['label' => 'Stok Aman', 'value' => $num($summary['aman']), 'icon' => 'circle-check', 'tone' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/10', 'valueClass' => 'text-emerald-700'],
         ['label' => 'Stok Menipis', 'value' => $num($summary['menipis']), 'icon' => 'triangle-alert', 'tone' => 'bg-amber-50 text-amber-700 ring-amber-600/10', 'valueClass' => 'text-amber-700'],
         ['label' => 'Stok Habis', 'value' => $num($summary['habis']), 'icon' => 'circle-slash', 'tone' => 'bg-red-50 text-red-700 ring-red-600/10', 'valueClass' => 'text-red-700'],
+        ['label' => 'Backorder', 'value' => $num($summary['backorder']), 'icon' => 'history', 'tone' => 'bg-rose-50 text-rose-700 ring-rose-600/10', 'valueClass' => 'text-rose-700'],
     ];
 @endphp
 
@@ -36,8 +37,8 @@
             </x-ui.alert>
         @endif
 
-        {{-- Ringkasan 4 metrik inti --}}
-        <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan stok">
+        {{-- Ringkasan metrik inti --}}
+        <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" aria-label="Ringkasan stok">
             @foreach ($summaryCards as $card)
                 <div class="card flex items-center gap-3 p-3.5">
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset {{ $card['tone'] }}">
@@ -176,7 +177,7 @@
                 </form>
 
                 <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    @foreach (['' => 'Semua', 'habis' => 'Habis', 'menipis' => 'Menipis', 'backorder' => 'Backorder', 'aman' => 'Aman'] as $statusValue => $statusLabel)
+                    @foreach (['' => 'Semua', 'aman' => 'Aman', 'menipis' => 'Menipis', 'habis' => 'Habis', 'backorder' => 'Backorder'] as $statusValue => $statusLabel)
                         <a href="{{ route('stock.index', array_filter(['stock_status' => $statusValue ?: null] + $queryBase)) }}"
                            class="rounded-md px-2.5 py-1 text-[11px] font-semibold transition {{ $filters['stock_status'] === $statusValue ? 'bg-forest-600 text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200' }}">
                             {{ $statusLabel }}
