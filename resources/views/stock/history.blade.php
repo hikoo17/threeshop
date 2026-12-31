@@ -194,8 +194,7 @@
                         <div class="border-t border-ink-100 bg-white p-3">
                             <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
                                 <div>
-                                    <label class="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Supplier</label>
-                                    <select name="supplier" onchange="this.form.submit()" class="input">
+                                    <select name="supplier" aria-label="Supplier" onchange="this.form.submit()" class="input">
                                         <option value="">Semua Supplier</option>
                                         @foreach ($supplierOptions as $supplier)
                                             <option value="{{ $supplier }}" @selected($filters['supplier'] === $supplier)>{{ $supplier }}</option>
@@ -203,8 +202,7 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Kanal</label>
-                                    <select name="channel" onchange="this.form.submit()" class="input">
+                                    <select name="channel" aria-label="Kanal" onchange="this.form.submit()" class="input">
                                         <option value="">Semua Kanal</option>
                                         @foreach ($channelOptions as $channel)
                                             <option value="{{ $channel }}" @selected($filters['channel'] === $channel)>{{ $channel }}</option>
@@ -212,8 +210,7 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Pengguna</label>
-                                    <select name="user" onchange="this.form.submit()" class="input">
+                                    <select name="user" aria-label="Pengguna" onchange="this.form.submit()" class="input">
                                         <option value="0">Semua Pengguna</option>
                                         @foreach ($userOptions as $userOption)
                                             <option value="{{ $userOption->id }}" @selected($filters['user'] === (int) $userOption->id)>{{ $userOption->name }}</option>
@@ -221,8 +218,7 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Status</label>
-                                    <select name="status" onchange="this.form.submit()" class="input">
+                                    <select name="status" aria-label="Status" onchange="this.form.submit()" class="input">
                                         <option value="">Semua Status</option>
                                         @foreach ($statusLabels as $value => $label)
                                             <option value="{{ $value }}" @selected($filters['status'] === $value)>{{ $label }}</option>
@@ -230,12 +226,10 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Dari Tanggal</label>
-                                    <input type="date" name="date_from" value="{{ $filters['date_from'] }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()" class="input">
+                                    <input type="date" name="date_from" aria-label="Dari Tanggal" value="{{ $filters['date_from'] }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()" class="input">
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Sampai Tanggal</label>
-                                    <input type="date" name="date_to" value="{{ $filters['date_to'] }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()" class="input">
+                                    <input type="date" name="date_to" aria-label="Sampai Tanggal" value="{{ $filters['date_to'] }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()" class="input">
                                 </div>
                             </div>
                         </div>
