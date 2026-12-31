@@ -289,12 +289,12 @@
                         </div>
                         <div>
                             <label for="stock-channel" class="label">Kanal / sumber</label>
-                            <select id="stock-channel" name="channel" class="input">
-                                <option value="">—</option>
-                                @foreach (['Shopee', 'TikTok', 'Manual', 'Supplier'] as $channel)
-                                    <option value="{{ $channel }}" @selected(old('channel') === $channel)>{{ $channel }}</option>
+                            <input id="stock-channel" name="channel" type="text" list="stock-channel-options" maxlength="40" value="{{ old('channel') }}" placeholder="Pilih atau ketik kanal / sumber" class="input">
+                            <datalist id="stock-channel-options">
+                                @foreach (($channelOptions ?? []) as $channelOption)
+                                    <option value="{{ $channelOption }}"></option>
                                 @endforeach
-                            </select>
+                            </datalist>
                         </div>
                     </div>
 

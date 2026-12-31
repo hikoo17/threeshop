@@ -558,3 +558,31 @@ window.addEventListener('pagehide', () => {
         navProgress.style.transform = 'scaleX(1)';
     }
 });
+
+let modalScrollLocked = false;
+
+function syncModalScrollLock() {
+    const hasOpenModal = [...document.querySelectorAll('[role="dialog"]')].some((element) => {
+        const style = window.getComputedStyle(element);
+
+        return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+    });
+
+    if (hasOpenModal === modalScrollLocked) {
+        return;
+    }
+
+    modalScrollLocked = hasOpenModal;
+    document.documentElement.classList.toggle('overflow-hidden', hasOpenModal);
+    document.body.classList.toggle('overflow-hidden', hasOpenModal);
+}
+
+const modalObserver = new MutationObserver(syncModalScrollLock);
+modalObserver.observe(document.documentElement, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['style', 'class', 'hidden'],
+});
+document.addEventListener('alpine:initialized', syncModalScrollLock);
+document.addEventListener('DOMContentLoaded', syncModalScrollLock);

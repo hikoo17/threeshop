@@ -296,6 +296,16 @@ class StockController extends Controller
         $initialVariationId = (int) $request->query('variation', $variationOptions->first()['id'] ?? 0);
         $initialMovement = in_array($request->query('movement'), [StockMovement::TYPE_IN, StockMovement::TYPE_OUT], true) ? (string) $request->query('movement') : '';
 
+        $channelOptions = StockMovement::query()
+            ->where('user_id', $user->id)
+            ->whereNotNull('channel')
+            ->where('channel', '!=', '')
+            ->distinct()
+            ->orderBy('channel')
+            ->pluck('channel')
+            ->all();
+        $channelOptions = array_values(array_unique(array_merge($channelOptions, ['Shopee', 'TikTok', 'Manual', 'Supplier'])));
+
         $view = in_array($filters['tab'], ['masuk', 'keluar'], true) ? 'stock.movement' : 'stock.index';
 
         return view($view, [
@@ -304,6 +314,7 @@ class StockController extends Controller
             'variationPreviews' => $variationPreviews,
             'initialVariationId' => $initialVariationId,
             'initialMovement' => $initialMovement,
+            'channelOptions' => $channelOptions,
             'movements' => $movements,
             'stockVariations' => $allVariations,
             'filters' => $filters,
