@@ -200,23 +200,23 @@
                     <table class="table w-full min-w-[1000px]">
                         <thead class="sticky top-0 z-10 bg-ink-50/90 backdrop-blur-sm">
                             <tr>
-                                <th scope="col">Produk</th>
-                                <th scope="col" class="text-right">Stok Utama</th>
-                                <th scope="col" class="text-right">Backorder</th>
-                                <th scope="col" class="text-right">Stok Minimum</th>
-                                <th scope="col" class="text-right">Stok PO</th>
-                                <th scope="col" class="text-right">Status PO</th>
-                                <th scope="col">Status</th>
-                                <th scope="col" class="text-right">HPP</th>
-                                <th scope="col" class="text-right">Harga Jual</th>
-                                <th scope="col">Aksi</th>
+                                <th scope="col" class="text-left">Produk</th>
+                                <th scope="col" class="text-left">Stok Utama</th>
+                                <th scope="col" class="text-left">Backorder</th>
+                                <th scope="col" class="text-left">Stok Minimum</th>
+                                <th scope="col" class="text-left">Stok PO</th>
+                                <th scope="col" class="text-left">Status PO</th>
+                                <th scope="col" class="text-left">Status</th>
+                                <th scope="col" class="text-left">HPP</th>
+                                <th scope="col" class="text-left">Harga Jual</th>
+                                <th scope="col" class="text-left">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-ink-100 bg-white tabular-nums">
                             @foreach ($rows as $row)
                                 <tr class="transition-colors hover:bg-ink-50/60">
-                                    <td>
-                                        <div class="flex items-center gap-2.5">
+                                    <td class="text-right">
+                                        <div class="flex items-center justify-end gap-2.5 text-right">
                                             @if ($row['image_url'])
                                                 <img src="{{ $row['image_url'] }}" alt="{{ $row['name'] }}" loading="lazy" class="h-9 w-9 shrink-0 rounded-lg border border-ink-100 object-cover" referrerpolicy="no-referrer">
                                             @else
@@ -230,7 +230,7 @@
                                                 @else
                                                     <p class="max-w-[240px] truncate text-[13px] font-semibold text-ink-900" title="{{ $row['name'] }}">{{ $row['name'] }}</p>
                                                 @endif
-                                                <p class="flex max-w-[240px] items-center gap-1 truncate text-[11px] text-ink-500">
+                                                <p class="flex max-w-[240px] items-center justify-end gap-1 truncate text-[11px] text-ink-500">
                                                     <span class="truncate">{{ $row['variation'] }}@if ($row['sku'] && $row['sku'] !== '—') &middot; {{ $row['sku'] }}@endif</span>
                                                 </p>
                                             </div>
@@ -257,11 +257,11 @@
                                     <td class="text-right text-xs font-normal text-ink-900">
                                         {{ $row['po_in_progress'] ? 'Dalam proses' : '—' }}
                                     </td>
-                                    <td><x-ui.badge :tone="$row['status_tone']">{{ $row['status_label'] }}</x-ui.badge></td>
+                                    <td class="text-right"><x-ui.badge :tone="$row['status_tone']">{{ $row['status_label'] }}</x-ui.badge></td>
                                     <td class="text-right text-xs text-ink-900">{{ $fmt($row['hpp']) }}</td>
                                     <td class="text-right text-xs font-normal text-ink-900">{{ $fmt($row['price']) }}</td>
-                                    <td>
-                                        <div class="flex items-center justify-start gap-0.5">
+                                    <td class="text-right">
+                                        <div class="flex items-center justify-end gap-0.5">
                                             <button type="button" class="btn btn-ghost btn-icon" title="Atur HPP" aria-label="Atur HPP {{ $row['name'] }}" @click="openCost({{ $row['variation_id'] }})">
                                                 <i data-lucide="badge-dollar-sign" class="h-3.5 w-3.5" aria-hidden="true"></i>
                                             </button>
