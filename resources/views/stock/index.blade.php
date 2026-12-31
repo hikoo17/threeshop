@@ -215,8 +215,8 @@
                         <tbody class="divide-y divide-ink-100 bg-white tabular-nums">
                             @foreach ($rows as $row)
                                 <tr class="transition-colors hover:bg-ink-50/60">
-                                    <td class="text-right">
-                                        <div class="flex items-center justify-end gap-2.5 text-right">
+                                    <td class="text-left">
+                                        <div class="flex items-center gap-2.5 text-left">
                                             @if ($row['image_url'])
                                                 <img src="{{ $row['image_url'] }}" alt="{{ $row['name'] }}" loading="lazy" class="h-9 w-9 shrink-0 rounded-lg border border-ink-100 object-cover" referrerpolicy="no-referrer">
                                             @else
@@ -230,7 +230,7 @@
                                                 @else
                                                     <p class="max-w-[240px] truncate text-[13px] font-semibold text-ink-900" title="{{ $row['name'] }}">{{ $row['name'] }}</p>
                                                 @endif
-                                                <p class="flex max-w-[240px] items-center justify-end gap-1 truncate text-[11px] text-ink-500">
+                                                <p class="flex max-w-[240px] items-center gap-1 truncate text-[11px] text-ink-500">
                                                     <span class="truncate">{{ $row['variation'] }}@if ($row['sku'] && $row['sku'] !== '—') &middot; {{ $row['sku'] }}@endif</span>
                                                 </p>
                                             </div>
@@ -254,10 +254,10 @@
                                             <span class="text-xs font-normal text-ink-900">—</span>
                                         @endif
                                     </td>
-                                    <td class="text-right text-xs font-normal text-ink-900">
+                                    <td class="text-left text-xs font-normal text-ink-900">
                                         {{ $row['po_in_progress'] ? 'Dalam proses' : '—' }}
                                     </td>
-                                    <td class="text-right"><x-ui.badge :tone="$row['status_tone']">{{ $row['status_label'] }}</x-ui.badge></td>
+                                    <td class="text-left"><x-ui.badge :tone="$row['status_tone']">{{ $row['status_label'] }}</x-ui.badge></td>
                                     <td class="text-right text-xs text-ink-900">{{ $fmt($row['hpp']) }}</td>
                                     <td class="text-right text-xs font-normal text-ink-900">{{ $fmt($row['price']) }}</td>
                                     <td class="text-right">
