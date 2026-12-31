@@ -363,16 +363,16 @@
                         </div>
 
                         {{-- Nilai & Biaya --}}
-                        <div x-show="showSalePrice" x-cloak class="border-t border-ink-200/60 pt-4">
-                            <label for="stock-unit-price" class="label">Harga Jual per Unit <span class="font-normal text-ink-400">(opsional)</span></label>
-                            <input id="stock-unit-price" name="unit_price" x-model="unitPrice" type="number" min="0" step="0.01" :placeholder="preview ? angka(preview.price) : '0'" class="input tabular-nums">
-                            <p class="form-hint">Kosongkan untuk memakai harga jual produk saat ini.</p>
-                            @error('unit_price')
-                                <p class="form-error">{{ $message }}</p>
-                            @enderror
-                        </div>
+                        <div x-show="showSalePrice || showDiscount || isPurchase" x-cloak class="grid gap-4 border-t border-ink-200/60 pt-4 sm:grid-cols-2">
+                            <div x-show="showSalePrice" x-cloak>
+                                <label for="stock-unit-price" class="label">Harga Jual per Unit <span class="font-normal text-ink-400">(opsional)</span></label>
+                                <input id="stock-unit-price" name="unit_price" x-model="unitPrice" type="number" min="0" step="0.01" :placeholder="preview ? angka(preview.price) : '0'" class="input tabular-nums">
+                                <p class="form-hint">Kosongkan untuk memakai harga jual produk saat ini.</p>
+                                @error('unit_price')
+                                    <p class="form-error">{{ $message }}</p>
+                                @enderror
+                            </div>
 
-                        <div x-show="showDiscount || isPurchase" x-cloak class="grid gap-4 sm:grid-cols-2">
                             <div x-show="showDiscount" x-cloak>
                                 <label for="stock-discount" class="label">Diskon Transaksi</label>
                                 <input id="stock-discount" name="discount" x-model="discount" type="number" min="0" step="0.01" placeholder="0" class="input tabular-nums">
