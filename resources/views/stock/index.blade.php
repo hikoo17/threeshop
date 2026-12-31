@@ -257,6 +257,9 @@
                                             <button type="button" class="btn btn-ghost btn-icon" title="Atur HPP" aria-label="Atur HPP {{ $row['name'] }}" @click="openCost({{ $row['variation_id'] }})">
                                                 <i data-lucide="badge-dollar-sign" class="h-3.5 w-3.5" aria-hidden="true"></i>
                                             </button>
+                                            <button type="button" class="btn btn-ghost btn-icon" title="Atur Stok PO" aria-label="Atur Stok PO {{ $row['name'] }}" @click="openPo({{ $row['variation_id'] }})">
+                                                <i data-lucide="clock" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                                            </button>
                                             <button type="button" class="btn btn-ghost btn-icon" title="Atur stok minimum" aria-label="Atur stok minimum {{ $row['name'] }}" @click="openMin({{ $row['variation_id'] }})">
                                                 <i data-lucide="settings" class="h-3.5 w-3.5" aria-hidden="true"></i>
                                             </button>
@@ -311,6 +314,7 @@
                             @endif
                             <div class="flex items-center justify-end gap-1">
                                 <button type="button" class="btn btn-secondary btn-sm" @click="openCost({{ $row['variation_id'] }})">Atur HPP</button>
+                                <button type="button" class="btn btn-secondary btn-sm" @click="openPo({{ $row['variation_id'] }})">Atur PO</button>
                                 <button type="button" class="btn btn-secondary btn-sm" @click="openMin({{ $row['variation_id'] }})">Atur Minimum</button>
                             </div>
                         </div>
