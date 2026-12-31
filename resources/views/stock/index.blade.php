@@ -85,7 +85,7 @@
                                 @endif
                                 <div class="min-w-0">
                                     <a href="{{ $alert['product_id'] ? route('products.show', $alert['product_id']) : '#' }}" class="block max-w-[240px] truncate text-[13px] font-semibold text-ink-900 transition hover:text-forest-700 hover:underline">{{ $alert['name'] }}</a>
-                                    <p class="truncate text-[11px] text-ink-500">{{ $alert['variation'] }} &middot; {{ $alert['sku'] }}</p>
+                                    <p class="truncate text-[11px] text-ink-500">{{ $alert['variation'] }}@if ($alert['sku'] && $alert['sku'] !== '—') &middot; {{ $alert['sku'] }}@endif</p>
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-ink-500 tabular-nums">
