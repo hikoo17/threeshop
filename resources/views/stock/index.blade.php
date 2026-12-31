@@ -225,11 +225,13 @@
                                             @endif
                                             <div class="min-w-0">
                                                 @if ($row['product_id'])
-                                                    <a href="{{ route('products.show', $row['product_id']) }}" class="block max-w-[220px] truncate text-xs font-normal text-ink-900 transition hover:text-ink-900 hover:underline" title="{{ $row['name'] }}">{{ $row['name'] }}</a>
+                                                    <a href="{{ route('products.show', $row['product_id']) }}" class="block max-w-[240px] truncate text-[13px] font-semibold text-ink-900 transition hover:text-forest-700 hover:underline" title="{{ $row['name'] }}">{{ $row['name'] }}</a>
                                                 @else
-                                                    <p class="max-w-[220px] truncate text-xs font-normal text-ink-900" title="{{ $row['name'] }}">{{ $row['name'] }}</p>
+                                                    <p class="max-w-[240px] truncate text-[13px] font-semibold text-ink-900" title="{{ $row['name'] }}">{{ $row['name'] }}</p>
                                                 @endif
-                                                <p class="truncate text-xs text-ink-900">{{ $row['variation'] }}@if ($row['sku'] && $row['sku'] !== '—') &middot; {{ $row['sku'] }}@endif</p>
+                                                <p class="flex max-w-[240px] items-center gap-1 truncate text-[11px] text-ink-500">
+                                                    <span class="truncate">{{ $row['variation'] }}@if ($row['sku'] && $row['sku'] !== '—') &middot; {{ $row['sku'] }}@endif</span>
+                                                </p>
                                             </div>
                                         </div>
                                     </td>
