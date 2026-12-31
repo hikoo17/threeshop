@@ -308,16 +308,13 @@
 
                 {{-- Tampilan desktop --}}
                 <div class="hidden overflow-x-auto md:block">
-                    <table class="table w-full min-w-[920px]">
+                    <table class="table w-full min-w-[720px]">
                         <thead class="sticky top-0 z-10 bg-ink-50/90 backdrop-blur-sm">
                             <tr>
                                 <th scope="col" class="w-[100px]">Tanggal</th>
-                                <th scope="col">Transaksi</th>
                                 <th scope="col">Produk</th>
-                                <th scope="col">Status</th>
+                                <th scope="col">Jenis</th>
                                 <th scope="col" class="text-right">Jumlah</th>
-                                <th scope="col" class="text-right">Perubahan Stok</th>
-                                <th scope="col" class="text-right">Nilai</th>
                                 <th scope="col" class="w-[60px] text-right">Aksi</th>
                             </tr>
                         </thead>
@@ -337,17 +334,6 @@
                                         <p class="font-semibold text-ink-900">{{ optional($movement->occurred_at)->format('d/m/Y') ?? '—' }}</p>
                                         <p class="text-[11px] text-ink-500">{{ optional($movement->created_at)->format('H:i') }}</p>
                                     </td>
-                                    <td class="text-xs">
-                                        <div class="flex items-center gap-1.5">
-                                            <span class="mono truncate font-semibold text-ink-900">{{ $row['txNo'] }}</span>
-                                            @if ($row['attachmentCount'] > 0)
-                                                <span class="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-ink-100 px-1.5 py-0.5 text-[10px] font-semibold text-ink-600" title="{{ $row['attachmentCount'] }} lampiran">
-                                                    <i data-lucide="paperclip" class="h-3 w-3" aria-hidden="true"></i>{{ $row['attachmentCount'] }}
-                                                </span>
-                                            @endif
-                                        </div>
-                                        <p class="max-w-[180px] truncate text-[11px] text-ink-500" title="{{ $movement->reference_no }}">{{ $movement->reference_no ?: '—' }}</p>
-                                    </td>
                                     <td>
                                         <div class="flex items-center gap-2.5">
                                             @if ($row['image'])
@@ -359,11 +345,18 @@
                                             @endif
                                             <div class="min-w-0">
                                                 @if ($row['product']?->id)
-                                                    <a href="{{ route('products.show', $row['product']->id) }}" class="block max-w-[220px] truncate text-[13px] font-semibold text-ink-900 transition hover:text-forest-700 hover:underline" title="{{ $row['product']->name }}">{{ $row['product']->name }}</a>
+                                                    <a href="{{ route('products.show', $row['product']->id) }}" class="block max-w-[240px] truncate text-[13px] font-semibold text-ink-900 transition hover:text-forest-700 hover:underline" title="{{ $row['product']->name }}">{{ $row['product']->name }}</a>
                                                 @else
-                                                    <p class="max-w-[220px] truncate text-[13px] font-semibold text-ink-900">{{ $row['product']?->name ?? 'Produk' }}</p>
+                                                    <p class="max-w-[240px] truncate text-[13px] font-semibold text-ink-900">{{ $row['product']?->name ?? 'Produk' }}</p>
                                                 @endif
-                                                <p class="max-w-[220px] truncate text-[11px] text-ink-500">{{ $row['variantLabel'] }} &middot; {{ $row['skuLabel'] }}</p>
+                                                <p class="flex max-w-[240px] items-center gap-1 truncate text-[11px] text-ink-500">
+                                                    <span class="truncate">{{ $row['variantLabel'] }} &middot; {{ $row['skuLabel'] }}</span>
+                                                    @if ($row['attachmentCount'] > 0)
+                                                        <span class="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-ink-400" title="{{ $row['attachmentCount'] }} lampiran">
+                                                            <i data-lucide="paperclip" class="h-3 w-3" aria-hidden="true"></i>{{ $row['attachmentCount'] }}
+                                                        </span>
+                                                    @endif
+                                                </p>
                                             </div>
                                         </div>
                                     </td>
@@ -372,29 +365,18 @@
                                             <x-ui.badge :tone="$isIn ? 'success' : 'info'" :icon="$isIn ? 'arrow-down-to-line' : 'arrow-up-from-line'">
                                                 {{ $isIn ? 'Masuk' : 'Keluar' }}
                                             </x-ui.badge>
-                                            <x-ui.badge :tone="$statusTone($row['status'])">{{ $row['statusLabel'] }}</x-ui.badge>
+                                            @if ($row['status'] !== 'recorded')
+                                                <x-ui.badge :tone="$statusTone($row['status'])">{{ $row['statusLabel'] }}</x-ui.badge>
+                                            @endif
                                         </div>
                                         <p class="mt-0.5 max-w-[160px] truncate text-[11px] text-ink-500" title="{{ $row['categoryLabel'] }}">{{ $row['categoryLabel'] }}</p>
                                     </td>
                                     <td class="whitespace-nowrap text-right">
                                         <span class="text-sm font-extrabold {{ $isIn ? 'text-emerald-700' : 'text-sky-700' }}">{{ $isIn ? '+' : '-' }}{{ $num($row['qty']) }}</span>
                                     </td>
-                                    <td class="whitespace-nowrap text-right text-xs text-ink-600">
-                                        @if ($row['hasSnapshot'])
-                                            <span>{{ $num($movement->stock_before) }}</span>
-                                            <i data-lucide="arrow-right" class="mx-1 inline h-3 w-3 text-ink-300" aria-hidden="true"></i>
-                                            <span class="font-semibold text-ink-900">{{ $num($movement->stock_after) }}</span>
-                                        @else
-                                            <span class="text-ink-400">—</span>
-                                        @endif
-                                    </td>
-                                    <td class="whitespace-nowrap text-right text-xs">
-                                        <p class="font-semibold text-ink-900">{{ $fmt($row['amount']) }}</p>
-                                        <p class="text-[11px] text-ink-500">@ {{ $fmt($row['unitValue']) }}</p>
-                                    </td>
                                     <td class="text-right">
-                                        <a href="{{ route('stock.movements.show', $movement->id) }}" class="btn btn-ghost btn-icon" title="Lihat detail" aria-label="Lihat detail {{ $row['txNo'] }}">
-                                            <i data-lucide="eye" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                                        <a href="{{ route('stock.movements.show', $movement->id) }}" class="btn btn-secondary btn-icon" title="Lihat Detail" aria-label="Lihat Detail {{ $row['txNo'] }}">
+                                            <i data-lucide="eye" class="h-4 w-4" aria-hidden="true"></i>
                                         </a>
                                     </td>
                                 </tr>

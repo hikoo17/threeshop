@@ -444,7 +444,7 @@ class StockManagementTest extends TestCase
 
         $this->actingAs($user)->get(route('stock.history', ['supplier' => 'PT Sumber Jaya']))
             ->assertOk()
-            ->assertSee('INV-77')
+            ->assertSee('Produk Stok')
             ->assertSee('Lihat Detail');
 
         $export = $this->actingAs($user)->get(route('stock.history.export', ['category' => 'purchase']));
