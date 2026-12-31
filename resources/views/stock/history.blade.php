@@ -171,10 +171,10 @@
                     </div>
 
                     {{-- Filter lanjutan --}}
-                    <div class="rounded-xl border border-ink-200/70 bg-ink-50/40">
-                        <div class="flex items-center justify-between gap-2 border-b border-ink-100 px-3 py-2 text-[11px] font-semibold text-ink-600">
+                    <details class="group rounded-xl border border-ink-200/70 bg-ink-50/40" @if ($hasAdvancedFilter) open @endif>
+                        <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-semibold text-ink-600 select-none hover:text-ink-900 [&::-webkit-details-marker]:hidden">
                             <span class="flex items-center gap-1.5">
-                                <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
+                                <i data-lucide="filter" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
                                 <span>Filter Lanjutan</span>
                                 @if ($advancedFilterCount > 0)
                                     <span class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-forest-600 px-1 text-[10px] font-bold text-white">
@@ -182,7 +182,8 @@
                                     </span>
                                 @endif
                             </span>
-                        </div>
+                            <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-ink-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
+                        </summary>
 
                         <div class="border-t border-ink-100 bg-white p-3">
                             <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
@@ -232,7 +233,7 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </details>
 
                     {{-- Chip arah transaksi (selaras dengan chip status di halaman Stok) --}}
                     <div class="flex flex-wrap items-center justify-between gap-2">
