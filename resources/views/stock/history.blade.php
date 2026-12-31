@@ -7,38 +7,103 @@
     $fmt = fn ($value) => 'Rp' . number_format((float) $value, 0, ',', '.');
     $num = fn ($value) => number_format((int) $value, 0, ',', '.');
     $exportQuery = request()->query();
+
+    $queryBase = array_filter([
+        'q' => $filters['q'] ?: null,
+        'product' => $filters['product'] > 0 ? $filters['product'] : null,
+        'variation' => (int) $filters['variation'] > 0 ? $filters['variation'] : null,
+        'category' => $filters['category'] ?: null,
+        'supplier' => $filters['supplier'] ?: null,
+        'channel' => $filters['channel'] ?: null,
+        'user' => (int) $filters['user'] > 0 ? $filters['user'] : null,
+        'status' => $filters['status'] ?: null,
+        'date_from' => $filters['date_from'] ?: null,
+        'date_to' => $filters['date_to'] ?: null,
+        'sort' => $filters['sort'] !== 'desc' ? $filters['sort'] : null,
+    ]);
+
+    $hasAdvancedFilter = filled($filters['supplier'])
+        || filled($filters['channel'])
+        || (int) $filters['user'] > 0
+        || filled($filters['status'])
+        || filled($filters['date_from'])
+        || filled($filters['date_to']);
+
+    $advancedFilterCount = collect([
+        $filters['supplier'],
+        $filters['channel'],
+        (int) $filters['user'] > 0 ? $filters['user'] : null,
+        $filters['status'],
+        $filters['date_from'],
+        $filters['date_to'],
+    ])->filter()->count();
+
     $summaryCards = [
-        ['label' => 'Total Transaksi', 'value' => $num($summary['count']), 'icon' => 'history', 'tone' => 'bg-forest-50 text-forest-700 ring-forest-600/10', 'valueClass' => 'text-ink-900'],
-        ['label' => 'Barang Masuk', 'value' => '+'.$num($summary['in_qty']), 'icon' => 'arrow-down-to-line', 'tone' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/10', 'valueClass' => 'text-emerald-700'],
-        ['label' => 'Barang Keluar', 'value' => '-'.$num($summary['out_qty']), 'icon' => 'arrow-up-from-line', 'tone' => 'bg-sky-50 text-sky-700 ring-sky-600/10', 'valueClass' => 'text-sky-700'],
+        [
+            'label' => 'Total Transaksi',
+            'value' => $num($summary['count']),
+            'icon' => 'history',
+            'tone' => 'bg-forest-50 text-forest-700 ring-forest-600/10',
+            'valueClass' => 'text-ink-900',
+        ],
+        [
+            'label' => 'Barang Masuk',
+            'value' => '+' . $num($summary['in_qty']),
+            'icon' => 'arrow-down-to-line',
+            'tone' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/10',
+            'valueClass' => 'text-emerald-700',
+        ],
+        [
+            'label' => 'Barang Keluar',
+            'value' => '-' . $num($summary['out_qty']),
+            'icon' => 'arrow-up-from-line',
+            'tone' => 'bg-sky-50 text-sky-700 ring-sky-600/10',
+            'valueClass' => 'text-sky-700',
+        ],
     ];
+
+    $statusTone = fn (string $status) => match ($status) {
+        'cancelled' => 'danger',
+        'corrected' => 'warning',
+        default => 'success',
+    };
 @endphp
 
 @section('content')
-    <div class="space-y-3.5">
-        <section class="grid grid-cols-3 gap-2.5 sm:gap-3" aria-label="Ringkasan riwayat stok">
+    <div class="space-y-4">
+        {{-- Ringkasan 3 metrik inti --}}
+        <section class="grid gap-3 sm:grid-cols-3" aria-label="Ringkasan riwayat stok">
             @foreach ($summaryCards as $card)
-                <div class="card flex min-w-0 items-center gap-2 p-3 sm:gap-3 sm:p-3.5">
-                    <span class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset sm:flex {{ $card['tone'] }}">
-                        <i data-lucide="{{ $card['icon'] }}" class="h-4 w-4" aria-hidden="true"></i>
+                <div class="card flex items-center gap-3 p-3.5">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset {{ $card['tone'] }}">
+                        <i data-lucide="{{ $card['icon'] }}" class="h-4.5 w-4.5" aria-hidden="true"></i>
                     </span>
                     <div class="min-w-0">
-                        <p class="truncate text-[10px] font-semibold uppercase tracking-wide text-ink-400 sm:text-[11px]">{{ $card['label'] }}</p>
-                        <p class="mt-0.5 text-base font-extrabold tabular-nums sm:text-xl {{ $card['valueClass'] }}">{{ $card['value'] }}</p>
+                        <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-400">{{ $card['label'] }}</p>
+                        <p class="mt-0.5 text-xl font-extrabold tracking-tight tabular-nums {{ $card['valueClass'] }}">{{ $card['value'] }}</p>
                     </div>
                 </div>
             @endforeach
         </section>
 
+        {{-- Filter & daftar riwayat --}}
         <section class="card overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3 sm:px-5">
                 <div>
                     <h2 class="section-title">Pergerakan Stok</h2>
-                    <p class="section-subtitle">{{ $num($movements->total()) }} transaksi ditemukan</p>
+                    <p class="section-subtitle">{{ $num($movements->total()) }} transaksi ditampilkan</p>
                 </div>
-                <div class="flex items-center gap-1.5">
-                    <a href="{{ route('stock.history.export', $exportQuery) }}" class="btn btn-ghost btn-sm" title="Ekspor CSV">
-                        <i data-lucide="download" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <a href="{{ route('stock.in') }}" class="btn btn-stock-in btn-sm">
+                        <i data-lucide="arrow-down-to-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        Barang Masuk
+                    </a>
+                    <a href="{{ route('stock.out') }}" class="btn btn-stock-out btn-sm">
+                        <i data-lucide="arrow-up-from-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        Barang Keluar
+                    </a>
+                    <a href="{{ route('stock.history.export', $exportQuery) }}" class="btn btn-sm bg-teal-600 text-white shadow-sm hover:bg-teal-700 focus-visible:ring-teal-500" title="Ekspor data ke CSV">
+                        <i data-lucide="file-spreadsheet" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         <span class="hidden sm:inline">Ekspor CSV</span>
                     </a>
                     <a href="{{ route('stock.history', request()->query()) }}" class="btn btn-ghost btn-icon" title="Muat ulang riwayat" aria-label="Muat ulang riwayat">
@@ -52,86 +117,135 @@
                     @if ($filters['product'] > 0)
                         <input type="hidden" name="product" value="{{ $filters['product'] }}">
                     @endif
+                    @if ($filters['type'])
+                        <input type="hidden" name="type" value="{{ $filters['type'] }}">
+                    @endif
 
                     <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-12 lg:items-center">
-                        <div class="min-w-0 lg:col-span-5">
+                        <div class="lg:col-span-4">
                             <label for="history-search" class="sr-only">Cari riwayat</label>
                             <div class="relative">
                                 <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true"></i>
-                                <input id="history-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Cari no. transaksi, referensi, produk" class="input pl-9">
+                                <input
+                                    id="history-search"
+                                    type="search"
+                                    name="q"
+                                    value="{{ $filters['q'] }}"
+                                    placeholder="Cari no. transaksi, referensi, atau produk"
+                                    class="input pl-9"
+                                >
                             </div>
                         </div>
-                        <div class="min-w-0 lg:col-span-2">
+                        <div class="lg:col-span-3">
                             <label for="history-variation" class="sr-only">Produk</label>
-                            <select id="history-variation" name="variation" onchange="this.form.submit()" class="input min-w-0">
+                            <select id="history-variation" name="variation" onchange="this.form.submit()" class="input">
                                 <option value="0">Semua Produk</option>
                                 @foreach ($variationOptions as $option)
                                     <option value="{{ $option['id'] }}" @selected((int) $filters['variation'] === (int) $option['id'])>{{ $option['label'] }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="min-w-0 lg:col-span-2">
-                            <label for="history-type" class="sr-only">Arah transaksi</label>
-                            <select id="history-type" name="type" onchange="this.form.submit()" class="input min-w-0">
-                                <option value="">Semua Arah</option>
-                                <option value="in" @selected($filters['type'] === 'in')>Barang Masuk</option>
-                                <option value="out" @selected($filters['type'] === 'out')>Barang Keluar</option>
-                            </select>
-                        </div>
-                        <div class="min-w-0 lg:col-span-2">
+                        <div class="lg:col-span-2">
                             <label for="history-category" class="sr-only">Kategori transaksi</label>
-                            <select id="history-category" name="category" onchange="this.form.submit()" class="input min-w-0">
+                            <select id="history-category" name="category" onchange="this.form.submit()" class="input">
                                 <option value="">Semua Kategori</option>
                                 @foreach ($categoryLabels as $value => $label)
                                     <option value="{{ $value }}" @selected($filters['category'] === $value)>{{ $label }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="min-w-0 lg:col-span-1">
+                        <div class="lg:col-span-2">
                             <label for="history-sort" class="sr-only">Urutan</label>
-                            <select id="history-sort" name="sort" onchange="this.form.submit()" class="input min-w-0">
+                            <select id="history-sort" name="sort" onchange="this.form.submit()" class="input">
                                 <option value="desc" @selected($filters['sort'] === 'desc')>Terbaru</option>
                                 <option value="asc" @selected($filters['sort'] === 'asc')>Terlama</option>
                             </select>
                         </div>
-                    </div>
-
-                    <div class="rounded-lg border border-ink-100 bg-ink-50/50 px-3 py-2.5">
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-ink-600">
-                            <span>Filter lanjutan: supplier, kanal, pengguna, status, periode</span>
+                        <div class="flex items-center justify-end lg:col-span-1">
                             @if ($filtered)
-                                <a href="{{ route('stock.history') }}" class="text-ink-500 hover:text-ink-800">Reset filter</a>
+                                <a href="{{ route('stock.history') }}" class="btn btn-ghost btn-icon" title="Atur ulang filter" aria-label="Atur ulang filter">
+                                    <i data-lucide="rotate-ccw" class="h-4 w-4" aria-hidden="true"></i>
+                                </a>
                             @endif
                         </div>
-                        <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-                            <select name="supplier" onchange="this.form.submit()" class="input min-w-0">
-                                <option value="">Semua Supplier</option>
-                                @foreach ($supplierOptions as $supplier)
-                                    <option value="{{ $supplier }}" @selected($filters['supplier'] === $supplier)>{{ $supplier }}</option>
-                                @endforeach
-                            </select>
-                            <select name="channel" onchange="this.form.submit()" class="input min-w-0">
-                                <option value="">Semua Kanal</option>
-                                @foreach ($channelOptions as $channel)
-                                    <option value="{{ $channel }}" @selected($filters['channel'] === $channel)>{{ $channel }}</option>
-                                @endforeach
-                            </select>
-                            <select name="user" onchange="this.form.submit()" class="input min-w-0">
-                                <option value="0">Semua Pengguna</option>
-                                @foreach ($userOptions as $userOption)
-                                    <option value="{{ $userOption->id }}" @selected($filters['user'] === (int) $userOption->id)>{{ $userOption->name }}</option>
-                                @endforeach
-                            </select>
-                            <select name="status" onchange="this.form.submit()" class="input min-w-0">
-                                <option value="">Semua Status</option>
-                                @foreach ($statusLabels as $value => $label)
-                                    <option value="{{ $value }}" @selected($filters['status'] === $value)>{{ $label }}</option>
-                                @endforeach
-                            </select>
-                            <input type="date" name="date_from" value="{{ $filters['date_from'] }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()" class="input min-w-0" title="Tanggal mulai">
-                            <input type="date" name="date_to" value="{{ $filters['date_to'] }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()" class="input min-w-0" title="Tanggal akhir">
+                    </div>
+
+                    {{-- Filter lanjutan --}}
+                    <div class="rounded-xl border border-ink-200/70 bg-ink-50/40">
+                        <div class="flex items-center justify-between gap-2 border-b border-ink-100 px-3 py-2 text-[11px] font-semibold text-ink-600">
+                            <span class="flex items-center gap-1.5">
+                                <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
+                                <span>Filter Lanjutan</span>
+                                @if ($advancedFilterCount > 0)
+                                    <span class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-forest-600 px-1 text-[10px] font-bold text-white">
+                                        {{ $advancedFilterCount }}
+                                    </span>
+                                @endif
+                            </span>
+                        </div>
+
+                        <div class="border-t border-ink-100 bg-white p-3">
+                            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+                                <div>
+                                    <label class="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Supplier</label>
+                                    <select name="supplier" onchange="this.form.submit()" class="input">
+                                        <option value="">Semua Supplier</option>
+                                        @foreach ($supplierOptions as $supplier)
+                                            <option value="{{ $supplier }}" @selected($filters['supplier'] === $supplier)>{{ $supplier }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Kanal</label>
+                                    <select name="channel" onchange="this.form.submit()" class="input">
+                                        <option value="">Semua Kanal</option>
+                                        @foreach ($channelOptions as $channel)
+                                            <option value="{{ $channel }}" @selected($filters['channel'] === $channel)>{{ $channel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Pengguna</label>
+                                    <select name="user" onchange="this.form.submit()" class="input">
+                                        <option value="0">Semua Pengguna</option>
+                                        @foreach ($userOptions as $userOption)
+                                            <option value="{{ $userOption->id }}" @selected($filters['user'] === (int) $userOption->id)>{{ $userOption->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Status</label>
+                                    <select name="status" onchange="this.form.submit()" class="input">
+                                        <option value="">Semua Status</option>
+                                        @foreach ($statusLabels as $value => $label)
+                                            <option value="{{ $value }}" @selected($filters['status'] === $value)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Dari Tanggal</label>
+                                    <input type="date" name="date_from" value="{{ $filters['date_from'] }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()" class="input">
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Sampai Tanggal</label>
+                                    <input type="date" name="date_to" value="{{ $filters['date_to'] }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()" class="input">
+                                </div>
+                            </div>
                         </div>
                     </div>
+
+                    {{-- Chip arah transaksi (selaras dengan chip status di halaman Stok) --}}
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            @foreach (['' => 'Semua', 'in' => 'Barang Masuk', 'out' => 'Barang Keluar'] as $typeValue => $typeLabel)
+                                <a href="{{ route('stock.history', array_filter(['type' => $typeValue ?: null] + $queryBase)) }}"
+                                   class="rounded-md px-2.5 py-1 text-[11px] font-semibold transition {{ $filters['type'] === $typeValue ? 'bg-forest-600 text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200' }}">
+                                    {{ $typeLabel }}
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+
                 </form>
             </div>
 
@@ -139,7 +253,7 @@
                 <x-ui.empty
                     icon="history"
                     :title="$filtered ? 'Transaksi tidak ditemukan' : 'Belum ada transaksi'"
-                    :description="$filtered ? 'Ubah kata kunci, tanggal, atau filter yang digunakan.' : 'Transaksi barang masuk dan keluar akan tampil di sini.'"
+                    :description="$filtered ? 'Coba ubah kata kunci, rentang tanggal, atau filter yang digunakan.' : 'Transaksi barang masuk dan keluar akan tampil di sini.'"
                 >
                     <x-slot:action>
                         @if ($filtered)
@@ -149,25 +263,31 @@
                 </x-ui.empty>
             @else
                 @php
-                    $rows = $movements->map(function ($movement) use ($fmt) {
+                    $rows = $movements->map(function ($movement) {
                         $isIn = $movement->type === 'in';
                         $variation = $movement->variation;
                         $product = $movement->product;
                         $qty = (int) $movement->quantity;
                         $isSale = in_array($movement->transaction_category, ['sale_manual', 'marketplace_order'], true);
+
                         $unitValue = $isIn
                             ? (float) ($movement->unit_cost ?: $variation?->cost_price ?: 0)
-                            : ($isSale ? (float) ($movement->unit_price ?: $variation?->price ?: 0) : (float) ($movement->unit_cost ?: $variation?->cost_price ?: 0));
+                            : ($isSale
+                                ? (float) ($movement->unit_price ?: $variation?->price ?: 0)
+                                : (float) ($movement->unit_cost ?: $variation?->cost_price ?: 0));
+
                         $amount = (float) $movement->total_amount;
                         if ($amount <= 0) {
                             $amount = $qty * $unitValue;
                         }
+
                         $hasSnapshot = ! ((int) $movement->stock_before === 0 && (int) $movement->stock_after === 0 && $movement->metadata === null);
+                        $attachmentsCount = (int) ($movement->attachments_count ?? 0);
+                        $attachmentCount = $attachmentsCount + ($movement->attachment_path && $attachmentsCount === 0 ? 1 : 0);
 
                         return [
                             'movement' => $movement,
                             'isIn' => $isIn,
-                            'isSale' => $isSale,
                             'variation' => $variation,
                             'product' => $product,
                             'qty' => $qty,
@@ -178,24 +298,27 @@
                             'statusLabel' => $movement->statusLabel(),
                             'image' => $variation?->image_url ?: $product?->image_url,
                             'hasSnapshot' => $hasSnapshot,
-                            'hasDocumentation' => ($movement->attachments_count ?? 0) > 0 || $movement->attachment_path,
-                            'attachmentCount' => (int) ($movement->attachments_count ?? 0) + ($movement->attachment_path && ($movement->attachments_count ?? 0) === 0 ? 1 : 0),
+                            'attachmentCount' => $attachmentCount,
+                            'txNo' => $movement->transaction_no ?: 'STK-' . str_pad((string) $movement->id, 6, '0', STR_PAD_LEFT),
+                            'variantLabel' => $variation?->isDefault() ? 'Utama' : ($variation?->name ?: 'Varian'),
+                            'skuLabel' => $variation?->sku ?: ($product?->sku ?: ($product?->external_item_id ?: '—')),
                         ];
                     });
                 @endphp
 
+                {{-- Tampilan desktop --}}
                 <div class="hidden overflow-x-auto md:block">
                     <table class="table w-full min-w-[920px]">
                         <thead class="sticky top-0 z-10 bg-ink-50/90 backdrop-blur-sm">
                             <tr>
-                                <th scope="col">Tanggal</th>
-                                <th scope="col">Transaksi / Referensi</th>
+                                <th scope="col" class="w-[100px]">Tanggal</th>
+                                <th scope="col">Transaksi</th>
                                 <th scope="col">Produk</th>
-                                <th scope="col">Jenis</th>
+                                <th scope="col">Status</th>
                                 <th scope="col" class="text-right">Jumlah</th>
                                 <th scope="col" class="text-right">Perubahan Stok</th>
                                 <th scope="col" class="text-right">Nilai</th>
-                                <th scope="col" class="text-right">Aksi</th>
+                                <th scope="col" class="w-[60px] text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-ink-100 bg-white tabular-nums">
@@ -203,68 +326,75 @@
                                 @php
                                     $movement = $row['movement'];
                                     $isIn = $row['isIn'];
-                                    $variation = $row['variation'];
-                                    $product = $row['product'];
+                                    $rowTint = match ($row['status']) {
+                                        'cancelled' => 'bg-red-50/20 shadow-[inset_3px_0_0_#ef4444]',
+                                        'corrected' => 'bg-amber-50/20 shadow-[inset_3px_0_0_#f59e0b]',
+                                        default => '',
+                                    };
                                 @endphp
-                                <tr class="transition-colors hover:bg-ink-50/60 {{ $row['status'] === 'cancelled' ? 'bg-red-50/30' : ($row['status'] === 'corrected' ? 'bg-amber-50/20' : '') }}">
-                                    <td class="text-xs text-ink-600">
-                                        <p class="font-semibold text-ink-700">{{ optional($movement->occurred_at)->format('d/m/Y') ?? '—' }}</p>
-                                        <p class="mt-0.5 text-[10px] text-ink-400">{{ optional($movement->created_at)->format('H:i') }}</p>
+                                <tr class="transition-colors hover:bg-ink-50/60 {{ $rowTint }}">
+                                    <td class="whitespace-nowrap text-xs">
+                                        <p class="font-semibold text-ink-900">{{ optional($movement->occurred_at)->format('d/m/Y') ?? '—' }}</p>
+                                        <p class="text-[11px] text-ink-500">{{ optional($movement->created_at)->format('H:i') }}</p>
                                     </td>
                                     <td class="text-xs">
                                         <div class="flex items-center gap-1.5">
-                                            <span class="mono truncate text-[12px] font-semibold text-ink-800">{{ $movement->transaction_no ?: 'STK-'.str_pad((string) $movement->id, 6, '0', STR_PAD_LEFT) }}</span>
-                                            @if ($row['hasDocumentation'])
-                                                <span class="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-ink-100 px-1 py-0.5 text-[10px] font-semibold text-ink-500" title="{{ $row['attachmentCount'] }} lampiran">
+                                            <span class="mono truncate font-semibold text-ink-900">{{ $row['txNo'] }}</span>
+                                            @if ($row['attachmentCount'] > 0)
+                                                <span class="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-ink-100 px-1.5 py-0.5 text-[10px] font-semibold text-ink-600" title="{{ $row['attachmentCount'] }} lampiran">
                                                     <i data-lucide="paperclip" class="h-3 w-3" aria-hidden="true"></i>{{ $row['attachmentCount'] }}
                                                 </span>
                                             @endif
                                         </div>
-                                        <p class="mt-0.5 max-w-[170px] truncate text-[11px] text-ink-500" title="{{ $movement->reference_no }}">{{ $movement->reference_no ?: '—' }}</p>
+                                        <p class="max-w-[180px] truncate text-[11px] text-ink-500" title="{{ $movement->reference_no }}">{{ $movement->reference_no ?: '—' }}</p>
                                     </td>
                                     <td>
                                         <div class="flex items-center gap-2.5">
                                             @if ($row['image'])
-                                                <img src="{{ $row['image'] }}" alt="{{ $product?->name ?? 'Produk' }}" loading="lazy" class="h-9 w-9 shrink-0 rounded-lg border border-ink-100 object-cover" referrerpolicy="no-referrer">
+                                                <img src="{{ $row['image'] }}" alt="{{ $row['product']?->name ?? 'Produk' }}" loading="lazy" class="h-9 w-9 shrink-0 rounded-lg border border-ink-100 object-cover" referrerpolicy="no-referrer">
                                             @else
                                                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-ink-100 bg-ink-50 text-ink-400">
                                                     <i data-lucide="package" class="h-4 w-4" aria-hidden="true"></i>
                                                 </span>
                                             @endif
                                             <div class="min-w-0">
-                                                <p class="max-w-[220px] truncate text-[13px] font-semibold text-ink-900" title="{{ $product?->name ?? 'Produk' }}">{{ $product?->name ?? 'Produk' }}</p>
-                                                <p class="max-w-[220px] truncate text-[11px] text-ink-500">{{ $variation?->isDefault() ? 'Utama' : ($variation?->name ?: 'Varian') }} &middot; {{ $variation?->sku ?: ($product?->sku ?: ($product?->external_item_id ?: '—')) }}</p>
+                                                @if ($row['product']?->id)
+                                                    <a href="{{ route('products.show', $row['product']->id) }}" class="block max-w-[220px] truncate text-[13px] font-semibold text-ink-900 transition hover:text-forest-700 hover:underline" title="{{ $row['product']->name }}">{{ $row['product']->name }}</a>
+                                                @else
+                                                    <p class="max-w-[220px] truncate text-[13px] font-semibold text-ink-900">{{ $row['product']?->name ?? 'Produk' }}</p>
+                                                @endif
+                                                <p class="max-w-[220px] truncate text-[11px] text-ink-500">{{ $row['variantLabel'] }} &middot; {{ $row['skuLabel'] }}</p>
                                             </div>
                                         </div>
                                     </td>
                                     <td>
-                                        <x-ui.badge :tone="$isIn ? 'success' : 'info'" :icon="$isIn ? 'arrow-down-to-line' : 'arrow-up-from-line'">
-                                            {{ $isIn ? 'Masuk' : 'Keluar' }}
-                                        </x-ui.badge>
-                                        <div class="mt-1 flex items-center gap-1.5">
-                                            <p class="max-w-[135px] truncate text-[11px] text-ink-500" title="{{ $row['categoryLabel'] }}">{{ $row['categoryLabel'] }}</p>
-                                            <span class="inline-flex shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold {{ $row['status'] === 'cancelled' ? 'bg-red-50 text-red-700' : ($row['status'] === 'corrected' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700') }}">{{ $row['statusLabel'] }}</span>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <x-ui.badge :tone="$isIn ? 'success' : 'info'" :icon="$isIn ? 'arrow-down-to-line' : 'arrow-up-from-line'">
+                                                {{ $isIn ? 'Masuk' : 'Keluar' }}
+                                            </x-ui.badge>
+                                            <x-ui.badge :tone="$statusTone($row['status'])">{{ $row['statusLabel'] }}</x-ui.badge>
                                         </div>
+                                        <p class="mt-0.5 max-w-[160px] truncate text-[11px] text-ink-500" title="{{ $row['categoryLabel'] }}">{{ $row['categoryLabel'] }}</p>
                                     </td>
-                                    <td class="text-right text-xs font-bold {{ $isIn ? 'text-emerald-700' : 'text-sky-700' }}">
-                                        {{ $isIn ? '+' : '-' }}{{ $num($row['qty']) }}
+                                    <td class="whitespace-nowrap text-right">
+                                        <span class="text-sm font-extrabold {{ $isIn ? 'text-emerald-700' : 'text-sky-700' }}">{{ $isIn ? '+' : '-' }}{{ $num($row['qty']) }}</span>
                                     </td>
-                                    <td class="text-right text-xs text-ink-600">
+                                    <td class="whitespace-nowrap text-right text-xs text-ink-600">
                                         @if ($row['hasSnapshot'])
                                             <span>{{ $num($movement->stock_before) }}</span>
-                                            <i data-lucide="arrow-right" class="mx-0.5 inline h-3 w-3 text-ink-400" aria-hidden="true"></i>
-                                            <span class="font-semibold text-ink-800">{{ $num($movement->stock_after) }}</span>
+                                            <i data-lucide="arrow-right" class="mx-1 inline h-3 w-3 text-ink-300" aria-hidden="true"></i>
+                                            <span class="font-semibold text-ink-900">{{ $num($movement->stock_after) }}</span>
                                         @else
                                             <span class="text-ink-400">—</span>
                                         @endif
                                     </td>
-                                    <td class="text-right text-xs">
-                                        <p class="font-semibold text-ink-800">{{ $fmt($row['amount']) }}</p>
-                                        <p class="mt-0.5 text-[10px] text-ink-400">@ {{ $fmt($row['unitValue']) }}</p>
+                                    <td class="whitespace-nowrap text-right text-xs">
+                                        <p class="font-semibold text-ink-900">{{ $fmt($row['amount']) }}</p>
+                                        <p class="text-[11px] text-ink-500">@ {{ $fmt($row['unitValue']) }}</p>
                                     </td>
                                     <td class="text-right">
-                                        <a href="{{ route('stock.movements.show', $movement->id) }}" class="btn btn-secondary btn-icon" title="Lihat Detail" aria-label="Lihat Detail {{ $movement->transaction_no }}">
-                                            <i data-lucide="eye" class="h-4 w-4" aria-hidden="true"></i>
+                                        <a href="{{ route('stock.movements.show', $movement->id) }}" class="btn btn-ghost btn-icon" title="Lihat detail" aria-label="Lihat detail {{ $row['txNo'] }}">
+                                            <i data-lucide="eye" class="h-3.5 w-3.5" aria-hidden="true"></i>
                                         </a>
                                     </td>
                                 </tr>
@@ -273,65 +403,80 @@
                     </table>
                 </div>
 
+                {{-- Tampilan mobile --}}
                 <div class="divide-y divide-ink-100 md:hidden">
                     @foreach ($rows as $row)
                         @php
                             $movement = $row['movement'];
                             $isIn = $row['isIn'];
-                            $variation = $row['variation'];
-                            $product = $row['product'];
+                            $cardTint = match ($row['status']) {
+                                'cancelled' => 'bg-red-50/20 border-l-2 border-l-red-500',
+                                'corrected' => 'bg-amber-50/20 border-l-2 border-l-amber-500',
+                                default => '',
+                            };
                         @endphp
-                        <article class="flex gap-3 px-4 py-3">
-                            @if ($row['image'])
-                                <img src="{{ $row['image'] }}" alt="{{ $product?->name ?? 'Produk' }}" loading="lazy" class="h-10 w-10 shrink-0 rounded-lg border border-ink-100 object-cover" referrerpolicy="no-referrer">
-                            @else
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-ink-100 bg-ink-50 text-ink-400">
-                                    <i data-lucide="package" class="h-4 w-4" aria-hidden="true"></i>
-                                </span>
-                            @endif
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-start justify-between gap-2">
-                                    <div class="min-w-0">
-                                        <p class="truncate text-[13px] font-bold text-ink-900">{{ $product?->name ?? 'Produk' }}</p>
-                                        <p class="truncate text-[11px] text-ink-500">{{ $variation?->isDefault() ? 'Utama' : ($variation?->name ?: 'Varian') }} &middot; {{ $variation?->sku ?: ($product?->sku ?: '—') }}</p>
-                                    </div>
-                                    <a href="{{ route('stock.movements.show', $movement->id) }}" class="btn btn-secondary btn-icon shrink-0" title="Lihat Detail" aria-label="Lihat Detail {{ $movement->transaction_no }}">
-                                        <i data-lucide="eye" class="h-4 w-4" aria-hidden="true"></i>
-                                    </a>
-                                </div>
-
-                                <div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-ink-500">
-                                    <span>{{ optional($movement->occurred_at)->format('d/m/Y') ?? '—' }}</span>
-                                    <x-ui.badge :tone="$isIn ? 'success' : 'info'">
-                                        {{ $isIn ? 'Masuk' : 'Keluar' }}
-                                    </x-ui.badge>
-                                    <span class="truncate">{{ $row['categoryLabel'] }}</span>
-                                    <span class="inline-flex shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold {{ $row['status'] === 'cancelled' ? 'bg-red-50 text-red-700' : ($row['status'] === 'corrected' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700') }}">{{ $row['statusLabel'] }}</span>
-                                    @if ($row['hasDocumentation'])
-                                        <span class="inline-flex items-center gap-0.5 font-semibold text-ink-500"><i data-lucide="paperclip" class="h-3 w-3" aria-hidden="true"></i>{{ $row['attachmentCount'] }}</span>
-                                    @endif
-                                </div>
-
-                                <div class="mt-2 flex items-center justify-between gap-3 border-t border-ink-100 pt-2 tabular-nums">
-                                    <div class="flex items-center gap-3 text-[11px]">
-                                        <span class="font-bold {{ $isIn ? 'text-emerald-700' : 'text-sky-700' }}">{{ $isIn ? '+' : '-' }}{{ $num($row['qty']) }}</span>
-                                        <span class="text-ink-500">
-                                            @if ($row['hasSnapshot'])
-                                                {{ $num($movement->stock_before) }} <i data-lucide="arrow-right" class="mx-0.5 inline h-2.5 w-2.5 text-ink-400" aria-hidden="true"></i> <span class="font-semibold text-ink-700">{{ $num($movement->stock_after) }}</span>
-                                            @else
-                                                —
-                                            @endif
+                        <div class="space-y-2 px-4 py-3 {{ $cardTint }}">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex min-w-0 items-center gap-2.5">
+                                    @if ($row['image'])
+                                        <img src="{{ $row['image'] }}" alt="{{ $row['product']?->name ?? 'Produk' }}" loading="lazy" class="h-9 w-9 shrink-0 rounded-lg border border-ink-100 object-cover" referrerpolicy="no-referrer">
+                                    @else
+                                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-ink-100 bg-ink-50 text-ink-400">
+                                            <i data-lucide="package" class="h-4 w-4" aria-hidden="true"></i>
                                         </span>
+                                    @endif
+                                    <div class="min-w-0">
+                                        @if ($row['product']?->id)
+                                            <a href="{{ route('products.show', $row['product']->id) }}" class="block truncate text-[13px] font-semibold text-ink-900 transition hover:text-forest-700 hover:underline">{{ $row['product']->name }}</a>
+                                        @else
+                                            <p class="truncate text-[13px] font-semibold text-ink-900">{{ $row['product']?->name ?? 'Produk' }}</p>
+                                        @endif
+                                        <p class="truncate text-[11px] text-ink-500">{{ $row['variantLabel'] }} &middot; {{ $row['skuLabel'] }}</p>
                                     </div>
-                                    <span class="text-right text-[11px] font-semibold text-ink-800">{{ $fmt($row['amount']) }}</span>
+                                </div>
+                                <x-ui.badge :tone="$isIn ? 'success' : 'info'">{{ $isIn ? 'Masuk' : 'Keluar' }}</x-ui.badge>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-2 rounded-lg bg-ink-50 px-3 py-2 text-center tabular-nums">
+                                <div>
+                                    <p class="text-[10px] text-ink-500">Jumlah</p>
+                                    <p class="text-sm font-extrabold {{ $isIn ? 'text-emerald-700' : 'text-sky-700' }}">{{ $isIn ? '+' : '-' }}{{ $num($row['qty']) }}</p>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] text-ink-500">Stok</p>
+                                    <p class="text-sm font-semibold text-ink-800">
+                                        @if ($row['hasSnapshot'])
+                                            {{ $num($movement->stock_before) }} &rarr; {{ $num($movement->stock_after) }}
+                                        @else
+                                            —
+                                        @endif
+                                    </p>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] text-ink-500">Nilai</p>
+                                    <p class="truncate text-sm font-semibold text-ink-900">{{ $fmt($row['amount']) }}</p>
                                 </div>
                             </div>
-                        </article>
+
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-500">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-medium text-ink-700">{{ optional($movement->occurred_at)->format('d/m/Y') ?? '—' }}</span>
+                                    <span>&middot; {{ $row['txNo'] }}</span>
+                                    <x-ui.badge :tone="$statusTone($row['status'])">{{ $row['statusLabel'] }}</x-ui.badge>
+                                    @if ($row['attachmentCount'] > 0)
+                                        <span class="inline-flex items-center gap-0.5 font-semibold text-ink-600">
+                                            <i data-lucide="paperclip" class="h-3 w-3" aria-hidden="true"></i>{{ $row['attachmentCount'] }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <a href="{{ route('stock.movements.show', $movement->id) }}" class="btn btn-secondary btn-sm">Lihat Detail</a>
+                            </div>
+                        </div>
                     @endforeach
                 </div>
 
                 @if ($movements->hasPages())
-                    <div class="border-t border-ink-100 px-4 py-3 sm:px-5">{{ $movements->links() }}</div>
+                    <div class="border-t border-ink-200/70 px-4 py-3 sm:px-5">{{ $movements->links() }}</div>
                 @endif
             @endif
         </section>
