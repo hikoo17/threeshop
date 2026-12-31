@@ -16,8 +16,6 @@
 
 @section('content')
     <div class="space-y-3.5">
-        <x-ui.breadcrumb :items="[['label' => 'Stok', 'url' => route('stock.index')], ['label' => 'Riwayat Stok']]" />
-
         <section class="grid grid-cols-3 gap-2.5 sm:gap-3" aria-label="Ringkasan riwayat stok">
             @foreach ($summaryCards as $card)
                 <div class="card flex min-w-0 items-center gap-2 p-3 sm:gap-3 sm:p-3.5">
@@ -98,13 +96,13 @@
                         </div>
                     </div>
 
-                    <details class="rounded-lg border border-ink-100 bg-ink-50/50 px-3 py-2" @if ($filters['supplier'] !== '' || $filters['channel'] !== '' || $filters['user'] > 0 || $filters['status'] !== '' || $filters['date_from'] !== null || $filters['date_to'] !== null) open @endif>
-                        <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-ink-600">
+                    <div class="rounded-lg border border-ink-100 bg-ink-50/50 px-3 py-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-ink-600">
                             <span>Filter lanjutan: supplier, kanal, pengguna, status, periode</span>
                             @if ($filtered)
-                                <a href="{{ route('stock.history') }}" class="text-ink-500 hover:text-ink-800" onclick="event.stopPropagation()">Reset filter</a>
+                                <a href="{{ route('stock.history') }}" class="text-ink-500 hover:text-ink-800">Reset filter</a>
                             @endif
-                        </summary>
+                        </div>
                         <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
                             <select name="supplier" class="input min-w-0">
                                 <option value="">Semua Supplier</option>
@@ -136,7 +134,7 @@
                         <div class="mt-2 flex justify-end">
                             <button type="submit" class="btn btn-secondary btn-sm">Terapkan Filter</button>
                         </div>
-                    </details>
+                    </div>
                 </form>
             </div>
 
