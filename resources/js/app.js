@@ -436,7 +436,10 @@ function syncModalScrollLock() {
     const hasOpenModal = [...document.querySelectorAll('[role="dialog"]')].some((element) => {
         const style = window.getComputedStyle(element);
 
-        return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+        return style.display !== 'none'
+            && style.visibility !== 'hidden'
+            && style.opacity !== '0'
+            && element.getClientRects().length > 0;
     });
 
     if (hasOpenModal === modalScrollLocked) {

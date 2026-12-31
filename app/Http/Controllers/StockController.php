@@ -667,6 +667,19 @@ class StockController extends Controller
             ->firstOrFail();
     }
 
+    public function movementDetailPage(Request $request, int $movement): View
+    {
+        $stockMovement = $this->ownedMovement($request, $movement)->load([
+            'product', 'variation.shop', 'variation.product', 'shop', 'user',
+            'cancelledBy', 'correctedBy', 'attachments', 'audits.user',
+        ]);
+
+        return view('stock.movement-detail', [
+            'movement' => $stockMovement,
+            'detail' => $this->serializeMovement($stockMovement),
+        ]);
+    }
+
     private function serializeMovement(StockMovement $movement): array
     {
         $variation = $movement->variation;
