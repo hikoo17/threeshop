@@ -126,8 +126,8 @@
                         <input type="hidden" name="type" value="{{ $filters['type'] }}">
                     @endif
 
-                    <div class="flex flex-wrap items-center gap-2">
-                        <div class="min-w-[220px] flex-1">
+                    <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+                        <div class="min-w-0 sm:col-span-2">
                             <label for="history-search" class="sr-only">Cari riwayat</label>
                             <div class="relative">
                                 <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true"></i>
@@ -137,11 +137,16 @@
                                     name="q"
                                     value="{{ $filters['q'] }}"
                                     placeholder="Cari no. transaksi, referensi, atau produk"
-                                    class="input pl-9"
+                                    class="input pl-9 @if ($filtered) pr-9 @endif"
                                 >
+                                @if ($filtered)
+                                    <a href="{{ route('stock.history') }}" class="absolute inset-y-0 right-0 flex items-center px-3 text-ink-400 transition hover:text-ink-700" title="Atur ulang filter" aria-label="Atur ulang filter">
+                                        <i data-lucide="rotate-ccw" class="h-4 w-4" aria-hidden="true"></i>
+                                    </a>
+                                @endif
                             </div>
                         </div>
-                        <div class="w-full min-w-0 sm:w-[200px] lg:w-[220px]">
+                        <div class="min-w-0 sm:col-span-2">
                             <label for="history-variation" class="sr-only">Produk</label>
                             <x-ui.combobox
                                 name="variation"
@@ -153,7 +158,7 @@
                                 :auto-submit="true"
                             />
                         </div>
-                        <div class="w-full min-w-0 sm:w-[150px] lg:w-[170px]">
+                        <div class="min-w-0">
                             <label for="history-category" class="sr-only">Kategori transaksi</label>
                             <select id="history-category" name="category" onchange="this.form.submit()" class="input">
                                 <option value="">Semua Kategori</option>
@@ -162,19 +167,12 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="w-full min-w-0 sm:w-[120px]">
+                        <div class="min-w-0">
                             <label for="history-sort" class="sr-only">Urutan</label>
                             <select id="history-sort" name="sort" onchange="this.form.submit()" class="input">
                                 <option value="desc" @selected($filters['sort'] === 'desc')>Terbaru</option>
                                 <option value="asc" @selected($filters['sort'] === 'asc')>Terlama</option>
                             </select>
-                        </div>
-                        <div class="flex shrink-0 items-center justify-end">
-                            @if ($filtered)
-                                <a href="{{ route('stock.history') }}" class="btn btn-ghost btn-icon" title="Atur ulang filter" aria-label="Atur ulang filter">
-                                    <i data-lucide="rotate-ccw" class="h-4 w-4" aria-hidden="true"></i>
-                                </a>
-                            @endif
                         </div>
                     </div>
 
