@@ -438,7 +438,7 @@
                                 </label>
                                 <label
                                     for="stock-attachment"
-                                    class="group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ink-200 bg-ink-50/50 px-4 py-6 text-center transition hover:border-forest-300 hover:bg-forest-50/40"
+                                    class="group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-[2.5px] border-dashed border-ink-300 bg-ink-50/50 px-4 py-8 text-center transition hover:border-forest-300 hover:bg-forest-50/40"
                                 >
                                     <span class="flex h-10 w-10 items-center justify-center rounded-full bg-white text-forest-600 shadow-xs ring-1 ring-ink-200 transition group-hover:ring-forest-200">
                                         <i data-lucide="image-plus" class="h-5 w-5" aria-hidden="true"></i>
@@ -456,7 +456,6 @@
                                         class="sr-only"
                                     >
                                 </label>
-                                <p class="form-hint">Bisa pilih beberapa file: foto barang, invoice, surat jalan, atau bukti retur.</p>
                                 <p x-show="attachmentWarning" x-text="attachmentWarning" class="mt-1 text-[11px] font-medium text-amber-700"></p>
                                 <div x-show="attachmentPreviews.length > 0" x-cloak class="mt-3 space-y-2">
                                     <template x-for="(attachment, index) in attachmentPreviews" :key="index">
