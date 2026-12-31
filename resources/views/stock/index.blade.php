@@ -82,7 +82,7 @@
                                     </span>
                                 @endif
                                 <div class="min-w-0">
-                                    <a href="{{ $alert['product_id'] ? route('products.show', $alert['product_id']) : '#' }}" class="block max-w-[240px] truncate text-[13px] font-semibold text-ink-900 hover:text-forest-700">{{ $alert['name'] }}</a>
+                                    <a href="{{ $alert['product_id'] ? route('products.show', $alert['product_id']) : '#' }}" class="block max-w-[240px] truncate text-[13px] font-semibold text-ink-900 transition hover:text-forest-700 hover:underline">{{ $alert['name'] }}</a>
                                     <p class="truncate text-[11px] text-ink-500">{{ $alert['variation'] }} &middot; {{ $alert['sku'] }}</p>
                                 </div>
                             </div>
@@ -96,9 +96,6 @@
                                     @endif
                                 @endif
                                 <x-ui.badge :tone="$alert['status_tone']">{{ $alert['status_label'] }}</x-ui.badge>
-                                <a href="{{ $alert['product_id'] ? route('products.show', $alert['product_id']) : '#' }}" class="btn btn-ghost btn-icon" title="Lihat detail produk" aria-label="Lihat detail {{ $alert['name'] }}">
-                                    <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                                </a>
                             </div>
                         </div>
                     @endforeach
@@ -229,7 +226,11 @@
                                                 </span>
                                             @endif
                                             <div class="min-w-0">
-                                                <p class="max-w-[220px] truncate text-[13px] font-semibold text-ink-900" title="{{ $row['name'] }}">{{ $row['name'] }}</p>
+                                                @if ($row['product_id'])
+                                                    <a href="{{ route('products.show', $row['product_id']) }}" class="block max-w-[220px] truncate text-[13px] font-semibold text-ink-900 transition hover:text-forest-700 hover:underline" title="{{ $row['name'] }}">{{ $row['name'] }}</a>
+                                                @else
+                                                    <p class="max-w-[220px] truncate text-[13px] font-semibold text-ink-900" title="{{ $row['name'] }}">{{ $row['name'] }}</p>
+                                                @endif
                                                 <p class="truncate text-[11px] text-ink-500">{{ $row['variation'] }} &middot; {{ $row['sku'] }}</p>
                                             </div>
                                         </div>
@@ -259,11 +260,6 @@
                                             <button type="button" class="btn btn-ghost btn-icon" title="Atur stok minimum" aria-label="Atur stok minimum {{ $row['name'] }}" @click="openMin({{ $row['variation_id'] }})">
                                                 <i data-lucide="settings" class="h-3.5 w-3.5" aria-hidden="true"></i>
                                             </button>
-                                            @if ($row['product_id'])
-                                                <a href="{{ route('products.show', $row['product_id']) }}" class="btn btn-ghost btn-icon" title="Lihat detail produk" aria-label="Lihat detail {{ $row['name'] }}">
-                                                    <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                                                </a>
-                                            @endif
                                         </div>
                                     </td>
                                 </tr>
@@ -286,7 +282,11 @@
                                         </span>
                                     @endif
                                     <div class="min-w-0">
-                                        <p class="truncate text-[13px] font-semibold text-ink-900">{{ $row['name'] }}</p>
+                                        @if ($row['product_id'])
+                                            <a href="{{ route('products.show', $row['product_id']) }}" class="block truncate text-[13px] font-semibold text-ink-900 transition hover:text-forest-700 hover:underline">{{ $row['name'] }}</a>
+                                        @else
+                                            <p class="truncate text-[13px] font-semibold text-ink-900">{{ $row['name'] }}</p>
+                                        @endif
                                         <p class="truncate text-[11px] text-ink-500">{{ $row['variation'] }} &middot; {{ $row['sku'] }}</p>
                                     </div>
                                 </div>
@@ -312,11 +312,6 @@
                             <div class="flex items-center justify-end gap-1">
                                 <button type="button" class="btn btn-secondary btn-sm" @click="openCost({{ $row['variation_id'] }})">Atur HPP</button>
                                 <button type="button" class="btn btn-secondary btn-sm" @click="openMin({{ $row['variation_id'] }})">Atur Minimum</button>
-                                @if ($row['product_id'])
-                                    <a href="{{ route('products.show', $row['product_id']) }}" class="btn btn-ghost btn-icon" title="Lihat detail produk" aria-label="Lihat detail {{ $row['name'] }}">
-                                        <i data-lucide="arrow-right" class="h-4 w-4" aria-hidden="true"></i>
-                                    </a>
-                                @endif
                             </div>
                         </div>
                     @endforeach
