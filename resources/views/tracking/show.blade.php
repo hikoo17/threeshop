@@ -14,17 +14,15 @@
 
 @section('content')
     <div class="space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <a href="{{ route('tracking.index') }}" class="btn btn-secondary btn-sm">
-                <i data-lucide="arrow-left" class="h-4 w-4" aria-hidden="true"></i>
-                Kembali ke Pelacakan
-            </a>
-            <div class="flex flex-wrap items-center gap-2">
+        <x-ui.breadcrumb :items="[
+            ['label' => 'Pelacakan', 'url' => route('tracking.index')],
+            ['label' => 'Detail Pelacakan'],
+        ]" />
+        <div class="flex flex-wrap items-center justify-end gap-2">
                 <a href="{{ route('orders.show', $order->id) }}" class="btn btn-secondary btn-sm">
                     <i data-lucide="shopping-bag" class="h-4 w-4" aria-hidden="true"></i>
                     Detail Pesanan
                 </a>
-            </div>
         </div>
 
         {{-- Header paket --}}

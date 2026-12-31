@@ -52,12 +52,19 @@
 
 @section('content')
     <div class="space-y-5">
-        <div class="flex items-center justify-between gap-2">
-            <a href="{{ $editing ? route('products.show', $product->id) : route('products.index') }}" class="btn btn-secondary btn-sm">
-                <i data-lucide="arrow-left" class="h-4 w-4" aria-hidden="true"></i>
-                Kembali
-            </a>
-        </div>
+        @php
+            $breadcrumbItems = $editing
+                ? [
+                    ['label' => 'Produk', 'url' => route('products.index')],
+                    ['label' => $product->name, 'url' => route('products.show', $product->id)],
+                    ['label' => 'Ubah Produk'],
+                ]
+                : [
+                    ['label' => 'Produk', 'url' => route('products.index')],
+                    ['label' => 'Tambah Produk'],
+                ];
+        @endphp
+        <x-ui.breadcrumb :items="$breadcrumbItems" />
 
         @if (! $editing && $shops->isEmpty())
             <x-ui.alert tone="warning">

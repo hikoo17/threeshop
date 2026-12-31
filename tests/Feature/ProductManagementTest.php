@@ -160,7 +160,7 @@ class ProductManagementTest extends TestCase
 
         $this->actingAs($user)->get(route('products.edit', $product->id))
             ->assertOk()
-            ->assertSee('Edit Produk')
+            ->assertSee('Ubah Produk')
             ->assertSee('Kaos Polos')
             ->assertSee('KAOS-MRL');
     }

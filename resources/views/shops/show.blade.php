@@ -14,10 +14,10 @@
     @endphp
 
     <div class="space-y-5">
-        <a href="{{ route('shops.index') }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 transition hover:text-forest-800">
-            <i data-lucide="arrow-left" class="h-4 w-4" aria-hidden="true"></i>
-            Kembali ke daftar toko
-        </a>
+        <x-ui.breadcrumb :items="[
+            ['label' => 'Toko Terhubung', 'url' => route('shops.index')],
+            ['label' => $shop->name],
+        ]" />
 
         {{-- Header toko --}}
         <section class="card card-pad">

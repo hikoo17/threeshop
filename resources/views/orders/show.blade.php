@@ -13,20 +13,18 @@
 
 @section('content')
     <div class="space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <a href="{{ route('orders.index') }}" class="btn btn-secondary btn-sm">
-                <i data-lucide="arrow-left" class="h-4 w-4" aria-hidden="true"></i>
-                Kembali ke Pesanan
-            </a>
-            <div class="flex flex-wrap items-center gap-2">
+        <x-ui.breadcrumb :items="[
+            ['label' => 'Pesanan', 'url' => route('orders.index')],
+            ['label' => 'Detail Pesanan'],
+        ]" />
+        <div class="flex flex-wrap items-center justify-end gap-2">
                 @if ($order->hasShippingInfo())
                     <a href="{{ route('tracking.show', $order->id) }}" class="btn btn-secondary btn-sm">
                         <i data-lucide="truck" class="h-4 w-4" aria-hidden="true"></i>
                         Detail Pelacakan
                     </a>
                 @endif
-                <x-ui.badge tone="forest" icon="calendar">Dibuat {{ $order->order_created_at?->format('d M Y H:i') ?? '—' }} WIB</x-ui.badge>
-            </div>
+            <x-ui.badge tone="forest" icon="calendar">Dibuat {{ $order->order_created_at?->format('d M Y H:i') ?? '—' }} WIB</x-ui.badge>
         </div>
 
         {{-- Header --}}

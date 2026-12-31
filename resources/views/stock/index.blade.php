@@ -258,6 +258,8 @@
                 @endif
             </section>
         @else
+            <x-ui.breadcrumb :items="[['label' => 'Stok', 'url' => route('stock.index')], ['label' => $filters['tab'] === 'masuk' ? 'Barang Masuk' : 'Barang Keluar']]" />
+
             <section class="card p-5 sm:p-6">
                 <div class="mb-4">
                     <h2 class="section-title">{{ $filters['tab'] === 'masuk' ? 'Catat Barang Masuk' : 'Catat Barang Keluar' }}</h2>
@@ -337,7 +339,6 @@
                             <input id="stock-note" name="note" type="text" maxlength="500" placeholder="Catatan tambahan" class="input">
                         </div>
                         <div class="flex items-end justify-end gap-2">
-                            <a href="{{ route('stock.index') }}" class="btn btn-secondary">Kembali</a>
                             <button type="submit" class="btn btn-primary">
                                 <i data-lucide="save" class="h-4 w-4" aria-hidden="true"></i>
                                 Simpan {{ $filters['tab'] === 'masuk' ? 'Barang Masuk' : 'Barang Keluar' }}
