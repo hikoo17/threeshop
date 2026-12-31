@@ -52,9 +52,6 @@
         </section>
 
         {{-- Stock alerts --}}
-        @php
-            $poAlertCount = collect($alerts)->filter(fn ($alert) => $alert['po_in_progress'] ?? false)->count();
-        @endphp
         <details class="group card overflow-hidden" open aria-label="Perlu perhatian">
             <summary class="cursor-pointer list-none border-b border-ink-100 px-4 py-3 select-none [&::-webkit-details-marker]:hidden sm:px-5">
                 <div class="flex flex-wrap items-start justify-between gap-2">
@@ -65,22 +62,6 @@
                     <div class="flex items-center gap-1.5">
                         <i data-lucide="chevron-down" class="h-4 w-4 text-ink-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
                     </div>
-                </div>
-                <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-                    <span class="inline-flex items-center gap-1 rounded-md bg-ink-100 px-2 py-0.5 text-ink-600">
-                        Total <b class="tabular-nums text-ink-900">{{ $num($alertsTotal) }}</b>
-                    </span>
-                    <span class="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-amber-700">
-                        Menipis <b class="tabular-nums">{{ $num($summary['menipis']) }}</b>
-                    </span>
-                    <span class="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-red-700">
-                        Habis <b class="tabular-nums">{{ $num($summary['habis']) }}</b>
-                    </span>
-                    @if ($poAlertCount > 0)
-                        <span class="inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-sky-700">
-                            PO berjalan <b class="tabular-nums">{{ $num($poAlertCount) }}</b>
-                        </span>
-                    @endif
                 </div>
             </summary>
 
