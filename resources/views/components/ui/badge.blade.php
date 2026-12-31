@@ -9,6 +9,7 @@
         'neutral' => 'bg-ink-100 text-ink-700 ring-ink-300/60',
         'mock' => 'bg-violet-50 text-violet-700 ring-violet-500/25',
         'violet' => 'bg-violet-50 text-violet-700 ring-violet-600/20',
+        'orange' => 'bg-orange-50 text-orange-700 ring-orange-600/20',
         'forest' => 'bg-forest-50 text-forest-800 ring-forest-600/20',
         'accent' => 'bg-zest-100 text-forest-900 ring-zest-700/20',
     ];

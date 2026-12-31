@@ -17,7 +17,7 @@
         ['label' => 'Stok Aman', 'value' => $num($summary['aman']), 'icon' => 'circle-check', 'tone' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/10', 'valueClass' => 'text-emerald-700'],
         ['label' => 'Stok Menipis', 'value' => $num($summary['menipis']), 'icon' => 'triangle-alert', 'tone' => 'bg-amber-50 text-amber-700 ring-amber-600/10', 'valueClass' => 'text-amber-700'],
         ['label' => 'Stok Habis', 'value' => $num($summary['habis']), 'icon' => 'circle-slash', 'tone' => 'bg-red-50 text-red-700 ring-red-600/10', 'valueClass' => 'text-red-700'],
-        ['label' => 'Backorder', 'value' => $num($summary['backorder']), 'icon' => 'history', 'tone' => 'bg-violet-50 text-violet-700 ring-violet-600/10', 'valueClass' => 'text-violet-700'],
+        ['label' => 'Backorder', 'value' => $num($summary['backorder']), 'icon' => 'history', 'tone' => 'bg-orange-50 text-orange-700 ring-orange-600/10', 'valueClass' => 'text-orange-700'],
     ];
 @endphp
 
@@ -89,9 +89,9 @@
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-ink-500 tabular-nums">
-                                <span>Stok <b class="{{ $alert['status_code'] === 'backorder' ? 'text-violet-700' : ($alert['status_code'] === 'habis' ? 'text-red-700' : 'text-amber-700') }}">{{ $num($alert['stock']) }}</b></span>
+                                <span>Stok <b class="{{ $alert['status_code'] === 'backorder' ? 'text-orange-700' : ($alert['status_code'] === 'habis' ? 'text-red-700' : 'text-amber-700') }}">{{ $num($alert['stock']) }}</b></span>
                                 @if ($alert['backorder'] > 0)
-                                    <span>Backorder <b class="text-violet-700">{{ $num($alert['backorder']) }}</b></span>
+                                    <span>Backorder <b class="text-orange-700">{{ $num($alert['backorder']) }}</b></span>
                                 @endif
                                 <span>Min <b class="text-ink-900">{{ $num($alert['min_stock']) }}</b></span>
                                 <x-ui.badge :tone="$alert['status_tone']">{{ $alert['status_label'] }}</x-ui.badge>
@@ -197,11 +197,12 @@
                 </x-ui.empty>
             @else
                 <div class="hidden overflow-x-auto md:block">
-                    <table class="table w-full min-w-[920px]">
+                    <table class="table w-full min-w-[1000px]">
                         <thead class="sticky top-0 z-10 bg-ink-50/90 backdrop-blur-sm">
                             <tr>
                                 <th scope="col">Produk</th>
                                 <th scope="col" class="text-right">Stok Utama</th>
+                                <th scope="col" class="text-right">Backorder</th>
                                 <th scope="col" class="text-right">Stok Minimum</th>
                                 <th scope="col" class="text-right">Stok PO</th>
                                 <th scope="col">Status</th>
@@ -233,9 +234,13 @@
                                         </div>
                                     </td>
                                     <td class="text-right">
-                                        <span class="text-sm font-extrabold {{ $row['status_code'] === 'backorder' ? 'text-violet-700' : ($row['status_code'] === 'habis' ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900')) }}">{{ $num($row['stock']) }}</span>
+                                        <span class="text-sm font-extrabold {{ $row['status_code'] === 'backorder' ? 'text-orange-700' : ($row['status_code'] === 'habis' ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900')) }}">{{ $num($row['stock']) }}</span>
+                                    </td>
+                                    <td class="text-right">
                                         @if ($row['backorder'] > 0)
-                                            <p class="text-[10px] font-semibold text-violet-600">Backorder {{ $num($row['backorder']) }}</p>
+                                            <span class="text-sm font-extrabold text-orange-700">{{ $num($row['backorder']) }}</span>
+                                        @else
+                                            <span class="text-xs text-ink-400">—</span>
                                         @endif
                                     </td>
                                     <td class="text-right text-xs text-ink-600">{{ $num($row['min_stock']) }}</td>
@@ -295,13 +300,14 @@
                                 </div>
                                 <x-ui.badge :tone="$row['status_tone']">{{ $row['status_label'] }}</x-ui.badge>
                             </div>
-                            <div class="grid grid-cols-3 gap-2 rounded-lg bg-ink-50 px-3 py-2 text-center">
+                            <div class="grid grid-cols-2 gap-2 rounded-lg bg-ink-50 px-3 py-2 text-center">
                                 <div>
                                     <p class="text-[10px] text-ink-500">Stok</p>
-                                    <p class="text-sm font-extrabold {{ $row['status_code'] === 'backorder' ? 'text-violet-700' : ($row['status_code'] === 'habis' ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900')) }}">{{ $num($row['stock']) }}</p>
-                                    @if ($row['backorder'] > 0)
-                                        <p class="text-[10px] font-semibold text-violet-600">BO {{ $num($row['backorder']) }}</p>
-                                    @endif
+                                    <p class="text-sm font-extrabold {{ $row['status_code'] === 'backorder' ? 'text-orange-700' : ($row['status_code'] === 'habis' ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900')) }}">{{ $num($row['stock']) }}</p>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] text-ink-500">Backorder</p>
+                                    <p class="text-sm font-extrabold {{ $row['backorder'] > 0 ? 'text-orange-700' : 'text-ink-400' }}">{{ $num($row['backorder']) }}</p>
                                 </div>
                                 <div>
                                     <p class="text-[10px] text-ink-500">Minimum</p>

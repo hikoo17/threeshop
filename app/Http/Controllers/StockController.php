@@ -265,7 +265,7 @@ class StockController extends Controller
         $minimum = max(0, (int) $variation->min_stock);
 
         if ($backorder > 0) {
-            return ['code' => 'backorder', 'label' => 'Backorder', 'tone' => 'violet'];
+            return ['code' => 'backorder', 'label' => 'Backorder', 'tone' => 'orange'];
         }
 
         if ($stock === 0) {
