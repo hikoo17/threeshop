@@ -9,6 +9,7 @@ use App\Models\StockMovementAudit;
 use App\Models\User;
 use App\Services\Product\ProductCatalogService;
 use App\Services\Product\StockService;
+use App\Services\Stock\StockMovementExcelExporter;
 use App\Support\StoreContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -505,6 +506,21 @@ class StockController extends Controller
 
             fclose($output);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function exportMovements(Request $request, StockMovementExcelExporter $exporter)
+    {
+        $type = in_array($request->query('type'), [StockMovement::TYPE_IN, StockMovement::TYPE_OUT], true)
+            ? (string) $request->query('type')
+            : null;
+        $shopIds = $this->context->productShopIds($request);
+        $binary = $exporter->build((int) $request->user()->id, $shopIds, $type);
+        $suffix = $type === StockMovement::TYPE_IN ? 'masuk' : ($type === StockMovement::TYPE_OUT ? 'keluar' : 'masuk-keluar');
+        $filename = 'rekap-barang-'.$suffix.'-'.now()->format('Ymd-His').'.xlsx';
+
+        return response()->streamDownload(function () use ($binary) {
+            echo $binary;
+        }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     public function exportStock(Request $request)

@@ -531,6 +531,46 @@ class StockManagementTest extends TestCase
         $this->assertStringContainsString('Stok Utama', $content);
     }
 
+    public function test_stock_movement_excel_export_returns_workbook(): void
+    {
+        $user = User::factory()->create();
+        $variation = $this->makeStockProduct($user);
+
+        $this->actingAs($user)->post(route('stock.movements.store'), [
+            'variation_id' => $variation->id,
+            'type' => 'in',
+            'transaction_category' => 'purchase',
+            'quantity' => 3,
+            'unit_cost' => 10000,
+            'occurred_at' => now()->toDateString(),
+        ])->assertRedirect();
+
+        $this->actingAs($user)->post(route('stock.movements.store'), [
+            'variation_id' => $variation->id,
+            'type' => 'out',
+            'transaction_category' => 'sale_manual',
+            'quantity' => 1,
+            'unit_price' => 25000,
+            'reference_no' => 'INV-XLSX',
+            'occurred_at' => now()->toDateString(),
+        ])->assertRedirect();
+
+        $response = $this->actingAs($user)->get(route('stock.movements.export'));
+        $response->assertOk();
+        $this->assertStringContainsString('spreadsheetml.sheet', (string) $response->headers->get('content-type'));
+        $content = $response->streamedContent();
+        $this->assertStringStartsWith('PK', $content);
+
+        $tmp = tempnam(sys_get_temp_dir(), 'xlsx-test-');
+        file_put_contents($tmp, $content);
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($tmp) === true);
+        $this->assertNotFalse($zip->getFromName('xl/worksheets/sheet1.xml'));
+        $this->assertNotFalse($zip->getFromName('xl/worksheets/sheet2.xml'));
+        $zip->close();
+        @unlink($tmp);
+    }
+
     public function test_transaction_correction_and_cancellation_keep_audit_history(): void
     {
         $user = User::factory()->create();

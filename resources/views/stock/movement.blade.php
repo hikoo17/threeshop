@@ -217,10 +217,16 @@
             },
         }"
     >
-        <x-ui.breadcrumb :items="[
-            ['label' => 'Stok', 'url' => route('stock.index')],
-            ['label' => $isIncoming ? 'Barang Masuk' : 'Barang Keluar'],
-        ]" />
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <x-ui.breadcrumb :items="[
+                ['label' => 'Stok', 'url' => route('stock.index')],
+                ['label' => $isIncoming ? 'Barang Masuk' : 'Barang Keluar'],
+            ]" />
+            <a href="{{ route('stock.movements.export', ['type' => $movementType]) }}" class="btn btn-sm inline-flex items-center gap-1.5 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 focus-visible:ring-emerald-500">
+                <i data-lucide="file-spreadsheet" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                Ekspor Excel
+            </a>
+        </div>
 
         <div class="grid items-start gap-5 lg:grid-cols-12">
             {{-- Kolom Form Utama --}}
