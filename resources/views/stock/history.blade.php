@@ -103,7 +103,14 @@
                         Barang Keluar
                     </a>
                     <a href="{{ route('stock.history.export', $exportQuery) }}" class="btn btn-sm inline-flex items-center gap-1.5 bg-teal-600 text-white shadow-sm hover:bg-teal-700 focus-visible:ring-teal-500" title="Ekspor data ke CSV">
-                        <i data-lucide="file-spreadsheet" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <path d="M14 2v6h6"/>
+                            <path d="M8 13h2"/>
+                            <path d="M14 13h2"/>
+                            <path d="M8 17h2"/>
+                            <path d="M14 17h2"/>
+                        </svg>
                         <span class="hidden sm:inline">Ekspor CSV</span>
                     </a>
                     <a href="{{ route('stock.history', request()->query()) }}" class="btn btn-ghost btn-icon" title="Muat ulang riwayat" aria-label="Muat ulang riwayat">
