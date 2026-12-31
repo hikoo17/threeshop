@@ -112,6 +112,18 @@ class StockManagementTest extends TestCase
         ])->assertRedirect();
 
         $this->assertSame(12, (int) $variation->refresh()->stock_available);
+
+        $this->actingAs($user)->put(route('stock.cost.update'), [
+            'variation_id' => $variation->id,
+            'cost_price' => 15000,
+        ])->assertRedirect();
+        $this->assertEquals(15000, (float) $variation->refresh()->cost_price);
+
+        $this->actingAs($user)->put(route('stock.po.update'), [
+            'variation_id' => $variation->id,
+            'stock_po' => 7,
+        ])->assertRedirect();
+        $this->assertSame(7, (int) $variation->refresh()->stock_po);
         $this->assertDatabaseHas('stock_movements', ['variation_id' => $variation->id, 'type' => 'out', 'quantity' => 3]);
 
         $this->actingAs($user)->post(route('stock.movements.store'), [
