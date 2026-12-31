@@ -55,17 +55,20 @@
         @php
             $poAlertCount = collect($alerts)->filter(fn ($alert) => $alert['po_in_progress'] ?? false)->count();
         @endphp
-        <section class="card overflow-hidden" aria-label="Perlu perhatian">
-            <div class="border-b border-ink-100 px-4 py-3 sm:px-5">
+        <details class="group card overflow-hidden" open aria-label="Perlu perhatian">
+            <summary class="cursor-pointer list-none border-b border-ink-100 px-4 py-3 select-none [&::-webkit-details-marker]:hidden sm:px-5">
                 <div class="flex flex-wrap items-start justify-between gap-2">
                     <div>
                         <h2 class="section-title">Perlu Perhatian</h2>
                         <p class="section-subtitle">{{ $num($alertsTotal) }} varian membutuhkan perhatian</p>
                     </div>
-                    <a href="{{ route('stock.index', array_filter(['stock_status' => 'attention'] + $queryBase)) }}" class="btn btn-secondary btn-sm">
-                        Lihat semua
-                        <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                    </a>
+                    <div class="flex items-center gap-1.5">
+                        <a href="{{ route('stock.index', array_filter(['stock_status' => 'attention'] + $queryBase)) }}" class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">
+                            Lihat semua
+                            <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                        </a>
+                        <i data-lucide="chevron-down" class="h-4 w-4 text-ink-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
+                    </div>
                 </div>
                 <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
                     <span class="inline-flex items-center gap-1 rounded-md bg-ink-100 px-2 py-0.5 text-ink-600">
@@ -83,7 +86,7 @@
                         </span>
                     @endif
                 </div>
-            </div>
+            </summary>
 
             @if (empty($alerts))
                 <div class="flex items-center gap-2.5 px-4 py-4 text-sm text-emerald-700 sm:px-5">
@@ -124,7 +127,7 @@
                     @endforeach
                 </div>
             @endif
-        </section>
+        </details>
 
         {{-- Filter & daftar stok --}}
         <section class="card overflow-hidden">
