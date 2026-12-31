@@ -150,7 +150,6 @@ async function notify(message, tone = 'success', { title = null } = {}) {
     });
 }
 
-window.tutaxToast = notify;
 
 function showFlashAlert() {
     const element = document.getElementById('flash-payload');

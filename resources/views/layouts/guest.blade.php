@@ -32,5 +32,15 @@
 
         </main>
     </div>
+
+    @php
+        $flashPayload = collect(['success', 'error', 'warning', 'info'])
+            ->mapWithKeys(fn ($key) => [$key => session($key)])
+            ->filter(fn ($message) => is_string($message) && trim($message) !== '')
+            ->all();
+    @endphp
+    @if ($flashPayload !== [])
+        <script type="application/json" id="flash-payload">{!! json_encode($flashPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
+    @endif
 </body>
 </html>

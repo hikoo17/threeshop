@@ -95,7 +95,7 @@
                         </a>
                     </div>
                     <div class="border-t border-ink-100 pt-1">
-                        <form method="POST" action="{{ route('logout') }}">
+                        <form method="POST" action="{{ route('logout') }}" data-confirm="Yakin ingin keluar dari akun ini?" data-confirm-title="Keluar dari akun?" data-confirm-button="Ya, keluar" data-confirm-tone="danger">
                             @csrf
                             <button type="submit" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50" role="menuitem">
                                 <i data-lucide="log-out" class="h-4 w-4" aria-hidden="true"></i>

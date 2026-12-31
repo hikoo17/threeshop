@@ -8,14 +8,6 @@
         <p class="mt-1 text-xs text-ink-500">Masuk untuk mengelola toko Anda.</p>
     </div>
 
-    @if (session('status'))
-        <x-ui.alert tone="info" class="mt-6">{{ session('status') }}</x-ui.alert>
-    @endif
-
-    @if (session('error'))
-        <x-ui.alert tone="error" class="mt-6">{{ session('error') }}</x-ui.alert>
-    @endif
-
     <form
         method="POST"
         action="{{ route('login.store') }}"
