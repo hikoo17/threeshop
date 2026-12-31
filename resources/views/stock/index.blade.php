@@ -140,15 +140,15 @@
             </div>
 
             <div class="border-b border-ink-100 px-4 py-3 sm:px-5">
-                <form method="GET" action="{{ route('stock.index') }}" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-12 lg:items-center">
-                    <div class="lg:col-span-5">
+                <form method="GET" action="{{ route('stock.index') }}" class="flex flex-wrap items-center gap-2">
+                    <div class="min-w-[220px] flex-1">
                         <label for="stock-search" class="sr-only">Cari produk / SKU / kode</label>
                         <div class="relative">
                             <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden="true"></i>
                             <input id="stock-search" type="search" name="q" value="{{ $filters['q'] }}" placeholder="Cari produk / SKU / kode" class="input pl-9">
                         </div>
                     </div>
-                    <div class="lg:col-span-3">
+                    <div class="w-full min-w-0 sm:w-[220px] lg:w-[250px]">
                         <label for="stock-shop" class="sr-only">Toko</label>
                         <select id="stock-shop" name="shop" onchange="this.form.submit()" class="input">
                             <option value="all" @selected(! $selectedShop)>Semua Toko</option>
@@ -157,7 +157,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="lg:col-span-3">
+                    <div class="w-full min-w-0 sm:w-[150px]">
                         <label for="stock-sort" class="sr-only">Urutkan</label>
                         <select id="stock-sort" name="sort" onchange="this.form.submit()" class="input">
                             <option value="stock_asc" @selected($filters['sort'] === 'stock_asc')>Stok terendah</option>
@@ -165,7 +165,7 @@
                             <option value="name_asc" @selected($filters['sort'] === 'name_asc')>Nama produk</option>
                         </select>
                     </div>
-                    <div class="flex items-center justify-end lg:col-span-1">
+                    <div class="flex shrink-0 items-center justify-end">
                         @if ($filtered || $selectedShop)
                             <a href="{{ route('stock.index') }}" class="btn btn-ghost btn-icon" title="Atur ulang filter" aria-label="Atur ulang filter">
                                 <i data-lucide="rotate-ccw" class="h-4 w-4" aria-hidden="true"></i>
