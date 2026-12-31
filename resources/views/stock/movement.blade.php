@@ -209,8 +209,6 @@
                         <input type="hidden" name="type" value="{{ $movementType }}">
                         <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', (string) \Illuminate\Support\Str::uuid()) }}">
 
-                        <p class="text-xs text-ink-500"><span class="font-semibold text-red-600">*</span> Wajib diisi</p>
-
                         {{-- Data Inti --}}
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div class="sm:col-span-2">
@@ -386,7 +384,6 @@
                             <div x-show="isPurchase" x-cloak>
                                 <label for="stock-extra-cost" class="label">Biaya Tambahan</label>
                                 <input id="stock-extra-cost" name="extra_cost" x-model="extraCost" type="number" min="0" step="0.01" placeholder="0" class="input tabular-nums">
-                                <p class="form-hint">Contoh: ongkos kirim atau biaya bongkar.</p>
                                 @error('extra_cost')
                                     <p class="form-error">{{ $message }}</p>
                                 @enderror
@@ -461,12 +458,7 @@
                             Pesanan marketplace yang sudah tersinkron otomatis sudah mengurangi stok. Nomor pesanan yang sama akan ditolak untuk mencegah pengurangan ganda.
                         </div>
 
-                        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-ink-200/70 pt-4">
-                            <a href="{{ route('stock.history') }}" class="btn btn-secondary">
-                                <i data-lucide="history" class="h-4 w-4" aria-hidden="true"></i>
-                                Riwayat Stok
-                            </a>
-
+                        <div class="flex flex-wrap items-center justify-end gap-3 border-t border-ink-200/70 pt-4">
                             <button type="submit" class="btn btn-primary" :disabled="isInsufficient">
                                 <i data-lucide="save" class="h-4 w-4" aria-hidden="true"></i>
                                 {{ $isIncoming ? 'Simpan Barang Masuk' : 'Simpan Barang Keluar' }}
@@ -561,7 +553,7 @@
 
                     <div class="mt-5 flex items-start gap-2 rounded-xl bg-forest-50 px-3.5 py-2.5 text-xs leading-relaxed text-forest-800">
                         <i data-lucide="info" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"></i>
-                        <p>HPP dikelola dari halaman Stok dan tidak diubah dari transaksi Barang Masuk/Keluar. Stok PO tidak dihitung sebagai stok tersedia.</p>
+                        <p>Stok PO tidak dihitung sebagai stok tersedia.</p>
                     </div>
                 </section>
             </aside>
