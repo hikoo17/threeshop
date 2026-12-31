@@ -70,7 +70,7 @@
 
         @if ($isRekap)
             {{-- Ringkasan --}}
-            <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan stok">
+            <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Ringkasan stok">
                 @foreach ($summaryCards as $card)
                     <div class="card flex items-center gap-4 p-4 sm:p-5 {{ $card['span'] }}">
                         <span class="icon-tile {{ $card['tone'] }} ring-1 ring-inset">
