@@ -225,38 +225,38 @@
                                             @endif
                                             <div class="min-w-0">
                                                 @if ($row['product_id'])
-                                                    <a href="{{ route('products.show', $row['product_id']) }}" class="block max-w-[220px] truncate text-[13px] font-semibold text-ink-900 transition hover:text-forest-700 hover:underline" title="{{ $row['name'] }}">{{ $row['name'] }}</a>
+                                                    <a href="{{ route('products.show', $row['product_id']) }}" class="block max-w-[220px] truncate text-xs font-normal text-ink-900 transition hover:text-ink-900 hover:underline" title="{{ $row['name'] }}">{{ $row['name'] }}</a>
                                                 @else
-                                                    <p class="max-w-[220px] truncate text-[13px] font-semibold text-ink-900" title="{{ $row['name'] }}">{{ $row['name'] }}</p>
+                                                    <p class="max-w-[220px] truncate text-xs font-normal text-ink-900" title="{{ $row['name'] }}">{{ $row['name'] }}</p>
                                                 @endif
-                                                <p class="truncate text-[11px] text-ink-500">{{ $row['variation'] }} &middot; {{ $row['sku'] }}</p>
+                                                <p class="truncate text-xs text-ink-900">{{ $row['variation'] }} &middot; {{ $row['sku'] }}</p>
                                             </div>
                                         </div>
                                     </td>
                                     <td class="text-right">
-                                        <span class="text-sm font-extrabold {{ $row['status_code'] === 'backorder' ? 'text-orange-700' : ($row['status_code'] === 'habis' ? 'text-red-700' : ($row['status_code'] === 'menipis' ? 'text-amber-700' : 'text-ink-900')) }}">{{ $num($row['stock']) }}</span>
+                                        <span class="text-xs font-normal text-ink-900">{{ $num($row['stock']) }}</span>
                                     </td>
                                     <td class="text-right">
                                         @if ($row['backorder'] > 0)
-                                            <span class="text-sm font-extrabold text-orange-700">{{ $num($row['backorder']) }}</span>
+                                            <span class="text-xs font-normal text-ink-900">{{ $num($row['backorder']) }}</span>
                                         @else
-                                            <span class="text-xs text-ink-400">—</span>
+                                            <span class="text-xs font-normal text-ink-900">—</span>
                                         @endif
                                     </td>
-                                    <td class="text-right text-xs text-ink-600">{{ $num($row['min_stock']) }}</td>
+                                    <td class="text-right text-xs text-ink-900">{{ $num($row['min_stock']) }}</td>
                                     <td class="text-right">
                                         @if ($row['po'] > 0)
-                                            <span class="text-xs font-semibold text-sky-700">{{ $num($row['po']) }}</span>
+                                            <span class="text-xs font-normal text-ink-900">{{ $num($row['po']) }}</span>
                                             @if ($row['po_in_progress'])
-                                                <p class="text-[10px] font-medium text-sky-600">Dalam proses</p>
+                                                <p class="text-xs font-normal text-ink-900">Dalam proses</p>
                                             @endif
                                         @else
-                                            <span class="text-xs text-ink-400">—</span>
+                                            <span class="text-xs font-normal text-ink-900">—</span>
                                         @endif
                                     </td>
                                     <td><x-ui.badge :tone="$row['status_tone']">{{ $row['status_label'] }}</x-ui.badge></td>
-                                    <td class="text-right text-xs text-ink-700">{{ $fmt($row['hpp']) }}</td>
-                                    <td class="text-right text-xs font-semibold text-ink-900">{{ $fmt($row['price']) }}</td>
+                                    <td class="text-right text-xs text-ink-900">{{ $fmt($row['hpp']) }}</td>
+                                    <td class="text-right text-xs font-normal text-ink-900">{{ $fmt($row['price']) }}</td>
                                     <td>
                                         <div class="flex items-center justify-start gap-0.5">
                                             <button type="button" class="btn btn-ghost btn-icon" title="Atur HPP" aria-label="Atur HPP {{ $row['name'] }}" @click="openCost({{ $row['variation_id'] }})">
