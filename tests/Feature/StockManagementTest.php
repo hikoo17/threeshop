@@ -10,9 +10,12 @@ use App\Models\Product;
 use App\Models\ProductVariation;
 use App\Models\Shop;
 use App\Models\StockMovement;
+use App\Models\StockMovementAttachment;
+use App\Models\StockMovementAudit;
 use App\Models\User;
 use App\Services\Product\OrderStockService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class StockManagementTest extends TestCase
@@ -143,9 +146,15 @@ class StockManagementTest extends TestCase
         $this->assertSame(12, (int) $variation->refresh()->stock_available);
 
         $outgoing = StockMovement::query()->where('type', 'out')->firstOrFail();
-        $this->actingAs($user)->delete(route('stock.movements.destroy', $outgoing->id))->assertRedirect();
+        $this->actingAs($user)->post(route('stock.movements.cancel', $outgoing->id), [
+            'reason' => 'Salah catat penjualan',
+        ])->assertRedirect();
         $this->assertSame(15, (int) $variation->refresh()->stock_available);
-        $this->assertDatabaseMissing('stock_movements', ['id' => $outgoing->id]);
+        $this->assertDatabaseHas('stock_movements', [
+            'id' => $outgoing->id,
+            'status' => 'cancelled',
+            'cancel_reason' => 'Salah catat penjualan',
+        ]);
     }
 
     public function test_synced_order_creates_outgoing_stock_and_cancelled_order_restores_it(): void
@@ -364,5 +373,164 @@ class StockManagementTest extends TestCase
         ])->assertSessionHasErrors('transaction_category');
 
         $this->actingAs($user)->get(route('stock.history', ['category' => 'damaged']))->assertOk()->assertSee('Barang Rusak / Cacat');
+    }
+
+    public function test_history_detail_attachments_and_export_work(): void
+    {
+        $user = User::factory()->create();
+        $variation = $this->makeStockProduct($user);
+        $baseUrl = route('stock.movements.store');
+
+        $this->actingAs($user)->post($baseUrl, [
+            'variation_id' => $variation->id,
+            'type' => 'in',
+            'transaction_category' => 'purchase',
+            'quantity' => 5,
+            'supplier_name' => 'PT Sumber Jaya',
+            'purchase_order_no' => 'PO-77',
+            'reference_no' => 'INV-77',
+            'occurred_at' => now()->toDateString(),
+            'attachments' => [
+                UploadedFile::fake()->image('barang.jpg'),
+                UploadedFile::fake()->create('invoice.pdf', 120, 'application/pdf'),
+            ],
+        ])->assertRedirect();
+
+        $movement = StockMovement::query()->firstOrFail();
+        $this->assertNotNull($movement->transaction_no);
+        $this->assertSame('recorded', $movement->status);
+        $this->assertCount(2, $movement->attachments);
+        $this->assertDatabaseHas('stock_movement_audits', [
+            'stock_movement_id' => $movement->id,
+            'action' => 'created',
+        ]);
+
+        $variation->update(['stock_available' => 999]);
+
+        $detail = $this->actingAs($user)->getJson(route('stock.movements.detail', $movement->id))
+            ->assertOk()
+            ->assertJsonPath('transaction_no', $movement->transaction_no)
+            ->assertJsonPath('product.name', 'Produk Stok')
+            ->assertJsonPath('stock.before', 10)
+            ->assertJsonPath('stock.after', 15)
+            ->assertJsonPath('status_label', 'Tercatat')
+            ->assertJsonCount(2, 'attachments')
+            ->assertJsonPath('activity.0.action', 'created')
+            ->json();
+
+        $this->assertTrue($detail['attachments'][0]['is_image']);
+        $this->assertFalse($detail['attachments'][1]['is_image']);
+        $this->assertStringContainsString(route('stock.attachments.show', $movement->attachments->first()->id), $detail['attachments'][0]['url']);
+
+        $attachmentResponse = $this->actingAs($user)->get($detail['attachments'][0]['url']);
+        $attachmentResponse->assertOk();
+
+        $otherUser = User::factory()->create();
+        $this->actingAs($otherUser)->getJson(route('stock.movements.detail', $movement->id))->assertNotFound();
+
+        $this->actingAs($user)->post($baseUrl, [
+            'variation_id' => $variation->id,
+            'type' => 'in',
+            'transaction_category' => 'adjustment_in',
+            'quantity' => 2,
+            'note' => 'Penyesuaian audit',
+            'occurred_at' => now()->toDateString(),
+        ])->assertRedirect();
+
+        $noAttachment = StockMovement::query()->where('transaction_category', 'adjustment_in')->firstOrFail();
+        $this->actingAs($user)->getJson(route('stock.movements.detail', $noAttachment->id))
+            ->assertOk()
+            ->assertJsonCount(0, 'attachments');
+
+        $this->actingAs($user)->get(route('stock.history', ['supplier' => 'PT Sumber Jaya']))
+            ->assertOk()
+            ->assertSee('INV-77')
+            ->assertSee('Lihat Detail');
+
+        $export = $this->actingAs($user)->get(route('stock.history.export', ['category' => 'purchase']));
+        $export->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $export->headers->get('content-type'));
+        $content = $export->streamedContent();
+        $this->assertStringContainsString('INV-77', $content);
+        $this->assertStringContainsString('PT Sumber Jaya', $content);
+        $this->assertStringNotContainsString('Penyesuaian audit', $content);
+
+        foreach (StockMovementAttachment::query()->pluck('file_path') as $path) {
+            @unlink(public_path($path));
+        }
+    }
+
+    public function test_transaction_correction_and_cancellation_keep_audit_history(): void
+    {
+        $user = User::factory()->create();
+        $variation = $this->makeStockProduct($user);
+        $baseUrl = route('stock.movements.store');
+
+        $this->actingAs($user)->post($baseUrl, [
+            'variation_id' => $variation->id,
+            'type' => 'in',
+            'transaction_category' => 'purchase',
+            'quantity' => 5,
+            'supplier_name' => 'Toko Lama',
+            'occurred_at' => now()->toDateString(),
+        ])->assertRedirect();
+        $movement = StockMovement::query()->firstOrFail();
+
+        $this->actingAs($user)->putJson(route('stock.movements.update', $movement->id), [
+            'quantity' => 7,
+            'supplier_name' => 'Toko Baru',
+            'correction_reason' => 'Kesalahan jumlah penerimaan',
+        ])->assertOk()->assertJsonPath('message', 'Transaksi berhasil dikoreksi.');
+
+        $movement->refresh();
+        $this->assertSame(7, (int) $movement->quantity);
+        $this->assertSame(17, (int) $variation->refresh()->stock_available);
+        $this->assertSame('corrected', $movement->status);
+        $this->assertSame('Toko Baru', $movement->supplier_name);
+        $this->assertSame(10, (int) $movement->stock_before);
+        $this->assertSame(17, (int) $movement->stock_after);
+        $this->assertSame('Kesalahan jumlah penerimaan', $movement->correction_reason);
+        $this->assertDatabaseHas('stock_movement_audits', [
+            'stock_movement_id' => $movement->id,
+            'user_id' => $user->id,
+            'action' => 'corrected',
+            'reason' => 'Kesalahan jumlah penerimaan',
+        ]);
+
+        $detail = $this->actingAs($user)->getJson(route('stock.movements.detail', $movement->id))
+            ->assertOk()
+            ->assertJsonPath('status_label', 'Dikoreksi')
+            ->assertJsonPath('corrected.reason', 'Kesalahan jumlah penerimaan')
+            ->assertJsonFragment(['action' => 'corrected', 'action_label' => 'Transaksi dikoreksi'])
+            ->json();
+        $this->assertCount(2, $detail['activity']);
+
+        $this->actingAs($user)->postJson(route('stock.movements.cancel', $movement->id), [
+            'reason' => 'Salah input transaksi',
+        ])->assertOk()->assertJsonPath('message', 'Transaksi berhasil dibatalkan dan stok disesuaikan.');
+
+        $movement->refresh();
+        $this->assertSame('cancelled', $movement->status);
+        $this->assertSame(10, (int) $variation->refresh()->stock_available);
+        $this->assertNotNull($movement->cancelled_at);
+        $this->assertSame($user->id, (int) $movement->cancelled_by);
+        $this->assertSame('Salah input transaksi', $movement->cancel_reason);
+        $this->assertDatabaseHas('stock_movements', ['id' => $movement->id]);
+        $this->assertDatabaseHas('stock_movement_audits', [
+            'stock_movement_id' => $movement->id,
+            'action' => 'cancelled',
+            'reason' => 'Salah input transaksi',
+        ]);
+
+        $this->actingAs($user)->getJson(route('stock.movements.detail', $movement->id))
+            ->assertOk()
+            ->assertJsonPath('status_label', 'Dibatalkan')
+            ->assertJsonPath('can_cancel', false)
+            ->assertJsonPath('can_correct', false)
+            ->assertJsonPath('cancelled.reason', 'Salah input transaksi');
+
+        $this->actingAs($user)->postJson(route('stock.movements.cancel', $movement->id), [
+            'reason' => 'Coba lagi',
+        ])->assertStatus(422);
     }
 }

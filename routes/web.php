@@ -144,10 +144,16 @@ Route::middleware('auth')->group(function () {
     Route::get('/stock/masuk', [StockController::class, 'incoming'])->name('stock.in');
     Route::get('/stock/keluar', [StockController::class, 'outgoing'])->name('stock.out');
     Route::get('/stock/riwayat', [StockController::class, 'history'])->name('stock.history');
+    Route::get('/stock/riwayat/export', [StockController::class, 'exportHistory'])->name('stock.history.export');
+    Route::get('/stock/movements/{movement}/detail', [StockController::class, 'movementDetail'])->whereNumber('movement')->name('stock.movements.detail');
+    Route::get('/stock/movements/{movement}/legacy-attachment', [StockController::class, 'legacyAttachment'])->whereNumber('movement')->name('stock.movements.legacy-attachment');
+    Route::get('/stock/attachments/{attachment}', [StockController::class, 'attachment'])->whereNumber('attachment')->name('stock.attachments.show');
     Route::post('/stock/movements', [StockController::class, 'storeMovement'])->name('stock.movements.store');
     Route::put('/stock/cost', [StockController::class, 'updateCost'])->name('stock.cost.update');
     Route::put('/stock/po', [StockController::class, 'updatePo'])->name('stock.po.update');
     Route::put('/stock/minimum', [StockController::class, 'updateMinimum'])->name('stock.minimum.update');
+    Route::put('/stock/movements/{movement}', [StockController::class, 'updateMovement'])->whereNumber('movement')->name('stock.movements.update');
+    Route::post('/stock/movements/{movement}/cancel', [StockController::class, 'cancelMovement'])->whereNumber('movement')->name('stock.movements.cancel');
     Route::delete('/stock/movements/{movement}', [StockController::class, 'destroyMovement'])->whereNumber('movement')->name('stock.movements.destroy');
 
     // Analytics penjualan

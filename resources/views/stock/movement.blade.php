@@ -24,41 +24,30 @@
             unitPrice: @js(old('unit_price', '')),
             discount: @js(old('discount', 0)),
             extraCost: @js(old('extra_cost', 0)),
-            attachmentName: '',
-            attachmentSize: '',
-            attachmentIsImage: false,
-            attachmentIsPdf: false,
-            attachmentPreviewUrl: null,
-            handleAttachment(event) {
-                const file = event.target.files && event.target.files[0];
-                if (this.attachmentPreviewUrl) {
-                    URL.revokeObjectURL(this.attachmentPreviewUrl);
-                }
-                this.attachmentPreviewUrl = null;
-                this.attachmentName = '';
-                this.attachmentSize = '';
-                this.attachmentIsImage = false;
-                this.attachmentIsPdf = false;
-                if (!file) return;
-                this.attachmentName = file.name;
-                this.attachmentSize = file.size >= 1048576
-                    ? (file.size / 1048576).toFixed(2) + ' MB'
-                    : Math.max(1, Math.round(file.size / 1024)) + ' KB';
-                this.attachmentIsImage = file.type.startsWith('image/');
-                this.attachmentIsPdf = file.type === 'application/pdf';
-                if (this.attachmentIsImage || this.attachmentIsPdf) {
-                    this.attachmentPreviewUrl = URL.createObjectURL(file);
-                }
+            attachmentPreviews: [],
+            handleAttachments(event) {
+                this.attachmentPreviews.forEach((item) => {
+                    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+                });
+                this.attachmentPreviews = Array.from(event.target.files || []).map((file) => {
+                    const isImage = file.type.startsWith('image/');
+                    const isPdf = file.type === 'application/pdf';
+                    return {
+                        name: file.name,
+                        size: file.size >= 1048576
+                            ? (file.size / 1048576).toFixed(2) + ' MB'
+                            : Math.max(1, Math.round(file.size / 1024)) + ' KB',
+                        isImage,
+                        isPdf,
+                        previewUrl: (isImage || isPdf) ? URL.createObjectURL(file) : null,
+                    };
+                });
             },
-            clearAttachment() {
-                if (this.attachmentPreviewUrl) {
-                    URL.revokeObjectURL(this.attachmentPreviewUrl);
-                }
-                this.attachmentPreviewUrl = null;
-                this.attachmentName = '';
-                this.attachmentSize = '';
-                this.attachmentIsImage = false;
-                this.attachmentIsPdf = false;
+            clearAttachments() {
+                this.attachmentPreviews.forEach((item) => {
+                    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+                });
+                this.attachmentPreviews = [];
                 if (this.$refs.attachmentInput) {
                     this.$refs.attachmentInput.value = '';
                 }
@@ -429,42 +418,43 @@
 
                             <div>
                                 <label for="stock-attachment" class="label">
-                                    Lampiran
+                                    Lampiran <span class="font-normal text-ink-400">(opsional)</span>
                                 </label>
                                 <input
                                     id="stock-attachment"
-                                    name="attachment"
+                                    name="attachments[]"
                                     type="file"
                                     accept="image/*,application/pdf"
+                                    multiple
                                     x-ref="attachmentInput"
-                                    @change="handleAttachment($event)"
+                                    @change="handleAttachments($event)"
                                     class="block w-full text-xs text-ink-600 file:mr-3 file:rounded-lg file:border-0 file:bg-ink-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-ink-700 hover:file:bg-ink-200"
                                 >
-                                <p class="form-hint">Foto barang rusak, invoice, surat jalan, atau bukti retur. Maks. 4 MB.</p>
-                                <div x-show="attachmentName" x-cloak class="mt-3 rounded-xl border border-ink-200 bg-ink-50/60 p-3">
-                                    <div class="flex items-center gap-3">
-                                        <template x-if="attachmentIsImage && attachmentPreviewUrl">
-                                            <img :src="attachmentPreviewUrl" :alt="attachmentName" class="h-20 w-20 shrink-0 rounded-lg border border-ink-200 bg-white object-cover">
-                                        </template>
-                                        <template x-if="attachmentIsPdf && attachmentPreviewUrl">
-                                            <iframe :src="attachmentPreviewUrl" title="Preview dokumen" class="h-20 w-28 shrink-0 rounded-lg border border-ink-200 bg-white"></iframe>
-                                        </template>
-                                        <template x-if="!attachmentIsImage && !attachmentIsPdf">
-                                            <span class="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-400">
-                                                <i data-lucide="file-text" class="h-7 w-7" aria-hidden="true"></i>
-                                            </span>
-                                        </template>
-                                        <div class="min-w-0 flex-1">
-                                            <p class="break-all text-xs font-semibold text-ink-900" x-text="attachmentName"></p>
-                                            <p class="mt-0.5 text-[11px] text-ink-500" x-text="attachmentSize"></p>
-                                            <p class="mt-1 text-[11px] font-medium text-emerald-700" x-text="attachmentIsImage ? 'Preview gambar siap diunggah' : (attachmentIsPdf ? 'Preview dokumen siap diunggah' : 'File siap diunggah')"></p>
+                                <p class="form-hint">Bisa pilih beberapa file: foto barang, invoice, surat jalan, atau bukti retur. Maks. 4 MB per file.</p>
+                                <div x-show="attachmentPreviews.length > 0" x-cloak class="mt-3 space-y-2">
+                                    <template x-for="(attachment, index) in attachmentPreviews" :key="index">
+                                        <div class="flex items-center gap-3 rounded-xl border border-ink-200 bg-ink-50/60 p-3">
+                                            <template x-if="attachment.isImage && attachment.previewUrl">
+                                                <img :src="attachment.previewUrl" :alt="attachment.name" class="h-16 w-16 shrink-0 rounded-lg border border-ink-200 bg-white object-cover">
+                                            </template>
+                                            <template x-if="attachment.isPdf && attachment.previewUrl">
+                                                <iframe :src="attachment.previewUrl" title="Preview dokumen" class="h-16 w-24 shrink-0 rounded-lg border border-ink-200 bg-white"></iframe>
+                                            </template>
+                                            <template x-if="!attachment.isImage && !attachment.isPdf">
+                                                <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-400">
+                                                    <i data-lucide="file-text" class="h-6 w-6" aria-hidden="true"></i>
+                                                </span>
+                                            </template>
+                                            <div class="min-w-0 flex-1">
+                                                <p class="break-all text-xs font-semibold text-ink-900" x-text="attachment.name"></p>
+                                                <p class="mt-0.5 text-[11px] text-ink-500" x-text="attachment.size"></p>
+                                                <p class="mt-1 text-[11px] font-medium text-emerald-700" x-text="attachment.isImage ? 'Preview gambar siap diunggah' : (attachment.isPdf ? 'Preview dokumen siap diunggah' : 'File siap diunggah')"></p>
+                                            </div>
                                         </div>
-                                        <button type="button" @click="clearAttachment()" class="btn btn-ghost btn-icon shrink-0 text-red-600 hover:bg-red-50" title="Hapus lampiran" aria-label="Hapus lampiran">
-                                            <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
-                                        </button>
-                                    </div>
+                                    </template>
+                                    <button type="button" @click="clearAttachments()" class="text-[11px] font-semibold text-red-600 hover:underline">Hapus semua lampiran</button>
                                 </div>
-                                @error('attachment')
+                            @error('attachment')
                                     <p class="form-error">{{ $message }}</p>
                                 @enderror
                             </div>

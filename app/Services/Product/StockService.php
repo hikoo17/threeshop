@@ -5,6 +5,7 @@ namespace App\Services\Product;
 use App\Models\Product;
 use App\Models\ProductVariation;
 use App\Models\StockMovement;
+use App\Models\StockMovementAudit;
 use App\Services\Shopee\ShopeeProductPublisher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -152,6 +153,18 @@ class StockService
                 'occurred_at' => $this->dateOrToday($data['occurred_at'] ?? null),
             ]);
 
+            StockMovementAudit::query()->create([
+                'stock_movement_id' => $movement->id,
+                'user_id' => $data['actor_id'] ?? $movement->user_id,
+                'action' => 'created',
+                'changes' => [
+                    'quantity' => ['before' => null, 'after' => $quantity],
+                    'stock_before' => ['before' => null, 'after' => $currentStock],
+                    'stock_after' => ['before' => null, 'after' => $newStock],
+                ],
+                'reason' => null,
+            ]);
+
             $product = Product::query()->find($variation->product_id);
             if ($product) {
                 $product->forceFill([
@@ -167,45 +180,59 @@ class StockService
         return $movement;
     }
 
-    public function deleteMovement(StockMovement $movement): void
+    public function cancelMovement(StockMovement $movement, int $actorId, string $reason): StockMovement
     {
-        if ($movement->source === 'order' || $movement->transaction_category === 'marketplace_order') {
+        if ($movement->status === 'cancelled') {
             throw ValidationException::withMessages([
-                'movement' => 'Transaksi pesanan marketplace dikelola otomatis dan tidak dapat dihapus manual.',
+                'movement' => 'Transaksi ini sudah dibatalkan sebelumnya.',
             ]);
         }
 
-        $variation = DB::transaction(function () use ($movement) {
+        if ($movement->source === 'order' || $movement->transaction_category === 'marketplace_order') {
+            throw ValidationException::withMessages([
+                'movement' => 'Transaksi pesanan marketplace dikelola otomatis dan tidak dapat dibatalkan manual.',
+            ]);
+        }
+
+        $variation = DB::transaction(function () use ($movement, $actorId, $reason) {
+            $movement->refresh();
             $variation = ProductVariation::query()
                 ->with('product')
                 ->lockForUpdate()
                 ->find($movement->variation_id);
 
             if ($variation) {
-                $delta = (int) $movement->stock_after - (int) $movement->stock_before;
-
-                if ($delta === 0
-                    && (int) $movement->stock_before === 0
-                    && (int) $movement->stock_after === 0
-                    && $movement->metadata === null) {
-                    $delta = $movement->type === StockMovement::TYPE_IN
-                        ? (int) $movement->quantity
-                        : -(int) $movement->quantity;
-                }
-
-                $newStock = (int) $variation->stock_available - $delta;
+                $impact = $this->stockImpact($movement);
+                $currentStock = (int) $variation->stock_available;
+                $newStock = $currentStock - $impact;
 
                 if ($newStock < 0) {
                     throw ValidationException::withMessages([
-                        'quantity' => 'Transaksi tidak dapat dihapus karena stok utama sudah terpakai atau berubah.',
+                        'movement' => 'Transaksi tidak dapat dibatalkan karena stok utama sudah terpakai atau berubah.',
                     ]);
                 }
 
                 $variation->stock_available = $newStock;
                 $variation->save();
+
+                StockMovementAudit::query()->create([
+                    'stock_movement_id' => $movement->id,
+                    'user_id' => $actorId,
+                    'action' => 'cancelled',
+                    'changes' => [
+                        'stock_before' => ['before' => $currentStock, 'after' => $newStock],
+                        'quantity_impact' => ['before' => $impact, 'after' => 0],
+                    ],
+                    'reason' => $reason,
+                ]);
             }
 
-            $movement->delete();
+            $movement->forceFill([
+                'status' => 'cancelled',
+                'cancelled_at' => now(),
+                'cancelled_by' => $actorId,
+                'cancel_reason' => $reason,
+            ])->save();
 
             if ($variation?->product) {
                 $variation->product->forceFill([
@@ -217,6 +244,167 @@ class StockService
         });
 
         $this->pushToShopee($variation?->refresh()->product);
+
+        return $movement->refresh();
+    }
+
+    public function deleteMovement(StockMovement $movement): void
+    {
+        $this->cancelMovement($movement, (int) $movement->user_id, 'Dibatalkan oleh pengguna.');
+    }
+
+    public function correctMovement(StockMovement $movement, array $data, int $actorId): StockMovement
+    {
+        if ($movement->status === 'cancelled') {
+            throw ValidationException::withMessages([
+                'movement' => 'Transaksi yang sudah dibatalkan tidak dapat dikoreksi.',
+            ]);
+        }
+
+        if ($movement->source === 'order' || $movement->transaction_category === 'marketplace_order') {
+            throw ValidationException::withMessages([
+                'movement' => 'Transaksi pesanan marketplace dikelola otomatis dan tidak dapat dikoreksi manual.',
+            ]);
+        }
+
+        $oldQuantity = (int) $movement->quantity;
+        $newQuantity = array_key_exists('quantity', $data) && $data['quantity'] !== null
+            ? max(1, (int) $data['quantity'])
+            : $oldQuantity;
+
+        $updates = [];
+        $changes = [];
+
+        if ($newQuantity !== $oldQuantity) {
+            $updates['quantity'] = $newQuantity;
+            $changes['quantity'] = ['before' => $oldQuantity, 'after' => $newQuantity];
+        }
+
+        foreach (['reference_no', 'supplier_name', 'purchase_order_no', 'note'] as $field) {
+            if (! array_key_exists($field, $data)) {
+                continue;
+            }
+
+            $newValue = $this->stringOrNull($data[$field]);
+            $oldValue = $movement->{$field};
+
+            if ($newValue !== $oldValue) {
+                $updates[$field] = $newValue;
+                $changes[$field] = ['before' => $oldValue, 'after' => $newValue];
+            }
+        }
+
+        if ($changes === []) {
+            throw ValidationException::withMessages([
+                'correction_reason' => 'Tidak ada perubahan data yang perlu dikoreksi.',
+            ]);
+        }
+
+        $variation = DB::transaction(function () use ($movement, $updates, $changes, $newQuantity, $oldQuantity, $actorId, $data) {
+            $movement->refresh();
+            $variation = ProductVariation::query()
+                ->with('product')
+                ->lockForUpdate()
+                ->findOrFail($movement->variation_id);
+
+            $affectsStock = $this->affectsStock($movement);
+            $sign = $movement->type === StockMovement::TYPE_IN ? 1 : -1;
+            $oldEffect = $affectsStock ? $sign * $oldQuantity : 0;
+            $newEffect = $affectsStock ? $sign * $newQuantity : 0;
+            $stockDelta = $newEffect - $oldEffect;
+            $currentStock = (int) $variation->stock_available;
+            $newStock = $currentStock + $stockDelta;
+
+            if ($newStock < 0) {
+                throw ValidationException::withMessages([
+                    'quantity' => 'Koreksi jumlah tidak dapat dilakukan karena stok utama tidak mencukupi.',
+                ]);
+            }
+
+            $hasSnapshot = $this->hasStockSnapshot($movement);
+            $oldBefore = $hasSnapshot ? (int) $movement->stock_before : max(0, $currentStock - $oldEffect);
+            $oldAfter = $hasSnapshot ? (int) $movement->stock_after : $currentStock;
+            $newBefore = $oldBefore;
+            $newAfter = $oldBefore + $newEffect;
+
+            if ($stockDelta !== 0) {
+                $variation->stock_available = $newStock;
+                $variation->save();
+            }
+
+            $updates['stock_before'] = $newBefore;
+            $updates['stock_after'] = $newAfter;
+
+            if ($newQuantity !== $oldQuantity) {
+                $discount = (float) ($movement->metadata['discount'] ?? 0);
+                $extraCost = (float) ($movement->metadata['extra_cost'] ?? 0);
+                $unitCost = (float) $movement->unit_cost;
+                $unitPrice = (float) $movement->unit_price;
+
+                if ($movement->type === StockMovement::TYPE_IN) {
+                    $updates['total_amount'] = $movement->transaction_category === 'purchase'
+                        ? max(0, round($newQuantity * $unitCost + $extraCost - $discount, 2))
+                        : round($newQuantity * $unitCost, 2);
+                } elseif (in_array($movement->transaction_category, ['sale_manual', 'marketplace_order'], true)) {
+                    $updates['total_amount'] = max(0, round($newQuantity * $unitPrice - $discount, 2));
+                } else {
+                    $updates['total_amount'] = round($newQuantity * $unitCost, 2);
+                }
+            }
+
+            $updates['status'] = 'corrected';
+            $updates['corrected_at'] = now();
+            $updates['corrected_by'] = $actorId;
+            $updates['correction_reason'] = $this->stringOrNull($data['correction_reason'] ?? null) ?? 'Koreksi transaksi.';
+
+            $movement->forceFill($updates)->save();
+
+            $changes['stock_before'] = ['before' => $oldBefore, 'after' => $newBefore];
+            $changes['stock_after'] = ['before' => $oldAfter, 'after' => $newAfter];
+
+            StockMovementAudit::query()->create([
+                'stock_movement_id' => $movement->id,
+                'user_id' => $actorId,
+                'action' => 'corrected',
+                'changes' => $changes,
+                'reason' => $updates['correction_reason'],
+            ]);
+
+            $variation->product?->forceFill([
+                'stock_available' => (int) ProductVariation::query()->where('product_id', $variation->product_id)->sum('stock_available'),
+            ])->save();
+
+            return $variation;
+        });
+
+        $this->pushToShopee($variation->refresh()->product);
+
+        return $movement->refresh();
+    }
+
+    private function stockImpact(StockMovement $movement): int
+    {
+        if (! $this->affectsStock($movement)) {
+            return 0;
+        }
+
+        $quantity = (int) $movement->quantity;
+
+        return $movement->type === StockMovement::TYPE_IN ? $quantity : -$quantity;
+    }
+
+    private function affectsStock(StockMovement $movement): bool
+    {
+        $metadata = is_array($movement->metadata) ? $movement->metadata : [];
+
+        return ! array_key_exists('affects_stock', $metadata) || (bool) $metadata['affects_stock'];
+    }
+
+    private function hasStockSnapshot(StockMovement $movement): bool
+    {
+        return ! ((int) $movement->stock_before === 0
+            && (int) $movement->stock_after === 0
+            && $movement->metadata === null);
     }
 
     private function resolveCategory(string $type, mixed $category): string

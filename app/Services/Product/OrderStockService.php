@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariation;
 use App\Models\StockMovement;
+use App\Models\StockMovementAudit;
 use App\Services\Shopee\ShopeeProductPublisher;
 use App\Support\OrderStatus;
 use Illuminate\Support\Facades\DB;
@@ -89,7 +90,7 @@ class OrderStockService
                 $total = (float) $row['total'];
                 $unitPrice = $quantity > 0 ? round($total / $quantity, 2) : (float) $variation->price;
 
-                StockMovement::query()->create([
+                $movement = StockMovement::query()->create([
                     'user_id' => $order->user_id,
                     'shop_id' => $order->shop_id,
                     'product_id' => $variation->product_id,
@@ -108,6 +109,18 @@ class OrderStockService
                     'note' => 'Penjualan otomatis dari order',
                     'metadata' => ['order_status' => $order->status, 'order_status_group' => $order->status_group],
                     'occurred_at' => ($order->pay_time ?? $order->order_created_at ?? now())->toDateString(),
+                ]);
+
+                StockMovementAudit::query()->create([
+                    'stock_movement_id' => $movement->id,
+                    'user_id' => $order->user_id,
+                    'action' => 'created',
+                    'changes' => [
+                        'quantity' => ['before' => null, 'after' => $quantity],
+                        'stock_before' => ['before' => null, 'after' => $stockBefore],
+                        'stock_after' => ['before' => null, 'after' => $stockAfter],
+                    ],
+                    'reason' => null,
                 ]);
 
                 $affected[] = $variation->product_id;

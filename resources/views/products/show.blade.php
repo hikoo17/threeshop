@@ -83,6 +83,11 @@
                     </form>
                 @endif
 
+                <a href="{{ route('stock.history', ['product' => $product->id]) }}" class="btn btn-secondary btn-sm">
+                    <i data-lucide="history" class="h-4 w-4" aria-hidden="true"></i>
+                    Riwayat Pergerakan
+                </a>
+
                 <a href="{{ route('products.edit', $product->id) }}" class="btn btn-primary btn-sm">
                     <i data-lucide="pencil" class="h-4 w-4" aria-hidden="true"></i>
                     Ubah Produk

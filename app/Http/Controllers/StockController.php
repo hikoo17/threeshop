@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\ProductVariation;
 use App\Models\StockMovement;
+use App\Models\StockMovementAttachment;
+use App\Models\StockMovementAudit;
+use App\Models\User;
 use App\Services\Product\ProductCatalogService;
 use App\Services\Product\StockService;
 use App\Support\StoreContext;
@@ -36,76 +39,26 @@ class StockController extends Controller
     {
         $user = $request->user();
         $shopIds = $this->context->productShopIds($request);
-
-        $variations = ProductVariation::query()
-            ->with(['product:id,name,sku,external_item_id,shop_id', 'shop:id,name,marketplace_id', 'shop.marketplace:id,code,name'])
-            ->whereHas('product', fn (Builder $q) => $q
-                ->where('user_id', $user->id)
-                ->when($shopIds !== [], fn (Builder $qq) => $qq->whereIn('shop_id', $shopIds), fn (Builder $qq) => $qq->whereRaw('1 = 0')))
-            ->orderBy('product_id')
-            ->orderBy('id')
-            ->get();
+        $filters = $this->historyFilters($request);
+        $variations = $this->historyVariations($user->id, $shopIds, $filters['product']);
 
         $variationOptions = $variations->map(fn (ProductVariation $variation) => [
             'id' => $variation->id,
             'label' => ($variation->product?->name ?? 'Produk') . ' — ' . ($variation->isDefault() ? 'Utama' : ($variation->name ?: 'Varian')),
         ])->values();
 
-        $dateOrNull = function (mixed $value): ?string {
-            $text = is_string($value) ? trim($value) : '';
+        $query = $this->historyQuery((int) $user->id, $variations, $filters);
 
-            return preg_match('/^\d{4}-\d{2}-\d{2}$/', $text) ? $text : null;
-        };
-
-        $filters = [
-            'q' => trim((string) $request->query('q', '')),
-            'variation' => (int) $request->query('variation', 0),
-            'type' => in_array($request->query('type'), [StockMovement::TYPE_IN, StockMovement::TYPE_OUT], true) ? (string) $request->query('type') : '',
-            'category' => array_key_exists((string) $request->query('category'), StockMovement::CATEGORY_LABELS) ? (string) $request->query('category') : '',
-            'date_from' => $dateOrNull($request->query('date_from')),
-            'date_to' => $dateOrNull($request->query('date_to')),
-            'sort' => $request->query('sort') === 'asc' ? 'asc' : 'desc',
+        $summary = [
+            'count' => (clone $query)->count(),
+            'in_qty' => (int) (clone $query)->where('type', StockMovement::TYPE_IN)->sum('quantity'),
+            'out_qty' => (int) (clone $query)->where('type', StockMovement::TYPE_OUT)->sum('quantity'),
+            'purchase_value' => (float) (clone $query)->where('transaction_category', 'purchase')->sum('total_amount'),
+            'sales_value' => (float) (clone $query)->whereIn('transaction_category', ['sale_manual', 'marketplace_order'])->sum('total_amount'),
         ];
 
-        $query = StockMovement::query()
-            ->with(['variation:id,name,sku,image_url,product_id', 'product:id,name,sku,image_url,external_item_id', 'shop:id,name'])
-            ->where('user_id', $user->id)
-            ->whereIn('variation_id', $variations->pluck('id')->all());
-
-        if ($filters['q'] !== '') {
-            $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $filters['q']).'%';
-            $query->where(function (Builder $q) use ($like) {
-                $q->where('reference_no', 'like', $like)
-                    ->orWhere('note', 'like', $like)
-                    ->orWhere('channel', 'like', $like)
-                    ->orWhere('supplier_name', 'like', $like)
-                    ->orWhere('purchase_order_no', 'like', $like)
-                    ->orWhereHas('variation', fn (Builder $v) => $v->where('name', 'like', $like)->orWhere('sku', 'like', $like))
-                    ->orWhereHas('product', fn (Builder $p) => $p->where('name', 'like', $like)->orWhere('sku', 'like', $like)->orWhere('external_item_id', 'like', $like));
-            });
-        }
-
-        if ($filters['variation'] > 0) {
-            $query->where('variation_id', $filters['variation']);
-        }
-
-        if ($filters['type'] !== '') {
-            $query->where('type', $filters['type']);
-        }
-
-        if ($filters['category'] !== '') {
-            $query->where('transaction_category', $filters['category']);
-        }
-
-        if ($filters['date_from'] !== null) {
-            $query->whereDate('occurred_at', '>=', $filters['date_from']);
-        }
-
-        if ($filters['date_to'] !== null) {
-            $query->whereDate('occurred_at', '<=', $filters['date_to']);
-        }
-
         $movements = $query
+            ->withCount('attachments')
             ->orderBy('occurred_at', $filters['sort'])
             ->orderBy('id', $filters['sort'])
             ->paginate(15)
@@ -113,18 +66,54 @@ class StockController extends Controller
 
         $filtered = $filters['q'] !== ''
             || $filters['variation'] > 0
+            || $filters['product'] > 0
             || $filters['type'] !== ''
             || $filters['category'] !== ''
+            || $filters['supplier'] !== ''
+            || $filters['channel'] !== ''
+            || $filters['user'] > 0
+            || $filters['status'] !== ''
             || $filters['date_from'] !== null
             || $filters['date_to'] !== null
             || $filters['sort'] !== 'desc';
+
+        $supplierOptions = StockMovement::query()
+            ->where('user_id', $user->id)
+            ->whereNotNull('supplier_name')
+            ->where('supplier_name', '!=', '')
+            ->distinct()
+            ->orderBy('supplier_name')
+            ->pluck('supplier_name')
+            ->all();
+
+        $channelOptions = StockMovement::query()
+            ->where('user_id', $user->id)
+            ->whereNotNull('channel')
+            ->where('channel', '!=', '')
+            ->distinct()
+            ->orderBy('channel')
+            ->pluck('channel')
+            ->all();
+
+        $userIds = StockMovement::query()
+            ->where('user_id', $user->id)
+            ->whereNotNull('user_id')
+            ->distinct()
+            ->pluck('user_id')
+            ->all();
+        $userOptions = User::query()->whereIn('id', $userIds)->orderBy('name')->get(['id', 'name']);
 
         return view('stock.history', [
             'movements' => $movements,
             'filters' => $filters,
             'filtered' => $filtered,
+            'summary' => $summary,
             'variationOptions' => $variationOptions,
             'categoryLabels' => StockMovement::CATEGORY_LABELS,
+            'statusLabels' => StockMovement::STATUS_LABELS,
+            'supplierOptions' => $supplierOptions,
+            'channelOptions' => $channelOptions,
+            'userOptions' => $userOptions,
         ]);
     }
 
@@ -396,14 +385,18 @@ class StockController extends Controller
 
     public function destroyMovement(Request $request, int $movement): RedirectResponse
     {
-        $stockMovement = StockMovement::query()
-            ->whereKey($movement)
-            ->whereHas('product', fn (Builder $q) => $q->where('user_id', $request->user()->id))
-            ->firstOrFail();
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
 
-        $this->stock->deleteMovement($stockMovement);
+        $stockMovement = $this->ownedMovement($request, $movement);
+        $this->stock->cancelMovement(
+            $stockMovement,
+            (int) $request->user()->id,
+            $validated['reason'] ?? 'Dibatalkan oleh pengguna.'
+        );
 
-        return back()->with('success', 'Transaksi stok berhasil dihapus dan stok utama disesuaikan.');
+        return back()->with('success', 'Transaksi stok berhasil dibatalkan dan stok utama disesuaikan.');
     }
 
     public function updatePo(Request $request, ProductCatalogService $catalog): RedirectResponse
@@ -424,6 +417,417 @@ class StockController extends Controller
         ]);
 
         return back()->with('success', 'Stok PO berhasil diperbarui.');
+    }
+
+    public function exportHistory(Request $request)
+    {
+        $user = $request->user();
+        $shopIds = $this->context->productShopIds($request);
+        $filters = $this->historyFilters($request);
+        $variations = $this->historyVariations($user->id, $shopIds, $filters['product']);
+        $movements = $this->historyQuery((int) $user->id, $variations, $filters)
+            ->with(['variation:id,name,sku,product_id', 'product:id,name,sku,external_item_id', 'user:id,name'])
+            ->orderBy('occurred_at', $filters['sort'])
+            ->orderBy('id', $filters['sort'])
+            ->limit(5000)
+            ->get();
+
+        $filename = 'riwayat-stok-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($movements) {
+            $output = fopen('php://output', 'w');
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, [
+                'No Transaksi', 'Tanggal', 'Arah', 'Kategori', 'Referensi', 'Supplier', 'No PO',
+                'Produk', 'Variasi', 'SKU', 'Jumlah', 'Stok Sebelum', 'Stok Sesudah',
+                'Harga Satuan', 'Total', 'Kanal', 'Status', 'Catatan', 'Dibuat Oleh',
+            ]);
+
+            foreach ($movements as $movement) {
+                $isIn = $movement->type === StockMovement::TYPE_IN;
+                $isSale = in_array($movement->transaction_category, ['sale_manual', 'marketplace_order'], true);
+                $unitValue = $isIn
+                    ? (float) $movement->unit_cost
+                    : ($isSale ? (float) $movement->unit_price : (float) $movement->unit_cost);
+
+                fputcsv($output, [
+                    $movement->transaction_no ?: 'STK-'.str_pad((string) $movement->id, 6, '0', STR_PAD_LEFT),
+                    optional($movement->occurred_at)->format('Y-m-d') ?? '',
+                    $isIn ? 'Barang Masuk' : 'Barang Keluar',
+                    $movement->categoryLabel(),
+                    $movement->reference_no ?? '',
+                    $movement->supplier_name ?? '',
+                    $movement->purchase_order_no ?? '',
+                    $movement->product?->name ?? '',
+                    $movement->variation?->isDefault() ? 'Utama' : ($movement->variation?->name ?? ''),
+                    $movement->variation?->sku ?: ($movement->product?->sku ?? ''),
+                    (int) $movement->quantity,
+                    (int) $movement->stock_before,
+                    (int) $movement->stock_after,
+                    $unitValue,
+                    (float) $movement->total_amount,
+                    $movement->channel ?? '',
+                    $movement->statusLabel(),
+                    $movement->note ?? '',
+                    $movement->user?->name ?? '',
+                ]);
+            }
+
+            fclose($output);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function movementDetail(Request $request, int $movement)
+    {
+        $stockMovement = $this->ownedMovement($request, $movement)->load([
+            'product', 'variation.shop', 'variation.product', 'shop', 'user',
+            'cancelledBy', 'correctedBy', 'attachments', 'audits.user',
+        ]);
+
+        return response()->json($this->serializeMovement($stockMovement));
+    }
+
+    public function attachment(Request $request, StockMovementAttachment $attachment)
+    {
+        $attachment->loadMissing('movement.product');
+        abort_unless((int) $attachment->movement?->product?->user_id === (int) $request->user()->id, 403);
+
+        $path = public_path($attachment->file_path);
+        abort_unless(is_file($path), 404);
+
+        if ($request->boolean('download')) {
+            return response()->download($path, $attachment->original_name ?: basename($path));
+        }
+
+        return response()->file($path, ['Content-Type' => $attachment->mime_type ?: 'application/octet-stream']);
+    }
+
+    public function legacyAttachment(Request $request, int $movement)
+    {
+        $stockMovement = $this->ownedMovement($request, $movement);
+        abort_unless($stockMovement->attachment_path, 404);
+        $path = public_path($stockMovement->attachment_path);
+        abort_unless(is_file($path), 404);
+
+        if ($request->boolean('download')) {
+            return response()->download($path, basename($path));
+        }
+
+        return response()->file($path);
+    }
+
+    public function updateMovement(Request $request, int $movement): RedirectResponse|\Illuminate\Http\JsonResponse
+    {
+        $validated = $request->validate([
+            'correction_reason' => ['required', 'string', 'max:500'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:100000000'],
+            'reference_no' => ['nullable', 'string', 'max:191'],
+            'supplier_name' => ['nullable', 'string', 'max:191'],
+            'purchase_order_no' => ['nullable', 'string', 'max:191'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $stockMovement = $this->ownedMovement($request, $movement);
+        $updated = $this->stock->correctMovement($stockMovement, $validated, (int) $request->user()->id);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Transaksi berhasil dikoreksi.',
+                'movement' => $this->serializeMovement($updated->load([
+                    'product', 'variation.shop', 'variation.product', 'shop', 'user',
+                    'cancelledBy', 'correctedBy', 'attachments', 'audits.user',
+                ])),
+            ]);
+        }
+
+        return back()->with('success', 'Transaksi berhasil dikoreksi.');
+    }
+
+    public function cancelMovement(Request $request, int $movement): RedirectResponse|\Illuminate\Http\JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $stockMovement = $this->ownedMovement($request, $movement);
+        $this->stock->cancelMovement($stockMovement, (int) $request->user()->id, $validated['reason']);
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Transaksi berhasil dibatalkan dan stok disesuaikan.']);
+        }
+
+        return back()->with('success', 'Transaksi berhasil dibatalkan dan stok disesuaikan.');
+    }
+
+    private function historyFilters(Request $request): array
+    {
+        $dateOrNull = function (mixed $value): ?string {
+            $text = is_string($value) ? trim($value) : '';
+
+            return preg_match('/^\d{4}-\d{2}-\d{2}$/', $text) ? $text : null;
+        };
+
+        $category = (string) $request->query('category', '');
+        $status = (string) $request->query('status', '');
+
+        return [
+            'q' => trim((string) $request->query('q', '')),
+            'variation' => (int) $request->query('variation', 0),
+            'product' => (int) $request->query('product', 0),
+            'type' => in_array($request->query('type'), [StockMovement::TYPE_IN, StockMovement::TYPE_OUT], true) ? (string) $request->query('type') : '',
+            'category' => array_key_exists($category, StockMovement::CATEGORY_LABELS) ? $category : '',
+            'supplier' => trim((string) $request->query('supplier', '')),
+            'channel' => trim((string) $request->query('channel', '')),
+            'user' => (int) $request->query('user', 0),
+            'status' => array_key_exists($status, StockMovement::STATUS_LABELS) ? $status : '',
+            'date_from' => $dateOrNull($request->query('date_from')),
+            'date_to' => $dateOrNull($request->query('date_to')),
+            'sort' => $request->query('sort') === 'asc' ? 'asc' : 'desc',
+        ];
+    }
+
+    private function historyVariations(int $userId, array $shopIds, int $productId)
+    {
+        return ProductVariation::query()
+            ->with(['product:id,name,sku,external_item_id,shop_id', 'shop:id,name,marketplace_id', 'shop.marketplace:id,code,name'])
+            ->whereHas('product', fn (Builder $q) => $q
+                ->where('user_id', $userId)
+                ->when($shopIds !== [], fn (Builder $qq) => $qq->whereIn('shop_id', $shopIds), fn (Builder $qq) => $qq->whereRaw('1 = 0')))
+            ->when($productId > 0, fn (Builder $q) => $q->where('product_id', $productId))
+            ->orderBy('product_id')
+            ->orderBy('id')
+            ->get();
+    }
+
+    private function historyQuery(int $userId, $variations, array $filters): Builder
+    {
+        $query = StockMovement::query()
+            ->with(['variation:id,name,sku,image_url,product_id', 'product:id,name,sku,image_url,external_item_id', 'shop:id,name', 'user:id,name,email'])
+            ->where('user_id', $userId)
+            ->whereIn('variation_id', $variations->pluck('id')->all());
+
+        if ($filters['q'] !== '') {
+            $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $filters['q']).'%';
+            $query->where(function (Builder $q) use ($like) {
+                $q->where('transaction_no', 'like', $like)
+                    ->orWhere('reference_no', 'like', $like)
+                    ->orWhere('note', 'like', $like)
+                    ->orWhere('channel', 'like', $like)
+                    ->orWhere('supplier_name', 'like', $like)
+                    ->orWhere('purchase_order_no', 'like', $like)
+                    ->orWhereHas('variation', fn (Builder $v) => $v->where('name', 'like', $like)->orWhere('sku', 'like', $like))
+                    ->orWhereHas('product', fn (Builder $p) => $p->where('name', 'like', $like)->orWhere('sku', 'like', $like)->orWhere('external_item_id', 'like', $like));
+            });
+        }
+
+        if ($filters['variation'] > 0) {
+            $query->where('variation_id', $filters['variation']);
+        }
+
+        if ($filters['type'] !== '') {
+            $query->where('type', $filters['type']);
+        }
+
+        if ($filters['category'] !== '') {
+            $query->where('transaction_category', $filters['category']);
+        }
+
+        if ($filters['supplier'] !== '') {
+            $query->where('supplier_name', $filters['supplier']);
+        }
+
+        if ($filters['channel'] !== '') {
+            $query->where('channel', $filters['channel']);
+        }
+
+        if ($filters['user'] > 0) {
+            $query->where('user_id', $filters['user']);
+        }
+
+        if ($filters['status'] !== '') {
+            $query->where('status', $filters['status']);
+        }
+
+        if ($filters['date_from'] !== null) {
+            $query->whereDate('occurred_at', '>=', $filters['date_from']);
+        }
+
+        if ($filters['date_to'] !== null) {
+            $query->whereDate('occurred_at', '<=', $filters['date_to']);
+        }
+
+        return $query;
+    }
+
+    private function ownedMovement(Request $request, int $movement): StockMovement
+    {
+        return StockMovement::query()
+            ->whereKey($movement)
+            ->whereHas('product', fn (Builder $q) => $q->where('user_id', $request->user()->id))
+            ->firstOrFail();
+    }
+
+    private function serializeMovement(StockMovement $movement): array
+    {
+        $variation = $movement->variation;
+        $product = $movement->product;
+        $shop = $variation?->shop ?? $movement->shop;
+        $metadata = is_array($movement->metadata) ? $movement->metadata : [];
+        $isIn = $movement->type === StockMovement::TYPE_IN;
+        $isSale = in_array($movement->transaction_category, ['sale_manual', 'marketplace_order'], true);
+        $isPurchase = $movement->transaction_category === 'purchase';
+        $quantity = (int) $movement->quantity;
+        $hasSnapshot = ! ((int) $movement->stock_before === 0 && (int) $movement->stock_after === 0 && $movement->metadata === null);
+        $stockDelta = $hasSnapshot
+            ? (int) $movement->stock_after - (int) $movement->stock_before
+            : ($isIn ? $quantity : -$quantity);
+
+        $attachments = $movement->attachments->map(function (StockMovementAttachment $attachment) {
+            $extension = strtolower(pathinfo($attachment->file_path, PATHINFO_EXTENSION));
+            $isImage = in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true);
+
+            return [
+                'id' => $attachment->id,
+                'name' => $attachment->original_name ?: basename($attachment->file_path),
+                'mime_type' => $attachment->mime_type ?: $extension,
+                'extension' => $extension,
+                'size' => $attachment->size,
+                'is_image' => $isImage,
+                'url' => route('stock.attachments.show', $attachment->id),
+                'download_url' => route('stock.attachments.show', ['attachment' => $attachment->id, 'download' => 1]),
+            ];
+        })->values()->all();
+
+        if ($attachments === [] && $movement->attachment_path) {
+            $extension = strtolower(pathinfo($movement->attachment_path, PATHINFO_EXTENSION));
+            $isImage = in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true);
+            $attachments[] = [
+                'id' => null,
+                'name' => basename($movement->attachment_path),
+                'mime_type' => $extension,
+                'extension' => $extension,
+                'size' => is_file(public_path($movement->attachment_path)) ? filesize(public_path($movement->attachment_path)) : null,
+                'is_image' => $isImage,
+                'url' => route('stock.movements.legacy-attachment', $movement->id),
+                'download_url' => route('stock.movements.legacy-attachment', ['movement' => $movement->id, 'download' => 1]),
+            ];
+        }
+
+        $auditEvents = $movement->audits->map(function (StockMovementAudit $audit) {
+            return [
+                'action' => $audit->action,
+                'action_label' => match ($audit->action) {
+                    'created' => 'Transaksi dibuat',
+                    'corrected' => 'Transaksi dikoreksi',
+                    'cancelled' => 'Transaksi dibatalkan',
+                    default => ucfirst((string) $audit->action),
+                },
+                'user_name' => $audit->user?->name ?? 'Sistem',
+                'user_email' => $audit->user?->email,
+                'created_at' => optional($audit->created_at)->toIso8601String(),
+                'created_at_label' => optional($audit->created_at)?->locale('id')?->translatedFormat('d F Y, H:i'),
+                'reason' => $audit->reason,
+                'changes' => $audit->changes,
+            ];
+        })->values()->all();
+
+        if (! $movement->audits->contains('action', 'created')) {
+            array_unshift($auditEvents, [
+                'action' => 'created',
+                'action_label' => 'Transaksi dibuat',
+                'user_name' => $movement->user?->name ?? 'Sistem',
+                'user_email' => $movement->user?->email,
+                'created_at' => optional($movement->created_at)->toIso8601String(),
+                'created_at_label' => optional($movement->created_at)?->locale('id')?->translatedFormat('d F Y, H:i'),
+                'reason' => null,
+                'changes' => null,
+            ]);
+        }
+
+        $expenseReason = $metadata['internal_purpose'] ?? $metadata['damage_type'] ?? $metadata['lost_reason'] ?? null;
+        if (! $expenseReason && $movement->transaction_category === 'customer_return' && ($metadata['condition'] ?? null) && $metadata['condition'] !== 'sellable') {
+            $expenseReason = 'Barang retur tidak layak jual';
+        }
+
+        $isAutomaticOrder = $movement->source === 'order' || $movement->transaction_category === 'marketplace_order';
+        $canMutate = $movement->status !== 'cancelled' && ! $isAutomaticOrder;
+
+        return [
+            'id' => $movement->id,
+            'transaction_no' => $movement->transaction_no ?: 'STK-'.str_pad((string) $movement->id, 6, '0', STR_PAD_LEFT),
+            'type' => $movement->type,
+            'type_label' => $isIn ? 'Barang Masuk' : 'Barang Keluar',
+            'transaction_category' => $movement->transaction_category,
+            'category_label' => $movement->categoryLabel(),
+            'occurred_at' => optional($movement->occurred_at)->toDateString(),
+            'occurred_at_label' => optional($movement->occurred_at)?->locale('id')?->translatedFormat('d F Y'),
+            'created_at' => optional($movement->created_at)->toIso8601String(),
+            'created_at_label' => optional($movement->created_at)?->locale('id')?->translatedFormat('d F Y, H:i'),
+            'updated_at_label' => optional($movement->updated_at)?->locale('id')?->translatedFormat('d F Y, H:i'),
+            'status' => $movement->status ?: 'recorded',
+            'status_label' => $movement->statusLabel(),
+            'source' => $movement->source,
+            'source_label' => $isAutomaticOrder ? 'Order Marketplace' : ($movement->source === 'manual' ? 'Input Manual' : ($movement->source ?: 'Manual')),
+            'reference_no' => $movement->reference_no,
+            'channel' => $movement->channel,
+            'supplier_name' => $movement->supplier_name,
+            'purchase_order_no' => $movement->purchase_order_no,
+            'note' => $movement->note,
+            'product' => [
+                'id' => $product?->id,
+                'name' => $product?->name ?? 'Produk',
+                'sku' => $variation?->sku ?: ($product?->sku ?: ($product?->external_item_id ?: '—')),
+                'image_url' => $variation?->image_url ?: $product?->image_url,
+            ],
+            'variation' => [
+                'id' => $variation?->id,
+                'name' => $variation ? ($variation->isDefault() ? 'Utama' : ($variation->name ?: 'Varian')) : '—',
+                'sku' => $variation?->sku ?: ($product?->sku ?: '—'),
+                'min_stock' => $variation?->min_stock,
+            ],
+            'warehouse' => $shop?->name ?? 'Gudang Utama',
+            'stock' => [
+                'before' => (int) $movement->stock_before,
+                'after' => (int) $movement->stock_after,
+                'quantity' => $quantity,
+                'delta' => $stockDelta,
+                'has_snapshot' => $hasSnapshot,
+                'affects_stock' => ! array_key_exists('affects_stock', $metadata) || (bool) $metadata['affects_stock'],
+            ],
+            'finance' => [
+                'is_purchase' => $isPurchase,
+                'is_sale' => $isSale,
+                'unit_cost' => (float) $movement->unit_cost,
+                'unit_price' => (float) $movement->unit_price,
+                'total_amount' => (float) $movement->total_amount,
+                'discount' => (float) ($metadata['discount'] ?? 0),
+                'extra_cost' => (float) ($metadata['extra_cost'] ?? 0),
+                'total_cost' => round($quantity * (float) $movement->unit_cost, 2),
+                'supplier' => $movement->supplier_name,
+                'reason' => $expenseReason ?: $movement->note,
+            ],
+            'attachments' => $attachments,
+            'activity' => $auditEvents,
+            'cancelled' => [
+                'at' => optional($movement->cancelled_at)?->locale('id')?->translatedFormat('d F Y, H:i'),
+                'by' => $movement->cancelledBy?->name,
+                'reason' => $movement->cancel_reason,
+            ],
+            'corrected' => [
+                'at' => optional($movement->corrected_at)?->locale('id')?->translatedFormat('d F Y, H:i'),
+                'by' => $movement->correctedBy?->name,
+                'reason' => $movement->correction_reason,
+            ],
+            'can_correct' => $canMutate,
+            'can_cancel' => $canMutate,
+            'correction' => [
+                'quantity' => $quantity,
+                'reference_no' => $movement->reference_no,
+                'supplier_name' => $movement->supplier_name,
+                'purchase_order_no' => $movement->purchase_order_no,
+                'note' => $movement->note,
+            ],
+        ];
     }
 
     public function storeMovement(Request $request): RedirectResponse
@@ -450,6 +854,8 @@ class StockController extends Controller
             'internal_purpose' => ['nullable', 'string', 'max:191'],
             'lost_reason' => ['nullable', 'string', 'max:191'],
             'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
+            'attachments' => ['nullable', 'array', 'max:5'],
+            'attachments.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
             'idempotency_key' => ['nullable', 'string', 'max:80'],
             'occurred_at' => ['nullable', 'date', 'before_or_equal:today'],
         ]);
@@ -500,16 +906,42 @@ class StockController extends Controller
         ];
         $metadata = array_filter($metadata, fn ($value) => $value !== null && $value !== '');
 
+        $directory = public_path('uploads/stock');
+        if (! is_dir($directory)) {
+            mkdir($directory, 0775, true);
+        }
+
         $attachmentPath = null;
+        $pendingAttachments = [];
+
         if ($request->hasFile('attachment')) {
             $file = $request->file('attachment');
-            $directory = public_path('uploads/stock');
-            if (! is_dir($directory)) {
-                mkdir($directory, 0775, true);
-            }
             $filename = Str::uuid()->toString().'.'.($file->extension() ?: 'bin');
             $file->move($directory, $filename);
             $attachmentPath = 'uploads/stock/'.$filename;
+        }
+
+        $uploadedFiles = $request->file('attachments', []);
+        if (! is_array($uploadedFiles)) {
+            $uploadedFiles = [$uploadedFiles];
+        }
+
+        foreach ($uploadedFiles as $file) {
+            if (! $file || ! $file->isValid()) {
+                continue;
+            }
+
+            $originalName = $file->getClientOriginalName();
+            $mimeType = $file->getClientMimeType();
+            $size = $file->getSize();
+            $filename = Str::uuid()->toString().'.'.($file->extension() ?: 'bin');
+            $file->move($directory, $filename);
+            $pendingAttachments[] = [
+                'file_path' => 'uploads/stock/'.$filename,
+                'original_name' => $originalName,
+                'mime_type' => $mimeType,
+                'size' => $size,
+            ];
         }
 
         $channel = trim((string) ($validated['channel'] ?? ''));
@@ -529,7 +961,14 @@ class StockController extends Controller
             'metadata' => $metadata,
             'affects_stock' => $affectsStock,
             'attachment_path' => $attachmentPath,
+            'actor_id' => $userId,
         ]));
+
+        if ($movement->wasRecentlyCreated && $pendingAttachments !== []) {
+            foreach ($pendingAttachments as $pending) {
+                $movement->attachments()->create($pending);
+            }
+        }
 
         $label = StockMovement::CATEGORY_LABELS[$category] ?? ($type === StockMovement::TYPE_IN ? 'Barang masuk' : 'Barang keluar');
         $message = $movement->wasRecentlyCreated

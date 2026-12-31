@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class StockMovement extends Model
 {
@@ -33,6 +35,14 @@ class StockMovement extends Model
         'type',
         'source',
         'transaction_category',
+        'transaction_no',
+        'status',
+        'cancelled_at',
+        'cancelled_by',
+        'cancel_reason',
+        'corrected_at',
+        'corrected_by',
+        'correction_reason',
         'quantity',
         'stock_before',
         'stock_after',
@@ -50,6 +60,25 @@ class StockMovement extends Model
         'occurred_at',
     ];
 
+    public const STATUS_LABELS = [
+        'recorded' => 'Tercatat',
+        'corrected' => 'Dikoreksi',
+        'cancelled' => 'Dibatalkan',
+    ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $movement) {
+            if (empty($movement->transaction_no)) {
+                $movement->transaction_no = 'STK-'.now()->format('Ymd').'-'.strtoupper(Str::random(6));
+            }
+
+            if (empty($movement->status)) {
+                $movement->status = 'recorded';
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -61,12 +90,44 @@ class StockMovement extends Model
             'total_amount' => 'decimal:2',
             'occurred_at' => 'date',
             'metadata' => 'array',
+            'cancelled_at' => 'datetime',
+            'corrected_at' => 'datetime',
         ];
     }
 
     public function categoryLabel(): string
     {
         return self::CATEGORY_LABELS[$this->transaction_category] ?? ucfirst((string) $this->transaction_category);
+    }
+
+    public function statusLabel(): string
+    {
+        return self::STATUS_LABELS[$this->status] ?? ucfirst((string) $this->status);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
+    }
+
+    public function correctedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'corrected_by');
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(StockMovementAttachment::class);
+    }
+
+    public function audits(): HasMany
+    {
+        return $this->hasMany(StockMovementAudit::class)->orderBy('created_at')->orderBy('id');
     }
 
     public function product(): BelongsTo
