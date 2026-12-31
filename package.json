@@ -16,5 +16,8 @@
         "lucide": "^1.96.0",
         "tailwindcss": "^4.0.0",
         "vite": "^6.0.11"
+    },
+    "dependencies": {
+        "sweetalert2": "^11.27.1"
     }
 }

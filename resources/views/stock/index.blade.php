@@ -349,7 +349,7 @@
                                 </select>
                             </div>
                             <div>
-                                <label for="cost-price" class="label">HPP per unit</label>
+                                <label for="cost-price" class="label">HPP per unit <span class="font-normal text-red-600">*</span></label>
                                 <input id="cost-price" name="cost_price" x-model="costPrice" type="number" min="0" step="1" required class="input" placeholder="0">
                             </div>
                             <div class="flex justify-end gap-2 pt-2">
@@ -383,7 +383,7 @@
                                 </select>
                             </div>
                             <div>
-                                <label for="po-quantity" class="label">Jumlah Stok PO</label>
+                                <label for="po-quantity" class="label">Jumlah Stok PO <span class="font-normal text-red-600">*</span></label>
                                 <input id="po-quantity" name="stock_po" x-model="poStock" type="number" min="0" step="1" required class="input" placeholder="0">
                             </div>
                             <p class="text-[11px] leading-relaxed text-ink-500">Stok PO tidak dihitung sebagai stok tersedia. Status stok tetap berdasarkan stok utama.</p>
@@ -418,7 +418,7 @@
                                 </select>
                             </div>
                             <div>
-                                <label for="min-stock" class="label">Stok Minimum</label>
+                                <label for="min-stock" class="label">Stok Minimum <span class="font-normal text-red-600">*</span></label>
                                 <input id="min-stock" name="min_stock" x-model="minStock" type="number" min="0" step="1" required class="input" placeholder="5">
                             </div>
                             <p class="text-[11px] leading-relaxed text-ink-500">Status menipis jika stok utama lebih dari 0 dan kurang dari atau sama dengan stok minimum.</p>

@@ -3,6 +3,8 @@ import '@fontsource-variable/jetbrains-mono';
 import './bootstrap';
 
 import Alpine from 'alpinejs';
+import Swal from 'sweetalert2';
+import 'sweetalert2/dist/sweetalert2.min.css';
 import { createIcons } from 'lucide';
 import { icons } from './icons';
 
@@ -36,101 +38,57 @@ function csrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 }
 
-/**
- * Toast ringan di pojok kanan atas. Semua teks dimasukkan lewat textContent
- * sehingga aman dari HTML injection.
- *
- * @param {string} message
- * @param {'success'|'error'|'warning'|'info'} tone
- * @param {number} timeout ms; 0 = tidak menutup otomatis
- */
-function toast(message, tone = 'success', timeout = 5500) {
-    const root = document.getElementById('toast-root');
+const swalIcons = ['success', 'error', 'warning', 'info'];
+const swalTitles = {
+    success: 'Berhasil',
+    error: 'Terjadi Kesalahan',
+    warning: 'Perhatian',
+    info: 'Informasi',
+};
 
-    if (!root) {
+async function notify(message, tone = 'success', { title = null } = {}) {
+    const icon = swalIcons.includes(tone) ? tone : 'info';
+
+    return Swal.fire({
+        icon,
+        title: title || swalTitles[icon] || swalTitles.info,
+        text: message,
+        confirmButtonText: 'OK',
+        confirmButtonColor: '#1d4ed8',
+        customClass: { popup: 'rounded-2xl' },
+    });
+}
+
+window.tutaxToast = notify;
+
+function showFlashAlert() {
+    const element = document.getElementById('flash-payload');
+
+    if (!element) {
         return;
     }
 
-    const tones = {
-        success: {
-            box: 'border-emerald-200 bg-white text-ink-800',
-            icon: 'circle-check',
-            iconClass: 'text-emerald-600',
-        },
-        error: {
-            box: 'border-red-200 bg-white text-ink-800',
-            icon: 'circle-alert',
-            iconClass: 'text-red-600',
-        },
-        warning: {
-            box: 'border-amber-200 bg-white text-ink-800',
-            icon: 'triangle-alert',
-            iconClass: 'text-amber-600',
-        },
-        info: {
-            box: 'border-sky-200 bg-white text-ink-800',
-            icon: 'info',
-            iconClass: 'text-sky-600',
-        },
-    };
+    let payload = {};
 
-    const style = tones[tone] ?? tones.info;
+    try {
+        payload = JSON.parse(element.textContent || '{}');
+    } catch {
+        return;
+    }
 
-    const el = document.createElement('div');
-    el.className = `pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border px-4 py-3 text-sm shadow-pop transition duration-300 ${style.box}`;
-    el.setAttribute('role', tone === 'error' ? 'alert' : 'status');
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(-6px)';
-
-    const icon = document.createElement('i');
-    icon.setAttribute('data-lucide', style.icon);
-    icon.className = `mt-0.5 h-[18px] w-[18px] shrink-0 ${style.iconClass}`;
-
-    const text = document.createElement('p');
-    text.className = 'min-w-0 flex-1 leading-relaxed';
-    text.textContent = message;
-
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = '-mr-1 -mt-0.5 rounded-lg p-1 text-ink-400 transition hover:bg-ink-100 hover:text-ink-700';
-    close.setAttribute('aria-label', 'Tutup notifikasi');
-
-    const closeIcon = document.createElement('i');
-    closeIcon.setAttribute('data-lucide', 'x');
-    closeIcon.className = 'h-4 w-4';
-    close.appendChild(closeIcon);
-
-    el.append(icon, text, close);
-    root.appendChild(el);
-
-    // Ikon di dalam toast dibuat setelah elemen masuk DOM.
-    renderIcons(el);
-
-    requestAnimationFrame(() => {
-        el.style.opacity = '1';
-        el.style.transform = 'translateY(0)';
-    });
-
-    let removed = false;
-
-    const dismiss = () => {
-        if (removed) {
+    for (const tone of ['error', 'warning', 'info', 'success']) {
+        if (typeof payload[tone] === 'string' && payload[tone].trim() !== '') {
+            notify(payload[tone], tone);
             return;
         }
-        removed = true;
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(-6px)';
-        window.setTimeout(() => el.remove(), 320);
-    };
-
-    close.addEventListener('click', dismiss);
-
-    if (timeout > 0) {
-        window.setTimeout(dismiss, timeout);
     }
 }
 
-window.tutaxToast = toast;
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', showFlashAlert);
+} else {
+    showFlashAlert();
+}
 
 /**
  * Menjalankan request JSON ke API internal dengan header CSRF dan menerima
@@ -251,7 +209,7 @@ document.addEventListener('click', async (event) => {
         try {
             body = JSON.parse(button.dataset.body);
         } catch {
-            toast('Data permintaan tidak valid.', 'error');
+            await notify('Data permintaan tidak valid.', 'error');
             return;
         }
     }
@@ -264,16 +222,16 @@ document.addEventListener('click', async (event) => {
             body,
         });
 
-        toast(button.dataset.successMessage || data.message || 'Permintaan berhasil diproses.', 'success');
+        await notify(button.dataset.successMessage || data.message || 'Permintaan berhasil diproses.', 'success');
 
         if (button.dataset.reload === '1') {
-            window.setTimeout(() => window.location.reload(), 700);
+            window.location.reload();
             return;
         }
 
         setButtonBusy(button, false);
     } catch (error) {
-        toast(error.message || 'Terjadi kesalahan. Silakan coba lagi.', 'error');
+        await notify(error.message || 'Terjadi kesalahan. Silakan coba lagi.', 'error');
         setButtonBusy(button, false);
 
         if (error.status === 401) {
@@ -299,111 +257,41 @@ document.addEventListener('click', async (event) => {
 
     try {
         await navigator.clipboard.writeText(value);
-        toast(trigger.dataset.copyMessage || 'Disalin ke clipboard.', 'success', 2500);
+        await notify(trigger.dataset.copyMessage || 'Disalin ke clipboard.', 'success');
     } catch {
-        toast('Gagal menyalin. Salin teks secara manual.', 'error');
+        await notify('Gagal menyalin. Salin teks secara manual.', 'error');
     }
 });
 
 /* -------------------------------------------------------------------------- */
-/* Modal konfirmasi global untuk form[data-confirm]                            */
+/* Konfirmasi global untuk form[data-confirm] via SweetAlert2                 */
 /* -------------------------------------------------------------------------- */
 
-const confirmModal = document.getElementById('confirm-modal');
-const confirmTitle = document.getElementById('confirm-title');
-const confirmMessage = document.getElementById('confirm-message');
-const confirmAccept = document.getElementById('confirm-accept');
-const confirmCancel = document.getElementById('confirm-cancel');
-const confirmIconWrap = document.getElementById('confirm-icon-wrap');
-
-let pendingForm = null;
-let lastFocused = null;
-
-function styleConfirmIcon(tone) {
-    if (!confirmIconWrap) {
-        return;
-    }
-
-    const isDanger = tone !== 'primary';
-
-    confirmIconWrap.className = `icon-tile ring-1 ring-inset ${isDanger ? 'bg-red-50 text-red-600 ring-red-600/10' : 'bg-forest-50 text-forest-700 ring-forest-600/10'}`;
-
-    const iconName = isDanger ? 'triangle-alert' : 'circle-help';
-    confirmIconWrap.innerHTML = '';
-    const icon = document.createElement('i');
-    icon.setAttribute('data-lucide', iconName);
-    icon.className = 'h-5 w-5';
-    confirmIconWrap.appendChild(icon);
-    renderIcons(confirmIconWrap);
-}
-
 function openConfirm(form) {
-    if (!confirmModal || !confirmAccept) {
-        // Tanpa modal (seharusnya tidak terjadi), lanjutkan saja.
-        form.dataset.confirmed = '1';
-        form.requestSubmit();
-        return;
-    }
-
-    pendingForm = form;
-    lastFocused = document.activeElement;
-
     const isDanger = (form.dataset.confirmTone || 'danger') !== 'primary';
 
-    if (confirmTitle) {
-        confirmTitle.textContent = form.dataset.confirmTitle || 'Konfirmasi tindakan';
-    }
-
-    if (confirmMessage) {
-        confirmMessage.textContent = form.dataset.confirm || 'Lanjutkan tindakan ini?';
-    }
-
-    confirmAccept.textContent = form.dataset.confirmButton || 'Ya, lanjutkan';
-    confirmAccept.className = `btn ${isDanger ? 'btn-danger' : 'btn-primary'}`;
-
-    styleConfirmIcon(form.dataset.confirmTone);
-
-    confirmModal.classList.remove('hidden');
-    confirmModal.classList.add('flex');
-    document.body.classList.add('overflow-hidden');
-
-    confirmAccept.focus();
-}
-
-function closeConfirm() {
-    if (!confirmModal) {
-        return;
-    }
-
-    confirmModal.classList.add('hidden');
-    confirmModal.classList.remove('flex');
-    document.body.classList.remove('overflow-hidden');
-
-    pendingForm = null;
-
-    if (lastFocused && typeof lastFocused.focus === 'function') {
-        lastFocused.focus();
-    }
-
-    lastFocused = null;
-}
-
-if (confirmAccept) {
-    confirmAccept.addEventListener('click', () => {
-        const form = pendingForm;
-
-        if (!form) {
-            closeConfirm();
+    Swal.fire({
+        icon: isDanger ? 'warning' : 'question',
+        title: form.dataset.confirmTitle || 'Konfirmasi tindakan',
+        text: form.dataset.confirm || 'Lanjutkan tindakan ini?',
+        showCancelButton: true,
+        confirmButtonText: form.dataset.confirmButton || 'Ya, lanjutkan',
+        cancelButtonText: 'Batal',
+        confirmButtonColor: isDanger ? '#dc2626' : '#1d4ed8',
+        cancelButtonColor: '#64748b',
+        reverseButtons: true,
+        focusCancel: isDanger,
+        customClass: { popup: 'rounded-2xl' },
+    }).then((result) => {
+        if (!result.isConfirmed) {
             return;
         }
 
-        closeConfirm();
         form.dataset.confirmed = '1';
         startNavProgress();
 
         if (typeof form.requestSubmit === 'function') {
             form.requestSubmit();
-            // Bila submit dibatalkan (mis. validasi browser), form bisa dipakai lagi.
             window.setTimeout(() => {
                 if (form.isConnected) {
                     delete form.dataset.confirmed;
@@ -414,24 +302,6 @@ if (confirmAccept) {
         }
     });
 }
-
-if (confirmCancel) {
-    confirmCancel.addEventListener('click', closeConfirm);
-}
-
-if (confirmModal) {
-    confirmModal.addEventListener('click', (event) => {
-        if (event.target === confirmModal) {
-            closeConfirm();
-        }
-    });
-}
-
-document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && confirmModal && !confirmModal.classList.contains('hidden')) {
-        closeConfirm();
-    }
-});
 
 /* -------------------------------------------------------------------------- */
 /* Status loading untuk form biasa + intersepsi form[data-confirm]             */
