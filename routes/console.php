@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\RefreshExpiringTokensJob;
+use App\Jobs\SyncAllLogisticsJob;
 use App\Jobs\SyncAllShopsJob;
 use App\Services\Marketplace\OAuthStateManager;
 use Illuminate\Support\Facades\Schedule;
@@ -23,6 +24,12 @@ Schedule::job(new RefreshExpiringTokensJob)
 // tumpang tindih dengan sinkronisasi manual.
 Schedule::job(new SyncAllShopsJob)
     ->everyFifteenMinutes()
+    ->withoutOverlapping();
+
+// Sinkronisasi modul logistik (shipments, event, retur, alert) untuk semua
+// toko nyata. Berjalan berkala (bukan real-time) menghormati batas API.
+Schedule::job(new SyncAllLogisticsJob)
+    ->everyThirtyMinutes()
     ->withoutOverlapping();
 
 // Bersihkan state OAuth yang kedaluwarsa/terpakai lebih dari 1 jam.

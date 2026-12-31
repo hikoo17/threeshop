@@ -12,6 +12,7 @@
         'Operasional' => [
             ['label' => 'Pesanan', 'icon' => 'shopping-bag', 'route' => 'orders.index', 'active' => request()->routeIs('orders.*')],
             ['label' => 'Pelacakan', 'icon' => 'truck', 'route' => 'tracking.index', 'active' => request()->routeIs('tracking.*')],
+            ['label' => 'Logistics Map', 'icon' => 'map-pin', 'route' => 'logistics.index', 'active' => request()->routeIs('logistics.*')],
             ['label' => 'Produk', 'icon' => 'package', 'route' => 'products.index', 'active' => request()->routeIs('products.*')],
             ['label' => 'Analitik', 'icon' => 'chart-column', 'route' => 'analytics.index', 'active' => request()->routeIs('analytics.*')],
         ],

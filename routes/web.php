@@ -11,6 +11,8 @@ use App\Http\Controllers\ConnectionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IntegrationOAuthController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\LogisticsApiController;
+use App\Http\Controllers\LogisticsController;
 use App\Http\Controllers\MockConsentController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
@@ -122,6 +124,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/tracking', [TrackingController::class, 'index'])->name('tracking.index');
     Route::get('/tracking/{order}', [TrackingController::class, 'show'])->whereNumber('order')->name('tracking.show');
 
+    // Logistics Command Center
+    Route::get('/logistics', [LogisticsController::class, 'index'])->name('logistics.index');
+
     // Products - katalog produk & stok
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');
     Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
@@ -189,5 +194,17 @@ Route::middleware('auth')->group(function () {
             ->name('api.shops.sync');
 
         Route::post('/sync', [ApiSyncController::class, 'store'])->name('api.sync.run');
+
+        // Logistics Command Center API
+        Route::get('/logistics/map', [LogisticsApiController::class, 'map'])->name('api.logistics.map');
+        Route::get('/logistics/shipments/{shipment}', [LogisticsApiController::class, 'shipment'])
+            ->whereNumber('shipment')
+            ->name('api.logistics.shipment');
+        Route::get('/logistics/returns', [LogisticsApiController::class, 'returns'])->name('api.logistics.returns');
+        Route::get('/logistics/alerts', [LogisticsApiController::class, 'alerts'])->name('api.logistics.alerts');
+        Route::post('/logistics/alerts/{alert}/ack', [LogisticsApiController::class, 'ackAlert'])
+            ->whereNumber('alert')
+            ->name('api.logistics.alerts.ack');
+        Route::post('/logistics/sync', [LogisticsApiController::class, 'sync'])->name('api.logistics.sync');
     });
 });
