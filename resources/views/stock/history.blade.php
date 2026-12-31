@@ -102,8 +102,8 @@
                         <i data-lucide="arrow-up-from-line" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         Barang Keluar
                     </a>
-                    <a href="{{ route('stock.history.export', $exportQuery) }}" class="btn btn-sm bg-teal-600 text-white shadow-sm hover:bg-teal-700 focus-visible:ring-teal-500" title="Ekspor data ke CSV">
-                        <i data-lucide="file-spreadsheet" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                    <a href="{{ route('stock.history.export', $exportQuery) }}" class="btn btn-sm inline-flex items-center gap-1.5 bg-teal-600 text-white shadow-sm hover:bg-teal-700 focus-visible:ring-teal-500" title="Ekspor data ke CSV">
+                        <i data-lucide="download" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
                         <span class="hidden sm:inline">Ekspor CSV</span>
                     </a>
                     <a href="{{ route('stock.history', request()->query()) }}" class="btn btn-ghost btn-icon" title="Muat ulang riwayat" aria-label="Muat ulang riwayat">
@@ -171,10 +171,9 @@
                     </div>
 
                     {{-- Filter lanjutan --}}
-                    <details class="group rounded-xl border border-ink-200/70 bg-ink-50/40" @if ($hasAdvancedFilter) open @endif>
+                    <details class="group rounded-lg border border-ink-200/70 bg-ink-50/40" @if ($hasAdvancedFilter) open @endif>
                         <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-semibold text-ink-600 select-none hover:text-ink-900 [&::-webkit-details-marker]:hidden">
                             <span class="flex items-center gap-1.5">
-                                <i data-lucide="filter" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
                                 <span>Filter Lanjutan</span>
                                 @if ($advancedFilterCount > 0)
                                     <span class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-forest-600 px-1 text-[10px] font-bold text-white">
@@ -246,7 +245,6 @@
                             @endforeach
                         </div>
                     </div>
-
                 </form>
             </div>
 
@@ -477,7 +475,9 @@
                 </div>
 
                 @if ($movements->hasPages())
-                    <div class="border-t border-ink-200/70 px-4 py-3 sm:px-5">{{ $movements->links() }}</div>
+                    <div class="border-t border-ink-100 px-4 py-3 sm:px-5">
+                        {{ $movements->links() }}
+                    </div>
                 @endif
             @endif
         </section>
