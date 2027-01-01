@@ -375,8 +375,10 @@ class ShopeeSimulationService
             &$createdEvents,
             &$shippedIndex
         ) {
+            $tasikBuyerAssigned = false;
+
             foreach ($statuses as $status) {
-                $buyer = $buyers[array_rand($buyers)];
+                $buyer = ! $tasikBuyerAssigned ? $buyers[0] : $buyers[array_rand($buyers)];
                 $created = $this->randomCreatedAt($status, $days, $now);
 
                 $cancelledUnpaid = $status === 'CANCELLED' && random_int(1, 100) <= 40;
@@ -399,11 +401,15 @@ class ShopeeSimulationService
                 $updatedAt = $payTime ? $payTime->copy() : $created->copy();
 
                 if ($assignTracking) {
+                    if (! $tasikBuyerAssigned) {
+                        $tasikBuyerAssigned = true;
+                    }
+
                     $trackingNumber = $carrier['prefix'].random_int(100000000, 999999999).random_int(10, 99);
                     $packageNumber = 'PK'.random_int(100000000000, 999999999999);
 
                     $cursor = $payTime->copy();
-                    $addEvent = function (string $eventStatus, string $description, CarbonInterface $time) use (&$events, &$cursor, &$updatedAt, $limit) {
+                    $addEvent = function (string $eventStatus, string $description, CarbonInterface $time) use (&$events, &$cursor, &$updatedAt, $limit, $buyer) {
                         $time = CarbonImmutable::instance($time);
 
                         if ($time->gt($limit)) {
@@ -422,6 +428,9 @@ class ShopeeSimulationService
                                 'simulated' => 1,
                                 'logistics_status' => $eventStatus,
                                 'description' => $description,
+                                'location' => in_array($eventStatus, ['LOGISTICS_REQUEST_CREATED', 'LOGISTICS_PICKUP_ARRANGE', 'LOGISTICS_PICKUP_DONE'], true)
+                                    ? 'Jakarta Selatan'
+                                    : $buyer['city'],
                                 'update_time' => $time->getTimestamp(),
                             ],
                         ];
@@ -764,7 +773,16 @@ class ShopeeSimulationService
         ];
         $streets = ['Jl. Merdeka', 'Jl. Sudirman', 'Jl. Diponegoro', 'Jl. Ahmad Yani', 'Jl. Gatot Subroto', 'Jl. Melati', 'Jl. Kenanga', 'Jl. Mangga', 'Jl. Cendana', 'Jl. Anggrek'];
 
-        $buyers = [];
+        $buyers = [[
+            'username' => 'particle.buyer',
+            'name' => 'Particle (Pembeli Tasikmalaya)',
+            'phone' => '081234567890',
+            'address' => 'Jl. Sutisna Senjaya No. 10, RT 002/RW 005, Kel. Empangsari, Kec. Tawang',
+            'city' => 'Tasikmalaya',
+            'province' => 'Jawa Barat',
+            'zipcode' => '46131',
+            'district' => 'Tawang',
+        ]];
 
         for ($i = 0; $i < 24; $i++) {
             $first = $firstNames[$i % count($firstNames)];
