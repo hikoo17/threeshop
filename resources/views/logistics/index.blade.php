@@ -74,15 +74,6 @@
                 Belum ada paket dengan koordinat checkpoint di map. Data tetap tersedia di panel detail — posisi tidak dibuat-buat tanpa lokasi aktual.
             </div>
 
-            {{-- Basemap switcher (only when MapTiler aktif) --}}
-            @if (($mapConfig['tileMode'] ?? 'osm') === 'maptiler' && ! empty($mapConfig['maptilerKey']))
-                <div class="absolute left-3 top-3 z-20 flex overflow-hidden rounded-lg border border-ink-200 bg-white/95 text-[11px] font-semibold shadow-sm backdrop-blur">
-                    <button type="button" data-basemap="streets-v2" class="bg-forest-600 px-2.5 py-1.5 text-white transition">Peta</button>
-                    <button type="button" data-basemap="topo-v2" class="px-2.5 py-1.5 text-ink-600 transition hover:bg-ink-100">Topografi</button>
-                    <button type="button" data-basemap="hybrid" class="px-2.5 py-1.5 text-ink-600 transition hover:bg-ink-100">Satelit</button>
-                </div>
-            @endif
-
             {{-- Sync status mini chip --}}
             <div class="pointer-events-none absolute right-3 top-3 hidden items-center gap-1.5 rounded-lg border border-ink-200 bg-white/95 px-2.5 py-1.5 text-[10px] font-semibold text-ink-600 shadow-sm backdrop-blur sm:flex">
                 <span id="logistics-sync-status-mobile" class="text-forest-700">Menyiapkan…</span>

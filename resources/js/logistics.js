@@ -93,12 +93,6 @@ if (root) {
         layers: [{ id: 'osm-raster', type: 'raster', source: 'osm' }],
     };
 
-    const basemapStyles = {
-        'streets-v2': 'Peta',
-        'topo-v2': 'Topografi',
-        'hybrid': 'Satelit',
-    };
-
     const mapStyleUrl = (name) => `https://api.maptiler.com/maps/${name}/style.json?key=${encodeURIComponent(config.maptilerKey)}`;
 
     const styleUrl = config.tileMode === 'maptiler' && config.maptilerKey
@@ -386,33 +380,6 @@ if (root) {
         bindMapInteractions();
         loadMapData();
         loadAlerts();
-    });
-
-    $('[data-basemap]').forEach((button) => {
-        button.addEventListener('click', () => {
-            if (config.tileMode !== 'maptiler' || !config.maptilerKey) {
-                return;
-            }
-
-            const name = button.dataset.basemap;
-
-            if (!basemapStyles[name]) {
-                return;
-            }
-
-            $('[data-basemap]').forEach((b) => {
-                const active = b.dataset.basemap === name;
-                b.classList.toggle('bg-forest-600', active);
-                b.classList.toggle('text-white', active);
-                b.classList.toggle('text-ink-600', !active);
-            });
-
-            map.setStyle(mapStyleUrl(name));
-            map.once('style.load', () => {
-                setupMapLayers();
-                loadMapData();
-            });
-        });
     });
 
     const clusterStatusRows = [
