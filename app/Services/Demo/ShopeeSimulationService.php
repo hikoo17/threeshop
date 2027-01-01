@@ -333,15 +333,17 @@ class ShopeeSimulationService
      *
      * @return array{orders: int, events: int, statuses: array<string, int>}
      */
-    public function generateOrders(Shop $shop, int $days = 30, int $ordersCount = 42): array
+    public function generateOrders(Shop $shop, int $days = 30, int $ordersCount = 42, ?Product $onlyProduct = null): array
     {
         $days = max(1, min(90, $days));
         $ordersCount = max(1, min(200, $ordersCount));
 
-        $candidates = $this->sellableCandidates($shop);
+        $candidates = $this->sellableCandidates($shop, $onlyProduct);
 
         if ($candidates === []) {
-            throw new RuntimeException('Tidak ada produk aktif untuk disimulasikan. Sinkronkan produk terlebih dahulu.');
+            throw new RuntimeException($onlyProduct
+                ? 'Produk #'.$onlyProduct->id.' tidak aktif atau bukan milik toko ini.'
+                : 'Tidak ada produk aktif untuk disimulasikan. Sinkronkan produk terlebih dahulu.');
         }
 
         $now = now();
@@ -662,11 +664,12 @@ class ShopeeSimulationService
     /**
      * @return list<array{product: Product, variation: ProductVariation}>
      */
-    private function sellableCandidates(Shop $shop): array
+    private function sellableCandidates(Shop $shop, ?Product $onlyProduct = null): array
     {
         $products = Product::query()
             ->where('shop_id', $shop->id)
             ->where('status', Product::STATUS_ACTIVE)
+            ->when($onlyProduct, fn ($query) => $query->where('id', $onlyProduct->id))
             ->with('variations')
             ->orderBy('id')
             ->get();

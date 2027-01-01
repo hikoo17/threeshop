@@ -82,6 +82,7 @@ return [
         'auth_base_url' => rtrim((string) env('TIKTOK_AUTH_BASE_URL', 'https://services.tiktokshop.com'), '/'),
         'token_base_url' => rtrim((string) env('TIKTOK_TOKEN_BASE_URL', 'https://auth.tiktok-shops.com'), '/'),
         'mock_enabled' => filter_var($tiktokMockDefault, FILTER_VALIDATE_BOOLEAN),
+        'default_category_id' => (string) env('TIKTOK_DEFAULT_CATEGORY_ID', '600032'),
         'timeout' => (int) env('TIKTOK_HTTP_TIMEOUT', 20),
     ],
 

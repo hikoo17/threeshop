@@ -44,11 +44,23 @@ class TikTokApiClient
     }
 
     /**
-     * @param  array<string, mixed>  $query
-     * @param  array<string, mixed>  $body
+     * @param  array<string, mixed>  $fields
+     * @param  array<string, string>  $files  field => path file lokal
      * @return array<string, mixed>
      */
-    private function request(Shop $shop, string $method, string $path, array $query, array $body = []): array
+    public function postMultipart(Shop $shop, string $path, array $fields = [], array $files = [], bool $includeShopCipher = true): array
+    {
+        return $this->request($shop, 'POST_MULTIPART', $path, [], [], $fields, $files, $includeShopCipher);
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @param  array<string, mixed>  $body
+     * @param  array<string, mixed>  $fields
+     * @param  array<string, string>  $files
+     * @return array<string, mixed>
+     */
+    private function request(Shop $shop, string $method, string $path, array $query, array $body = [], array $fields = [], array $files = [], bool $includeShopCipher = true): array
     {
         $config = (array) config('services.tiktok', []);
         $base = rtrim((string) ($config['api_base_url'] ?? ''), '/');
@@ -62,7 +74,7 @@ class TikTokApiClient
             throw new MarketplaceApiException('tiktok', $action, 'Toko ini bukan toko TikTok Shop nyata.', 'unsupported_marketplace');
         }
 
-        if ($shopCipher === '') {
+        if ($includeShopCipher && $shopCipher === '') {
             throw new MarketplaceApiException('tiktok', $action, 'Shop cipher toko TikTok belum tersedia. Hubungkan ulang toko.', 'missing_shop_cipher', requiresReauth: true);
         }
 
@@ -72,7 +84,11 @@ class TikTokApiClient
             throw new MarketplaceApiException('tiktok', $action, 'Driver TikTok tidak mendukung permintaan API.', 'unsupported_marketplace');
         }
 
-        $query = array_merge(['shop_cipher' => $shopCipher], $query);
+        if ($includeShopCipher) {
+            $query = array_merge(['shop_cipher' => $shopCipher], $query);
+        }
+
+        $isMultipart = $method === 'POST_MULTIPART';
         $bodyJson = $method === 'POST' ? (json_encode($body === [] ? new \stdClass : $body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}') : '';
         $signed = $driver->signedQuery($path, $query, $bodyJson);
         $url = $base.$path.'?'.http_build_query($signed, '', '&', PHP_QUERY_RFC3986);
@@ -80,9 +96,17 @@ class TikTokApiClient
         try {
             $pending = Http::acceptJson()->timeout($timeout)->withHeaders(['x-tts-access-token' => $accessToken]);
 
-            $response = $method === 'POST'
-                ? $pending->withBody($bodyJson, 'application/json')->post($url)
-                : $pending->get($url);
+            if ($isMultipart) {
+                foreach ($files as $field => $file) {
+                    $pending = $pending->attach($field, (string) file_get_contents($file), basename($file));
+                }
+
+                $response = $pending->post($url, $fields);
+            } elseif ($method === 'POST') {
+                $response = $pending->withBody($bodyJson, 'application/json')->post($url);
+            } else {
+                $response = $pending->get($url);
+            }
         } catch (Throwable $e) {
             throw new MarketplaceApiException('tiktok', $action, 'Tidak dapat terhubung ke TikTok Shop. Coba lagi beberapa saat lagi.', 'network_error', previous: $e);
         }

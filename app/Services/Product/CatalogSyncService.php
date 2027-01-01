@@ -9,6 +9,7 @@ use App\Models\ProductChannel;
 use App\Services\Marketplace\MarketplaceApiException;
 use App\Services\Shopee\ShopeeProductPublisher;
 use App\Services\Shopee\ShopeeProductService;
+use App\Services\TikTok\TikTokProductPublisher;
 use Throwable;
 
 /**
@@ -28,6 +29,7 @@ class CatalogSyncService
         private readonly ShopeeProductPublisher $publisher,
         private readonly ShopeeProductService $shopeeProducts,
         private readonly CatalogConflictService $conflicts,
+        private readonly TikTokProductPublisher $tiktokPublisher,
     ) {}
 
     /**
@@ -66,7 +68,7 @@ class CatalogSyncService
             $fields = [];
 
             foreach (self::EXPORT_FIELDS as $field) {
-                $fields[$field] = ['supported' => false, 'note' => 'Belum didukung untuk TikTok Shop.'];
+                $fields[$field] = ['supported' => false, 'note' => 'Update katalog listing TikTok Shop yang sudah ada belum didukung.'];
             }
 
             return [
@@ -77,7 +79,7 @@ class CatalogSyncService
                 ],
                 'export' => [
                     'supported' => false,
-                    'note' => 'Update katalog TikTok Shop belum didukung: publisher produk TikTok belum tersedia di aplikasi ini.',
+                    'note' => 'Publikasi produk baru ke TikTok Shop didukung dari form produk atau tombol Kirim ke TikTok. Update katalog listing TikTok yang sudah ada belum didukung.',
                     'fields' => $fields,
                 ],
             ];
@@ -157,7 +159,11 @@ class CatalogSyncService
         }
 
         if ($product->isLocal()) {
-            if (! ($capabilities['export']['supported'] ?? false) || $code !== 'shopee') {
+            if ($code === 'shopee') {
+                if (! ($capabilities['export']['supported'] ?? false)) {
+                    return $this->cancelLog($log, $product, $capabilities['export']['note'] ?: 'Publikasi ke '.$label.' belum didukung.');
+                }
+            } elseif ($code !== 'tiktok') {
                 return $this->cancelLog($log, $product, $capabilities['export']['note'] ?: 'Publikasi ke '.$label.' belum didukung.');
             }
         } elseif (! $product->isConnected()) {
@@ -183,6 +189,10 @@ class CatalogSyncService
         }
 
         try {
+            if ($product->isLocal() && $code === 'tiktok') {
+                return $this->performTikTokPublish($product, $shop, null, $log, $exportable);
+            }
+
             if ($product->isLocal()) {
                 $published = $this->publisher->publish($product);
                 $product->refresh();
@@ -241,6 +251,192 @@ class CatalogSyncService
         }
 
         return $log->refresh();
+    }
+
+    public function publishTikTokChannel(Product $product, ProductChannel $channel): CatalogSyncLog
+    {
+        $product->loadMissing(['shop.marketplace', 'marketplace', 'masterProduct', 'variations', 'channels']);
+        $channel->loadMissing(['shop.marketplace', 'marketplace']);
+        $shop = $channel->shop;
+        $fields = self::PUBLISH_FIELDS;
+
+        $log = CatalogSyncLog::query()->create([
+            'user_id' => $product->user_id,
+            'master_product_id' => $product->master_product_id,
+            'product_id' => $product->id,
+            'shop_id' => $shop?->id ?? $channel->shop_id,
+            'marketplace_id' => $shop?->marketplace_id ?? $channel->marketplace_id,
+            'direction' => CatalogSyncLog::DIRECTION_EXPORT,
+            'action' => 'publish',
+            'status' => CatalogSyncLog::STATUS_PENDING,
+            'fields' => $fields,
+            'started_at' => now(),
+        ]);
+
+        if (! $shop || $shop->is_mock || $shop->status === \App\Models\Shop::STATUS_DISCONNECTED) {
+            $message = 'Toko TikTok Shop untuk channel ini tidak tersedia atau sudah terputus.';
+            $channel->update(['status' => ProductChannel::STATUS_FAILED, 'error' => $message]);
+
+            return $this->cancelLog($log, $product, $message);
+        }
+
+        return $this->performTikTokPublish($product, $shop, $channel, $log, $fields);
+    }
+
+    /**
+     * @param  list<string>  $fields
+     */
+    private function performTikTokPublish(Product $product, \App\Models\Shop $shop, ?ProductChannel $channel, CatalogSyncLog $log, array $fields): CatalogSyncLog
+    {
+        $isPrimary = (int) $shop->id === (int) $product->shop_id;
+
+        try {
+            $published = $this->tiktokPublisher->publish($product, $shop);
+            $tiktokProductId = $published['product_id'];
+            $skuIds = $this->tiktokSkuIds($published['skus']);
+
+            if ($isPrimary) {
+                $product->forceFill([
+                    'external_item_id' => $tiktokProductId,
+                    'raw_status' => $product->status === Product::STATUS_ACTIVE ? 'ACTIVE' : 'DRAFT',
+                    'metadata' => array_merge((array) ($product->metadata ?? []), [
+                        'source' => 'tiktok',
+                        'published_from_web' => true,
+                        'published_at' => now()->toIso8601String(),
+                        'tiktok_product_id' => $tiktokProductId,
+                    ]),
+                ])->save();
+
+                $this->syncTikTokVariationIds($product, $published['skus']);
+                $product->refresh();
+                $product->markSynced($fields, CatalogSyncLog::DIRECTION_EXPORT);
+            }
+
+            $channelPayload = [
+                'status' => ProductChannel::STATUS_ACTIVE,
+                'external_item_id' => $tiktokProductId,
+                'published_at' => now(),
+                'error' => null,
+                'last_synced_at' => now(),
+                'last_sync_direction' => CatalogSyncLog::DIRECTION_EXPORT,
+                'last_sync_fields' => $fields,
+                'metadata' => array_merge((array) ($channel?->metadata ?? []), [
+                    'tiktok_product_id' => $tiktokProductId,
+                    'tiktok_sku_ids' => $skuIds,
+                ]),
+            ];
+
+            if ($channel) {
+                $channel->update($channelPayload);
+            } else {
+                $this->upsertOwnChannel($product, $shop, $channelPayload);
+            }
+
+            $log->update([
+                'status' => CatalogSyncLog::STATUS_SUCCESS,
+                'message' => 'Produk "'.$product->name.'" berhasil dipublikasikan ke TikTok Shop.',
+                'response' => [
+                    'item_id' => $tiktokProductId,
+                    'fields' => $fields,
+                    'sku_ids' => $skuIds,
+                ],
+                'finished_at' => now(),
+            ]);
+        } catch (Throwable $e) {
+            $message = mb_substr($e->getMessage(), 0, 500);
+
+            if ($channel) {
+                $channel->update(['status' => ProductChannel::STATUS_FAILED, 'error' => $message]);
+            } else {
+                $this->upsertOwnChannel($product, $shop, ['status' => ProductChannel::STATUS_FAILED, 'error' => $message]);
+            }
+
+            if ($isPrimary) {
+                $product->markFailed($e->getMessage());
+            }
+
+            $log->update([
+                'status' => CatalogSyncLog::STATUS_FAILED,
+                'message' => 'Gagal mempublikasikan produk "'.$product->name.'" ke TikTok Shop.',
+                'error' => mb_substr($e->getMessage(), 0, 1000),
+                'response' => $e instanceof MarketplaceApiException ? $e->safeContext() : ['exception' => $e::class],
+                'finished_at' => now(),
+            ]);
+        }
+
+        return $log->refresh();
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private function upsertOwnChannel(Product $product, \App\Models\Shop $shop, array $values): ProductChannel
+    {
+        $channel = $product->channels()->where('shop_id', $shop->id)->first();
+
+        if ($channel) {
+            $channel->update($values);
+
+            return $channel;
+        }
+
+        return ProductChannel::query()->create(array_merge([
+            'product_id' => $product->id,
+            'marketplace_id' => $shop->marketplace_id,
+            'shop_id' => $shop->id,
+            'channel_code' => 'tiktok',
+        ], $values));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $skus
+     * @return array<string, string>
+     */
+    private function tiktokSkuIds(array $skus): array
+    {
+        $map = [];
+
+        foreach ($skus as $sku) {
+            if (! is_array($sku)) {
+                continue;
+            }
+
+            $id = trim((string) ($sku['id'] ?? ''));
+            $sellerSku = trim((string) ($sku['seller_sku'] ?? ''));
+
+            if ($id !== '') {
+                $map[$sellerSku !== '' ? $sellerSku : $id] = $id;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $skus
+     */
+    private function syncTikTokVariationIds(Product $product, array $skus): void
+    {
+        $variations = $product->variations()->orderBy('id')->get();
+        $remoteBySku = [];
+
+        foreach ($skus as $sku) {
+            if (is_array($sku) && ! empty($sku['id'])) {
+                $remoteBySku[trim((string) ($sku['seller_sku'] ?? ''))] = (string) $sku['id'];
+            }
+        }
+
+        foreach ($variations as $index => $variation) {
+            $remoteId = $remoteBySku[trim((string) ($variation->sku ?? ''))] ?? null;
+
+            if ($remoteId === null && isset($skus[$index]['id'])) {
+                $remoteId = (string) $skus[$index]['id'];
+            }
+
+            if ($remoteId !== null && $remoteId !== '') {
+                $variation->forceFill(['external_model_id' => $remoteId])->save();
+            }
+        }
     }
 
     /**

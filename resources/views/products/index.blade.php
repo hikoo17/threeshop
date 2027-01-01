@@ -821,7 +821,7 @@
                     $capability = $capabilityMap[$code ?? ''] ?? null;
                     $rowCanSync = $product->isConnected() && ($capability['export'] ?? false);
                     $rowCanPull = $code === 'shopee' && $product->isConnected();
-                    $rowCanPublish = $product->isLocal() && $code === 'shopee';
+                    $rowCanPublish = $product->isLocal() && in_array($code, ['shopee', 'tiktok'], true);
                 @endphp
                 <div x-show="menuOpen === {{ $product->id }}" x-cloak class="pointer-events-none fixed inset-0 z-[60]">
                     <div
@@ -867,7 +867,7 @@
                                     @csrf
                                     <button type="submit" class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[11px] font-medium text-ink-700 transition hover:bg-ink-50" role="menuitem">
                                         <i data-lucide="send" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
-                                        Kirim ke Shopee
+                                        Kirim ke {{ $code === 'tiktok' ? 'TikTok Shop' : 'Shopee' }}
                                     </button>
                                 </form>
                             @endif

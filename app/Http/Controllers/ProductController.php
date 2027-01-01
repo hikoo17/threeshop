@@ -338,17 +338,20 @@ class ProductController extends Controller
     public function publish(Request $request, int $product): RedirectResponse
     {
         $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
+        $productModel->loadMissing('shop.marketplace');
+        $code = $productModel->shop?->marketplace?->code;
+        $label = $code === 'tiktok' ? 'TikTok Shop' : 'Shopee';
         $log = $this->sync->export($productModel, [], 'publish');
 
         if ($log->status === CatalogSyncLog::STATUS_SUCCESS) {
             return redirect()
                 ->route('products.show', $productModel->id)
-                ->with('success', 'Produk "'.$productModel->name.'" berhasil dikirim ke Shopee.');
+                ->with('success', 'Produk "'.$productModel->name.'" berhasil dikirim ke '.$label.'.');
         }
 
         return redirect()
             ->route('products.show', $productModel->id)
-            ->with('error', 'Gagal mengirim produk ke Shopee: '.($log->error ?? $log->message));
+            ->with('error', 'Gagal mengirim produk ke '.$label.': '.($log->error ?? $log->message));
     }
 
     public function edit(Request $request, int $product): View
@@ -1018,8 +1021,24 @@ class ProductController extends Controller
                     $warnings[] = 'Gagal mengirim ke Shopee: '.($log->error ?? $log->message);
                 }
             } elseif ($code === 'tiktok') {
-                $channel->update(['status' => ProductChannel::STATUS_PENDING, 'error' => 'Publisher TikTok belum tersedia; produk disimpan sebagai draft.']);
-                $warnings[] = 'Produk tersimpan, tetapi publikasi TikTok belum tersedia dari aplikasi ini.';
+                if ($channel->status === ProductChannel::STATUS_ACTIVE && trim((string) $channel->external_item_id) !== '') {
+                    $published = true;
+
+                    continue;
+                }
+
+                $previousStatus = $product->status;
+                $product->forceFill(['status' => Product::STATUS_ACTIVE])->save();
+
+                $log = $this->sync->publishTikTokChannel($product, $channel);
+                $product->refresh();
+
+                if ($log->status === CatalogSyncLog::STATUS_SUCCESS) {
+                    $published = true;
+                } else {
+                    $product->forceFill(['status' => $previousStatus])->save();
+                    $warnings[] = 'Gagal mengirim ke TikTok Shop: '.($log->error ?? $log->message);
+                }
             } else {
                 $channel->update(['status' => ProductChannel::STATUS_PENDING, 'error' => 'Integrasi publish '.$code.' belum tersedia.']);
                 $warnings[] = 'Integrasi publish '.$code.' belum tersedia.';

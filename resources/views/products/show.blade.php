@@ -89,12 +89,12 @@
                 <i data-lucide="warehouse" class="h-3.5 w-3.5" aria-hidden="true"></i>
                 Tambah Stok
             </a>
-            @if ($product->isLocal() && $code === 'shopee')
+            @if ($product->isLocal() && in_array($code, ['shopee', 'tiktok'], true))
                 <form method="POST" action="{{ route('products.publish', $product->id) }}" class="inline">
                     @csrf
                     <button type="submit" class="btn btn-secondary btn-sm">
                         <i data-lucide="send" class="h-3.5 w-3.5" aria-hidden="true"></i>
-                        Kirim ke Shopee
+                        Kirim ke {{ $code === 'tiktok' ? 'TikTok Shop' : 'Shopee' }}
                     </button>
                 </form>
             @endif
