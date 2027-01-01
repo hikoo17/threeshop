@@ -41,7 +41,12 @@ if (root) {
     }
 
     function activateTab(target) {
-        $$('[data-tab]').forEach((t) => t.classList.toggle('bg-sky-500/20', t.dataset.tab === target));
+        $$('[data-tab]').forEach((t) => {
+            const active = t.dataset.tab === target;
+            t.classList.toggle('bg-forest-600', active);
+            t.classList.toggle('text-white', active);
+            t.classList.toggle('text-ink-600', !active);
+        });
         $$('[data-tab-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.tabPanel !== target));
 
         if (target === 'returns') {
@@ -89,7 +94,7 @@ if (root) {
     };
 
     const styleUrl = config.tileMode === 'maptiler' && config.maptilerKey
-        ? `https://api.maptiler.com/maps/streets-v2-dark/style.json?key=${encodeURIComponent(config.maptilerKey)}`
+        ? `https://api.maptiler.com/maps/streets-v2/style.json?key=${encodeURIComponent(config.maptilerKey)}`
         : null;
 
     const map = new maplibregl.Map({
@@ -343,11 +348,11 @@ if (root) {
                     .setLngLat(feature.geometry.coordinates)
                     .setHTML(`
                         <div style="font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.35;">
-                            <div style="font-weight: 700; color:#f8fafc;">${escapeHtml(props.tracking_number || props.external_order_id || 'Shipment')}</div>
+                            <div style="font-weight: 700; color:#1d2733;">${escapeHtml(props.tracking_number || props.external_order_id || 'Shipment')}</div>
                             <div style="color:${escapeHtml(props.color || '#94a3b8')}; font-weight: 600;">${escapeHtml(props.status_label || props.status)}</div>
-                            <div style="color:#cbd5e1;">${escapeHtml(props.carrier || 'Kurir belum diketahui')}</div>
-                            <div style="color:#e2e8f0;">${escapeHtml(props.product_name || '')}</div>
-                            <div style="color:#94a3b8;">${escapeHtml(props.location_name || 'Lokasi checkpoint')}</div>
+                            <div style="color:#4a5d70;">${escapeHtml(props.carrier || 'Kurir belum diketahui')}</div>
+                            <div style="color:#2c3744;">${escapeHtml(props.product_name || '')}</div>
+                            <div style="color:#8195a8;">${escapeHtml(props.location_name || 'Lokasi checkpoint')}</div>
                         </div>
                     `)
                     .addTo(map);
@@ -378,10 +383,10 @@ if (root) {
 
         const total = rows.reduce((sum, row) => sum + row.count, 0);
 
-        return `<div style="font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.5; color:#e2e8f0;">
-            <div style="font-weight:700; color:#f8fafc;">${total} paket di area ini</div>
+        return `<div style="font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.5; color:#2c3744;">
+            <div style="font-weight:700; color:#1d2733;">${total} paket di area ini</div>
             ${rows.map((row) => `<div><span style="display:inline-block; width:8px; height:8px; border-radius:9999px; background:${row.color}; margin-right:6px;"></span>${row.count} ${row.label}</div>`).join('')}
-            <div style="margin-top:4px; color:#94a3b8;">Klik untuk pisahkan / lihat daftar paket</div>
+            <div style="margin-top:4px; color:#8195a8;">Klik untuk pisahkan / lihat daftar paket</div>
         </div>`;
     }
 
@@ -390,21 +395,21 @@ if (root) {
         const rows = shown.map((leaf) => {
             const props = leaf.properties || {};
 
-            return `<button type="button" data-cluster-shipment="${escapeHtml(props.id)}" style="display:flex; width:100%; align-items:center; gap:6px; padding:3px 0; background:none; border:0; text-align:left; color:#e2e8f0; cursor:pointer; font-family:ui-monospace, monospace; font-size:11px;">
+            return `<button type="button" data-cluster-shipment="${escapeHtml(props.id)}" style="display:flex; width:100%; align-items:center; gap:6px; padding:3px 0; background:none; border:0; text-align:left; color:#2c3744; cursor:pointer; font-family:ui-monospace, monospace; font-size:11px;">
                 <span style="flex:none; width:8px; height:8px; border-radius:9999px; background:${escapeHtml(props.color || '#94a3b8')};"></span>
                 <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(props.tracking_number || props.external_order_id || 'Shipment #' + props.id)}</span>
-                <span style="margin-left:auto; flex:none; color:#94a3b8; font-size:10px;">${escapeHtml(props.status_label || '')}</span>
+                <span style="margin-left:auto; flex:none; color:#8195a8; font-size:10px;">${escapeHtml(props.status_label || '')}</span>
             </button>`;
         }).join('');
 
         const more = leaves.length > shown.length
-            ? `<div style="margin-top:2px; font-size:10px; color:#94a3b8;">+${leaves.length - shown.length} paket lainnya</div>`
+            ? `<div style="margin-top:2px; font-size:10px; color:#8195a8;">+${leaves.length - shown.length} paket lainnya</div>`
             : '';
 
         popup
             .setLngLat(coordinates)
-            .setHTML(`<div style="font-family: ui-monospace, monospace; font-size: 11px; color:#e2e8f0;">
-                <div style="font-weight:700; color:#f8fafc; margin-bottom:2px;">${leaves.length} paket di lokasi yang sama</div>
+            .setHTML(`<div style="font-family: ui-monospace, monospace; font-size: 11px; color:#2c3744;">
+                <div style="font-weight:700; color:#1d2733; margin-bottom:2px;">${leaves.length} paket di lokasi yang sama</div>
                 ${rows}
                 ${more}
             </div>`)
@@ -569,7 +574,7 @@ if (root) {
             renderDetail(json.data);
         } catch (error) {
             if (panel) {
-                panel.innerHTML = '<p class="text-xs text-red-300">Gagal memuat detail pengiriman.</p>';
+                panel.innerHTML = '<p class="text-xs text-red-600">Gagal memuat detail pengiriman.</p>';
             }
 
             console.error('logistics.detail_load_failed', error);
@@ -585,22 +590,22 @@ if (root) {
         }
 
         const timelineHtml = (detail.timeline || []).map((item) => `
-            <li class="relative border-l border-slate-700 pl-4 pb-4">
+            <li class="relative border-l border-ink-200 pl-4 pb-4">
                 <span class="absolute -left-[5px] top-1 h-2.5 w-2.5 rounded-full" style="background:${escapeHtml(item.color || '#64748b')}"></span>
                 <p class="text-[11px] font-semibold" style="color:${escapeHtml(item.color || '#cbd5e1')}">${escapeHtml(item.status_label || item.status_raw || 'Status')}</p>
-                <p class="mt-0.5 text-[11px] text-slate-300">${escapeHtml(item.description || '—')}</p>
-                <p class="mt-0.5 text-[10px] text-slate-500">
+                <p class="mt-0.5 text-[11px] text-ink-700">${escapeHtml(item.description || '—')}</p>
+                <p class="mt-0.5 text-[10px] text-ink-500">
                     ${escapeHtml(item.location_name || 'Lokasi tidak tersedia')} · ${escapeHtml(fmtDate(item.event_time))}
-                    ${item.location_source === 'geocoded' ? ' · <span class="text-amber-400">lokasi estimasi (geocoding)</span>' : ''}
+                    ${item.location_source === 'geocoded' ? ' · <span class="text-amber-600">lokasi estimasi (geocoding)</span>' : ''}
                 </p>
             </li>
         `).join('');
 
         const alertsHtml = (detail.alerts || []).map((alert) => `
-            <div class="mt-2 rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-[11px]">
-                <p class="font-semibold text-red-300">${escapeHtml(alert.priority_label)} · ${escapeHtml(alert.title || alert.type)}</p>
-                <p class="mt-0.5 text-slate-200">${escapeHtml(alert.description || '')}</p>
-                <p class="mt-0.5 text-slate-400">${escapeHtml(alert.reason || '')}</p>
+            <div class="mt-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px]">
+                <p class="font-semibold text-red-600">${escapeHtml(alert.priority_label)} · ${escapeHtml(alert.title || alert.type)}</p>
+                <p class="mt-0.5 text-ink-800">${escapeHtml(alert.description || '')}</p>
+                <p class="mt-0.5 text-ink-500">${escapeHtml(alert.reason || '')}</p>
             </div>
         `).join('');
 
@@ -610,8 +615,8 @@ if (root) {
         panel.innerHTML = `
             <div class="flex items-start justify-between gap-2">
                 <div>
-                    <p class="text-[10px] uppercase tracking-[0.2em] text-slate-500">${escapeHtml(shipment.marketplace_label || shipment.marketplace || 'Marketplace')}</p>
-                    <h3 class="break-all font-mono text-sm font-bold text-slate-100">${escapeHtml(shipment.tracking_number || shipment.external_order_id)}</h3>
+                    <p class="text-[10px] uppercase tracking-[0.2em] text-ink-500">${escapeHtml(shipment.marketplace_label || shipment.marketplace || 'Marketplace')}</p>
+                    <h3 class="break-all font-mono text-sm font-bold text-ink-900">${escapeHtml(shipment.tracking_number || shipment.external_order_id)}</h3>
                 </div>
                 <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style="background:${escapeHtml(shipment.color || '#64748b')}22; color:${escapeHtml(shipment.color || '#cbd5e1')}; border:1px solid ${escapeHtml(shipment.color || '#64748b')}55">
                     ${escapeHtml(shipment.status_label || shipment.status)}
@@ -619,36 +624,36 @@ if (root) {
             </div>
 
             <dl class="mt-3 space-y-1.5 text-[11px]">
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Order ID</dt><dd class="text-right font-mono text-slate-200">${escapeHtml(shipment.external_order_id)}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Ekspedisi</dt><dd class="text-right text-slate-200">${escapeHtml(shipment.carrier || '—')}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Penerima</dt><dd class="text-right text-slate-200">${escapeHtml(recipient.name || '—')}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Alamat tujuan</dt><dd class="text-right text-slate-300">${escapeHtml(recipient.address || '—')}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Lokasi terakhir</dt><dd class="text-right text-slate-300">${escapeHtml(lastLocation?.name || 'Belum tersedia')}${lastLocation ? ` <span class="text-[10px] text-slate-500">(${escapeHtml(lastLocation.source)})</span>` : ''}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Update terakhir</dt><dd class="text-right text-slate-300">${escapeHtml(fmtDate(shipment.last_event_at))}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Batas kirim</dt><dd class="text-right ${shipment.late ? 'text-red-300' : 'text-slate-300'}">${shipment.ship_by_date ? escapeHtml(fmtDate(shipment.ship_by_date)) + (shipment.late ? ' (terlambat)' : '') : '—'}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Estimasi tiba</dt><dd class="text-right text-slate-500">Tidak tersedia dari marketplace</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Order ID</dt><dd class="text-right font-mono text-ink-800">${escapeHtml(shipment.external_order_id)}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Ekspedisi</dt><dd class="text-right text-ink-800">${escapeHtml(shipment.carrier || '—')}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Penerima</dt><dd class="text-right text-ink-800">${escapeHtml(recipient.name || '—')}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Alamat tujuan</dt><dd class="text-right text-ink-700">${escapeHtml(recipient.address || '—')}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Lokasi terakhir</dt><dd class="text-right text-ink-700">${escapeHtml(lastLocation?.name || 'Belum tersedia')}${lastLocation ? ` <span class="text-[10px] text-ink-500">(${escapeHtml(lastLocation.source)})</span>` : ''}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Update terakhir</dt><dd class="text-right text-ink-700">${escapeHtml(fmtDate(shipment.last_event_at))}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Batas kirim</dt><dd class="text-right ${shipment.late ? 'text-red-600' : 'text-ink-700'}">${shipment.ship_by_date ? escapeHtml(fmtDate(shipment.ship_by_date)) + (shipment.late ? ' (terlambat)' : '') : '—'}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Estimasi tiba</dt><dd class="text-right text-ink-500">Tidak tersedia dari marketplace</dd></div>
             </dl>
 
             ${alertsHtml}
 
             ${detail.return ? `
-                <div class="mt-3 rounded-lg border border-orange-500/30 bg-orange-500/10 p-2.5 text-[11px]">
-                    <p class="font-semibold text-orange-300">Retur · ${escapeHtml(detail.return.status_label)}</p>
-                    <p class="mt-0.5 text-slate-300">Sudah kembali ke penjual: ${detail.return.is_returned ? 'Ya' : 'Belum'}</p>
-                    <p class="mt-0.5 text-slate-400">Update: ${escapeHtml(fmtDate(detail.return.last_event_at))}</p>
+                <div class="mt-3 rounded-lg border border-orange-200 bg-orange-50 p-2.5 text-[11px]">
+                    <p class="font-semibold text-orange-700">Retur · ${escapeHtml(detail.return.status_label)}</p>
+                    <p class="mt-0.5 text-ink-700">Sudah kembali ke penjual: ${detail.return.is_returned ? 'Ya' : 'Belum'}</p>
+                    <p class="mt-0.5 text-ink-500">Update: ${escapeHtml(fmtDate(detail.return.last_event_at))}</p>
                 </div>
             ` : ''}
 
             <div class="mt-4">
-                <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Riwayat perjalanan</p>
+                <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-500">Riwayat perjalanan</p>
                 ${timelineHtml
                     ? `<ol class="mt-2">${timelineHtml}</ol>`
-                    : '<p class="mt-2 text-[11px] text-slate-500">Belum ada checkpoint tracking dari marketplace.</p>'}
+                    : '<p class="mt-2 text-[11px] text-ink-500">Belum ada checkpoint tracking dari marketplace.</p>'}
             </div>
 
             <div class="mt-4 flex flex-wrap gap-2 text-[11px]">
-                ${shipment.order_link ? `<a href="${escapeHtml(shipment.order_link)}" class="rounded-md border border-slate-700 px-2 py-1 text-slate-200 hover:border-sky-500">Detail Pesanan</a>` : ''}
-                ${shipment.tracking_link ? `<a href="${escapeHtml(shipment.tracking_link)}" class="rounded-md border border-slate-700 px-2 py-1 text-slate-200 hover:border-sky-500">Halaman Tracking</a>` : ''}
+                ${shipment.order_link ? `<a href="${escapeHtml(shipment.order_link)}" class="btn btn-secondary btn-sm">Detail Pesanan</a>` : ''}
+                ${shipment.tracking_link ? `<a href="${escapeHtml(shipment.tracking_link)}" class="btn btn-secondary btn-sm">Halaman Tracking</a>` : ''}
             </div>
         `;
 
@@ -694,11 +699,11 @@ if (root) {
 
     function priorityTone(priority) {
         return {
-            CRITICAL: 'border-red-500/40 bg-red-500/10 text-red-300',
-            HIGH: 'border-orange-500/40 bg-orange-500/10 text-orange-300',
-            MEDIUM: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
-            LOW: 'border-slate-600/40 bg-slate-500/10 text-slate-300',
-        }[priority] ?? 'border-slate-600/40 bg-slate-500/10 text-slate-300';
+            CRITICAL: 'border-red-200 bg-red-50 text-red-700',
+            HIGH: 'border-orange-200 bg-orange-50 text-orange-700',
+            MEDIUM: 'border-amber-200 bg-amber-50 text-amber-700',
+            LOW: 'border-ink-200 bg-ink-50 text-ink-600',
+        }[priority] ?? 'border-ink-200 bg-ink-50 text-ink-600';
     }
 
     function renderAlerts() {
@@ -715,18 +720,18 @@ if (root) {
         }
 
         if (state.alerts.length === 0) {
-            container.innerHTML = '<p class="text-[11px] text-slate-500">Tidak ada alert aktif.</p>';
+            container.innerHTML = '<p class="text-[11px] text-ink-500">Tidak ada alert aktif.</p>';
             return;
         }
 
         container.innerHTML = state.alerts.map((alert) => `
-            <button type="button" data-alert-id="${alert.id}" data-shipment-id="${alert.shipment_id ?? ''}" data-lat="${alert.latitude ?? ''}" data-lng="${alert.longitude ?? ''}" class="alert-item block w-full rounded-lg border p-2.5 text-left text-[11px] transition hover:brightness-125 ${priorityTone(alert.priority)}">
+            <button type="button" data-alert-id="${alert.id}" data-shipment-id="${alert.shipment_id ?? ''}" data-lat="${alert.latitude ?? ''}" data-lng="${alert.longitude ?? ''}" class="alert-item block w-full rounded-lg border p-2.5 text-left text-[11px] transition hover:shadow-sm ${priorityTone(alert.priority)}">
                 <div class="flex items-center justify-between gap-2">
                     <span class="font-bold">${escapeHtml(alert.priority_label || alert.priority)}</span>
                     <span class="text-[10px] opacity-70">${escapeHtml(fmtDate(alert.detected_at))}</span>
                 </div>
-                <p class="mt-1 font-semibold text-slate-100">${escapeHtml(alert.title || alert.type)}</p>
-                <p class="mt-0.5 text-slate-300">${escapeHtml(alert.tracking_number || alert.order_id || '')}</p>
+                <p class="mt-1 font-semibold text-ink-900">${escapeHtml(alert.title || alert.type)}</p>
+                <p class="mt-0.5 text-ink-700">${escapeHtml(alert.tracking_number || alert.order_id || '')}</p>
             </button>
         `).join('');
 
@@ -762,7 +767,7 @@ if (root) {
             }
 
             const ack = document.createElement('span');
-            ack.className = 'ack-btn mt-1 inline-block rounded border border-slate-600 px-1.5 py-0.5 text-[10px] text-slate-300 hover:border-sky-500';
+            ack.className = 'ack-btn mt-1 inline-block rounded border border-ink-200 bg-white px-1.5 py-0.5 text-[10px] text-ink-600 hover:border-forest-400 hover:text-forest-700';
             ack.textContent = 'Tandai ditangani';
             ack.addEventListener('click', async (event) => {
                 event.stopPropagation();
@@ -816,19 +821,19 @@ if (root) {
         }
 
         if (returns.length === 0) {
-            container.innerHTML = '<p class="text-[11px] text-slate-500">Belum ada data retur.</p>';
+            container.innerHTML = '<p class="text-[11px] text-ink-500">Belum ada data retur.</p>';
             return;
         }
 
         container.innerHTML = returns.map((item) => `
-            <div class="rounded-lg border border-orange-500/25 bg-orange-500/5 p-2.5 text-[11px]">
+            <div class="rounded-lg border border-orange-200 bg-orange-50/60 p-2.5 text-[11px]">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="font-mono text-orange-300">${escapeHtml(item.external_order_id)}</span>
-                    <span class="text-[10px] text-slate-500">${escapeHtml(fmtDate(item.last_event_at))}</span>
+                    <span class="font-mono text-orange-700">${escapeHtml(item.external_order_id)}</span>
+                    <span class="text-[10px] text-ink-500">${escapeHtml(fmtDate(item.last_event_at))}</span>
                 </div>
-                <p class="mt-1 text-slate-200">${escapeHtml(item.status_label || item.status)}</p>
-                <p class="mt-0.5 text-slate-400">${escapeHtml(item.marketplace_label || item.marketplace || '')} · ${escapeHtml(item.carrier || 'ekspedisi belum diketahui')}</p>
-                <p class="mt-0.5 text-slate-500">Sudah kembali: ${item.is_returned ? 'Ya' : 'Belum'} ${item.status ? `· ${escapeHtml(item.status)}` : ''}</p>
+                <p class="mt-1 text-ink-800">${escapeHtml(item.status_label || item.status)}</p>
+                <p class="mt-0.5 text-ink-500">${escapeHtml(item.marketplace_label || item.marketplace || '')} · ${escapeHtml(item.carrier || 'ekspedisi belum diketahui')}</p>
+                <p class="mt-0.5 text-ink-500">Sudah kembali: ${item.is_returned ? 'Ya' : 'Belum'} ${item.status ? `· ${escapeHtml(item.status)}` : ''}</p>
             </div>
         `).join('');
     }
