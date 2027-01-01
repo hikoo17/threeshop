@@ -123,6 +123,7 @@ Route::middleware('auth')->group(function () {
     // Package Tracking — snapshot Shopee Logistics API
     Route::get('/tracking', [TrackingController::class, 'index'])->name('tracking.index');
     Route::get('/tracking/{order}', [TrackingController::class, 'show'])->whereNumber('order')->name('tracking.show');
+    Route::post('/tracking/{order}/rajaongkir', [TrackingController::class, 'trackWithRajaOngkir'])->whereNumber('order')->name('tracking.rajaongkir');
 
     // Logistics Command Center
     Route::get('/logistics', [LogisticsController::class, 'index'])->name('logistics.index');
@@ -131,6 +132,21 @@ Route::middleware('auth')->group(function () {
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');
     Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
     Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+    Route::get('/products/import', [ProductController::class, 'importForm'])->name('products.import');
+    Route::post('/products/import/preview', [ProductController::class, 'importPreview'])->name('products.import.preview');
+    Route::post('/products/import', [ProductController::class, 'importStore'])->name('products.import.store');
+    Route::get('/products/sync', [ProductController::class, 'syncIndex'])->name('products.sync.index');
+    Route::post('/products/bulk', [ProductController::class, 'bulk'])->name('products.bulk');
+    Route::post('/products/{product}/sync', [ProductController::class, 'syncProduct'])->whereNumber('product')->name('products.sync');
+    Route::post('/products/{product}/pull', [ProductController::class, 'pullProduct'])->whereNumber('product')->name('products.pull');
+    Route::post('/products/{product}/conflicts/{conflict}/resolve', [ProductController::class, 'resolveConflict'])
+        ->whereNumber('product')
+        ->whereNumber('conflict')
+        ->name('products.conflicts.resolve');
+    Route::delete('/products/{product}/channels/{channel}', [ProductController::class, 'disconnectChannel'])
+        ->whereNumber('product')
+        ->whereNumber('channel')
+        ->name('products.channels.disconnect');
     Route::post('/products/{product}/publish', [ProductController::class, 'publish'])->whereNumber('product')->name('products.publish');
     Route::get('/products/{product}/edit', [ProductController::class, 'edit'])->whereNumber('product')->name('products.edit');
     Route::put('/products/{product}/po', [ProductController::class, 'updatePo'])->whereNumber('product')->name('products.po.update');
@@ -202,6 +218,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/logistics/shipments/{shipment}', [LogisticsApiController::class, 'shipment'])
             ->whereNumber('shipment')
             ->name('api.logistics.shipment');
+        Route::post('/logistics/shipments/{shipment}/track', [LogisticsApiController::class, 'trackShipment'])
+            ->whereNumber('shipment')
+            ->name('api.logistics.shipments.track');
         Route::get('/logistics/returns', [LogisticsApiController::class, 'returns'])->name('api.logistics.returns');
         Route::get('/logistics/alerts', [LogisticsApiController::class, 'alerts'])->name('api.logistics.alerts');
         Route::post('/logistics/alerts/{alert}/ack', [LogisticsApiController::class, 'ackAlert'])

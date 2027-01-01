@@ -2,6 +2,7 @@
 
 namespace App\Services\Product;
 
+use App\Models\MasterProduct;
 use App\Models\Product;
 use App\Models\ProductVariation;
 use App\Models\Shop;
@@ -41,8 +42,31 @@ class ProductCatalogService
 
             $poRows = array_values(array_filter($rows, fn (array $row) => $row['is_po']));
 
+            $master = MasterProduct::query()->create([
+                'user_id' => $shop->user_id,
+                'internal_code' => MasterProduct::generateInternalCode((int) $shop->user_id),
+                'name' => trim((string) $data['name']),
+                'description' => $this->stringOrNull($data['description'] ?? null),
+                'category_id' => $this->stringOrNull($data['category_id'] ?? null),
+                'sku' => $rows[0]['sku'] ?? null,
+                'currency' => $shop->currency ?: 'IDR',
+                'price' => $price,
+                'original_price' => $original,
+                'status' => $status,
+                'image_url' => $imageUrl,
+                'images' => $imageUrls !== [] ? $imageUrls : null,
+                'video_url' => $videoUrl,
+                'gtin_code' => $this->stringOrNull($data['gtin_code'] ?? null),
+                'weight' => $this->nullableNumber($data['weight'] ?? null),
+                'package_length' => $this->nullableInt($data['package_length'] ?? null),
+                'package_width' => $this->nullableInt($data['package_width'] ?? null),
+                'package_height' => $this->nullableInt($data['package_height'] ?? null),
+                'metadata' => ['source' => 'local'],
+            ]);
+
             $product = Product::query()->create([
                 'user_id' => $shop->user_id,
+                'master_product_id' => $master->id,
                 'marketplace_id' => $shop->marketplace_id,
                 'shop_id' => $shop->id,
                 'external_item_id' => $this->generateItemId($shop->id),
@@ -67,6 +91,7 @@ class ProductCatalogService
                 'has_model' => ! $singleUnnamed,
                 'status' => $status,
                 'raw_status' => 'LOCAL',
+                'sync_status' => Product::SYNC_NOT_CONNECTED,
                 'image_url' => $imageUrl,
                 'images' => $imageUrls !== [] ? $imageUrls : null,
                 'video_url' => $videoUrl,
@@ -103,6 +128,7 @@ class ProductCatalogService
             }
 
             $this->syncProductTotals($product, $original);
+            MasterProduct::syncFromListing($product->refresh());
 
             return $product->refresh();
         });
@@ -119,6 +145,23 @@ class ProductCatalogService
         $coverUploaded = ($data['cover_image'] ?? null) instanceof UploadedFile;
         $coverImage = $coverUploaded ? array_shift($newImages) : null;
         $newVideo = $this->storeUploadedVideo($data);
+
+        $before = [
+            'name' => (string) $product->name,
+            'description' => (string) ($product->description ?? ''),
+            'status' => (string) $product->status,
+            'price' => (float) $product->price,
+            'sku' => (string) ($product->sku ?? ''),
+            'images' => $product->imageList(),
+            'variations' => $product->variations()->get()
+                ->map(fn (ProductVariation $variation) => [
+                    'name' => (string) $variation->name,
+                    'sku' => (string) ($variation->sku ?? ''),
+                    'price' => (float) $variation->price,
+                ])
+                ->values()
+                ->all(),
+        ];
 
         DB::transaction(function () use ($product, $data, $newImages, $coverImage, $newVideo) {
             $product->loadMissing('variations');
@@ -240,6 +283,7 @@ class ProductCatalogService
             ]);
 
             $this->syncProductTotals($product, $data['original_price'] ?? null);
+            MasterProduct::syncFromListing($product->refresh());
         });
 
         if (! empty($data['remove_image']) && $oldImage !== null) {
@@ -256,16 +300,80 @@ class ProductCatalogService
             $this->deleteLocalVideo($oldVideo);
         }
 
+        $product->refresh();
+        $changed = $this->changedCatalogFields($product, $before);
+
+        if ($product->isConnected() && $changed !== []) {
+            $product->markPending($changed);
+        }
+
         return $product->refresh();
+    }
+
+    /**
+     * @param  array{name:string, description:string, status:string, price:float, sku:string, images:list<string>, variations:list<array{name:string, sku:string, price:float}>}  $before
+     * @return list<string>
+     */
+    private function changedCatalogFields(Product $product, array $before): array
+    {
+        $changed = [];
+
+        if ($before['name'] !== (string) $product->name) {
+            $changed[] = 'name';
+        }
+
+        if ($before['description'] !== (string) ($product->description ?? '')) {
+            $changed[] = 'description';
+        }
+
+        if ($before['status'] !== (string) $product->status) {
+            $changed[] = 'status';
+        }
+
+        if (abs($before['price'] - (float) $product->price) > 0.001) {
+            $changed[] = 'price';
+        }
+
+        if ($before['sku'] !== (string) ($product->sku ?? '')) {
+            $changed[] = 'sku';
+        }
+
+        if ($before['images'] !== $product->imageList()) {
+            $changed[] = 'images';
+        }
+
+        $after = $product->variations()->get()
+            ->map(fn (ProductVariation $variation) => [
+                'name' => (string) $variation->name,
+                'sku' => (string) ($variation->sku ?? ''),
+                'price' => (float) $variation->price,
+            ])
+            ->values()
+            ->all();
+
+        if ($before['variations'] !== $after) {
+            $changed[] = 'variations';
+        }
+
+        return $changed;
     }
 
     public function delete(Product $product): void
     {
         $image = $product->image_url;
         $video = $product->video_url;
+        $masterId = $product->master_product_id;
 
-        DB::transaction(function () use ($product) {
+        DB::transaction(function () use ($product, $masterId) {
             $product->delete();
+
+            if ($masterId) {
+                $master = MasterProduct::query()->find($masterId);
+
+                if ($master && ! $master->products()->exists()) {
+                    $master->delete();
+                }
+            }
         });
 
         $this->deleteLocalImage($image);

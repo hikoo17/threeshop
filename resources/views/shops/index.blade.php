@@ -174,7 +174,7 @@
                                     <td>
                                         <div class="flex items-center gap-2">
                                             <span class="flex h-7 min-w-7 items-center justify-center rounded-lg border border-ink-200 bg-white px-1.5">
-                                                <img src="{{ $shop->marketplace?->code === 'shopee' ? asset('images/shopee-logo.svg') : asset('images/tiktok-logo.svg') }}" alt="{{ $shop->marketplace?->label() }}" class="h-4 w-auto max-w-[34px] object-contain">
+                                                <x-marketplace-logo :code="$shop->marketplace?->code" :label="$shop->marketplace?->label()" variant="full" class="h-4 w-auto max-w-[34px]" />
                                             </span>
                                             <span class="text-sm font-medium text-ink-800">{{ $shop->marketplace?->label() }}</span>
                                         </div>

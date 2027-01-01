@@ -111,6 +111,7 @@ class OrderController extends Controller
         $shippingEvents = $orderModel->trackingEvents->map(fn ($event) => [
             'event' => $event,
             'status' => ShopeeLogisticsService::normalize($event->logistics_status),
+            'source' => is_array($event->raw) ? ($event->raw['source'] ?? null) : null,
         ]);
 
         return view('orders.show', [

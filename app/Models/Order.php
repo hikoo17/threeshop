@@ -20,6 +20,8 @@ class Order extends Model
         'currency',
         'total_amount',
         'shipping_fee',
+        'actual_shipping_fee',
+        'actual_shipping_fee_confirmed',
         'payment_method',
         'shipping_carrier',
         'tracking_number',
@@ -43,6 +45,8 @@ class Order extends Model
         return [
             'total_amount' => 'decimal:2',
             'shipping_fee' => 'decimal:2',
+            'actual_shipping_fee' => 'decimal:2',
+            'actual_shipping_fee_confirmed' => 'boolean',
             'items_count' => 'integer',
             'items_quantity' => 'integer',
             'recipient' => 'array',

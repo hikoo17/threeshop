@@ -5,7 +5,6 @@
 @section('content')
     @php
         $isShopee = $marketplace->code === 'shopee';
-        $marketLogo = $isShopee ? asset('images/shopee-logo.svg') : asset('images/tiktok-logo.svg');
         $marketIcon = $isShopee ? 'shopping-bag' : 'zap';
         $selectedShops = array_map('strval', (array) old('shops', array_keys($catalog)));
         $sellerLabels = [
@@ -34,7 +33,7 @@
     <div class="mt-7">
         <div class="flex items-center gap-3.5">
             <span class="flex h-12 w-[104px] shrink-0 items-center justify-center rounded-2xl border border-ink-200 bg-white px-2.5 py-2 shadow-xs">
-                <img src="{{ $marketLogo }}" alt="{{ $label }}" class="max-h-7 w-auto max-w-[84px] object-contain">
+                <x-marketplace-logo :code="$marketplace->code" :label="$label" variant="full" class="max-h-7 w-auto max-w-[84px]" />
             </span>
             <div class="min-w-0">
                 <p class="eyebrow">Simulasi koneksi</p>

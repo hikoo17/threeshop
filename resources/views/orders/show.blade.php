@@ -155,9 +155,20 @@
                             <dd class="mt-1 text-sm font-medium text-ink-800">{{ $order->pickup_done_time?->format('d M Y H:i') ?? '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="eyebrow">Estimasi Ongkir</dt>
+                            <dt class="eyebrow">Ongkir Estimasi</dt>
                             <dd class="mt-1 text-sm font-medium text-ink-800">{{ $order->shipping_fee !== null ? $fmt($order->shipping_fee, $order->currency) : '—' }}</dd>
                         </div>
+                        @if ($order->actual_shipping_fee !== null)
+                            <div>
+                                <dt class="eyebrow">Ongkir Aktual</dt>
+                                <dd class="mt-1 text-sm font-medium text-ink-800">
+                                    {{ $fmt($order->actual_shipping_fee, $order->currency) }}
+                                    @if ($order->actual_shipping_fee_confirmed === false)
+                                        <span class="ml-1 text-[11px] font-normal text-amber-700">(belum terkonfirmasi)</span>
+                                    @endif
+                                </dd>
+                            </div>
+                        @endif
                         <div>
                             <dt class="eyebrow">Terakhir Update di Shopee</dt>
                             <dd class="mt-1 text-sm font-medium text-ink-800">{{ $order->order_updated_at?->format('d M Y H:i') ?? '—' }}</dd>
@@ -186,6 +197,9 @@
                                     <div class="flex flex-wrap items-center gap-2">
                                         <p class="text-sm font-semibold text-ink-900">{{ $entry['status']['label'] }}</p>
                                         <span class="text-[11px] text-ink-500">{{ $ev->event_time?->format('d M Y H:i') ?? 'Waktu tidak tersedia' }}</span>
+                                        @if (($entry['source'] ?? null) === 'rajaongkir')
+                                            <span class="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">RajaOngkir</span>
+                                        @endif
                                     </div>
                                     @if ($ev->description)
                                         <p class="mt-1 text-[13px] leading-relaxed text-ink-600">{{ $ev->description }}</p>
@@ -208,9 +222,20 @@
                             <dd class="font-bold text-ink-900">{{ $fmt($order->total_amount, $order->currency) }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3">
-                            <dt class="text-ink-500">Estimasi Ongkir</dt>
+                            <dt class="text-ink-500">Ongkir Estimasi</dt>
                             <dd class="font-medium text-ink-800">{{ $order->shipping_fee !== null ? $fmt($order->shipping_fee, $order->currency) : '—' }}</dd>
                         </div>
+                        @if ($order->actual_shipping_fee !== null)
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-ink-500">Ongkir Aktual</dt>
+                                <dd class="font-medium text-ink-800">
+                                    {{ $fmt($order->actual_shipping_fee, $order->currency) }}
+                                    @if ($order->actual_shipping_fee_confirmed === false)
+                                        <span class="block text-[10px] font-normal text-amber-700">Belum terkonfirmasi</span>
+                                    @endif
+                                </dd>
+                            </div>
+                        @endif
                         <div class="flex items-center justify-between gap-3">
                             <dt class="text-ink-500">Metode Pembayaran</dt>
                             <dd class="font-medium text-ink-800">{{ $order->payment_method ?: '—' }}</dd>

@@ -2,10 +2,13 @@
 
 namespace App\Services\Shopee;
 
+use App\Models\CatalogSyncLog;
+use App\Models\MasterProduct;
 use App\Models\Product;
 use App\Models\ProductVariation;
 use App\Models\Shop;
 use App\Services\Marketplace\MarketplaceApiException;
+use App\Services\Product\CatalogConflictService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -45,79 +48,87 @@ class ShopeeProductService
 
     public const MAX_PAGES_PER_STATUS = 30;
 
-    public function __construct(private readonly ShopeeApiClient $client) {}
+    public function __construct(
+        private readonly ShopeeApiClient $client,
+        private readonly CatalogConflictService $conflicts,
+    ) {}
 
     /**
-     * @return array{found:int, saved:int, models:int, missing:int, failed:int, truncated:bool}
+     * Ambil katalog dari Shopee tanpa menulis ke database.
+     *
+     * @param  list<string>|null  $onlyItemIds
+     * @param  list<string>  $statuses
+     * @return array{entries: list<array<string, mixed>>, item_statuses: array<string, string>, active_ids: list<string>, deleted_ids: list<string>, missing: int, failed: int, truncated: bool}
      */
-    public function syncProducts(Shop $shop): array
+    public function fetchRemote(Shop $shop, ?array $onlyItemIds = null, array $statuses = self::ITEM_STATUSES): array
     {
         $itemStatuses = [];
         $truncated = false;
 
-        foreach (self::ITEM_STATUSES as $itemStatus) {
-            $offset = 0;
-            $pages = 0;
+        if ($onlyItemIds !== null) {
+            foreach ($onlyItemIds as $id) {
+                $id = trim((string) $id);
 
-            while ($pages < self::MAX_PAGES_PER_STATUS) {
-                $pages++;
+                if ($id !== '') {
+                    $itemStatuses[$id] = strtoupper((string) ($statuses[0] ?? 'NORMAL'));
+                }
+            }
+        } else {
+            foreach ($statuses as $itemStatus) {
+                $offset = 0;
+                $pages = 0;
 
-                $response = $this->client->get($shop, self::PATH_ITEM_LIST, [
-                    'offset' => $offset,
-                    'page_size' => self::PAGE_SIZE,
-                    'item_status' => $itemStatus,
-                ]);
+                while ($pages < self::MAX_PAGES_PER_STATUS) {
+                    $pages++;
 
-                $payload = $response['response'] ?? [];
-                // Respons asli Shopee memakai key "item"; terima juga "items" untuk kompatibilitas.
-                $items = is_array($payload['item'] ?? null)
-                    ? $payload['item']
-                    : (is_array($payload['items'] ?? null) ? $payload['items'] : []);
+                    $response = $this->client->get($shop, self::PATH_ITEM_LIST, [
+                        'offset' => $offset,
+                        'page_size' => self::PAGE_SIZE,
+                        'item_status' => $itemStatus,
+                    ]);
 
-                foreach ($items as $row) {
-                    $id = (string) ($row['item_id'] ?? '');
+                    $payload = $response['response'] ?? [];
+                    // Respons asli Shopee memakai key "item"; terima juga "items" untuk kompatibilitas.
+                    $items = is_array($payload['item'] ?? null)
+                        ? $payload['item']
+                        : (is_array($payload['items'] ?? null) ? $payload['items'] : []);
 
-                    if ($id !== '' && ! isset($itemStatuses[$id])) {
-                        $itemStatuses[$id] = strtoupper((string) ($row['item_status'] ?? $itemStatus));
+                    foreach ($items as $row) {
+                        $id = (string) ($row['item_id'] ?? '');
+
+                        if ($id !== '' && ! isset($itemStatuses[$id])) {
+                            $itemStatuses[$id] = strtoupper((string) ($row['item_status'] ?? $itemStatus));
+                        }
                     }
-                }
 
-                if (count($itemStatuses) >= self::MAX_ITEMS) {
-                    $truncated = true;
-                    break 2;
-                }
+                    if (count($itemStatuses) >= self::MAX_ITEMS) {
+                        $truncated = true;
+                        break 2;
+                    }
 
-                $hasNext = (bool) ($payload['has_next_page'] ?? false);
-                $next = $payload['next_offset'] ?? $payload['next'] ?? null;
+                    $hasNext = (bool) ($payload['has_next_page'] ?? false);
+                    $next = $payload['next_offset'] ?? $payload['next'] ?? null;
 
-                if (! $hasNext || $items === []) {
-                    break;
-                }
+                    if (! $hasNext || $items === []) {
+                        break;
+                    }
 
-                if (is_numeric($next) && (int) $next > $offset) {
-                    $offset = (int) $next;
-                } else {
-                    $offset += self::PAGE_SIZE;
+                    if (is_numeric($next) && (int) $next > $offset) {
+                        $offset = (int) $next;
+                    } else {
+                        $offset += self::PAGE_SIZE;
+                    }
                 }
             }
         }
 
-        $saved = 0;
-        $modelCount = 0;
-        $missing = 0;
-        $failed = 0;
-        $deleted = 0;
-
         $deletedIds = array_keys(array_filter($itemStatuses, fn (string $status) => in_array($status, ['DELETED', 'SELLER_DELETE'], true)));
         $activeIds = array_values(array_diff(array_keys($itemStatuses), $deletedIds));
+        $missing = 0;
+        $failed = 0;
+        $entries = [];
 
-        if ($deletedIds !== []) {
-            $deleted += $this->deleteShopeeProducts($shop, $deletedIds);
-        }
-
-        $ids = $activeIds;
-
-        foreach (array_chunk($ids, self::BASE_BATCH) as $chunk) {
+        foreach (array_chunk($activeIds, self::BASE_BATCH) as $chunk) {
             $response = $this->client->get($shop, self::PATH_ITEM_BASE_INFO, [
                 'item_id_list' => implode(',', $chunk),
             ]);
@@ -132,14 +143,12 @@ class ShopeeProductService
                 }
             }
 
-            $prepared = [];
-
             foreach ($chunk as $itemId) {
                 $base = $byId[$itemId] ?? null;
 
                 if (! $base) {
                     $missing++;
-                    $prepared[] = $this->preparePlaceholder($shop, (string) $itemId, $itemStatuses[$itemId] ?? 'UNKNOWN');
+                    $entries[] = $this->preparePlaceholder($shop, (string) $itemId, $itemStatuses[$itemId] ?? 'UNKNOWN');
 
                     continue;
                 }
@@ -163,29 +172,74 @@ class ShopeeProductService
                     $payloadItem['variations'] = [$this->baseVariation($payloadItem['base'], $payloadItem['product'])];
                 }
 
-                $prepared[] = $payloadItem;
+                $entries[] = $payloadItem;
             }
+        }
 
-            DB::transaction(function () use ($shop, $prepared, &$saved, &$modelCount) {
-                foreach ($prepared as $entry) {
-                    $modelCount += $this->persistProduct($shop, $entry);
+        return [
+            'entries' => $entries,
+            'item_statuses' => $itemStatuses,
+            'active_ids' => $activeIds,
+            'deleted_ids' => $deletedIds,
+            'missing' => $missing,
+            'failed' => $failed,
+            'truncated' => $truncated,
+        ];
+    }
+
+    /**
+     * Ambil detail satu produk Shopee (base info + model) untuk ditarik manual.
+     *
+     * @return array<string, mixed>
+     */
+    public function fetchRemoteItem(Shop $shop, string $itemId): array
+    {
+        $remote = $this->fetchRemote($shop, [$itemId], ['NORMAL']);
+        $entry = $remote['entries'][0] ?? null;
+
+        if (! $entry || ($entry['product']['metadata']['detail_unavailable'] ?? false)) {
+            throw new MarketplaceApiException('shopee', 'get_item_base_info', 'Detail produk #'.$itemId.' tidak ditemukan di Shopee.', 'item_not_found');
+        }
+
+        return $entry;
+    }
+
+    /**
+     * @return array{found:int, saved:int, models:int, missing:int, failed:int, deleted:int, truncated:bool}
+     */
+    public function syncProducts(Shop $shop): array
+    {
+        $remote = $this->fetchRemote($shop);
+        $saved = 0;
+        $modelCount = 0;
+        $deleted = 0;
+
+        if ($remote['deleted_ids'] !== []) {
+            $deleted += $this->deleteShopeeProducts($shop, $remote['deleted_ids']);
+        }
+
+        foreach (array_chunk($remote['entries'], self::BASE_BATCH) as $chunk) {
+            DB::transaction(function () use ($shop, $chunk, &$saved, &$modelCount) {
+                foreach ($chunk as $entry) {
+                    $result = $this->persistEntryData($shop, $entry);
+                    $modelCount += $result['variations'];
                     $saved++;
                 }
             });
         }
 
-        if (! $truncated) {
-            $deleted += $this->reconcileDeletedProducts($shop, $activeIds);
+        if (! $remote['truncated']) {
+            $deleted += $this->reconcileDeletedProducts($shop, $remote['active_ids']);
         }
 
         return [
-            'found' => count($itemStatuses),
+            'found' => count($remote['item_statuses']),
             'saved' => $saved,
             'models' => $modelCount,
-            'missing' => $missing,
-            'failed' => $failed,
+            'missing' => $remote['missing'],
+            'failed' => $remote['failed'],
             'deleted' => $deleted,
-            'truncated' => $truncated,
+            'truncated' => $remote['truncated'],
         ];
     }
 
@@ -452,13 +506,25 @@ class ShopeeProductService
     }
 
     /**
-     * @param  array{base: array<string, mixed>, product: array<string, mixed>, variations?: list<array<string, mixed>>}  $entry
-     * @return int jumlah varian/model yang disimpan
+     * Simpan satu entry katalog Shopee (hasil fetchRemote / cache impor)
+     * menjadi listing Product beserta variasinya.
+     *
+     * @param  array<string, mixed>  $entry
      */
-    private function persistProduct(Shop $shop, array $entry): int
+    public function persistEntry(Shop $shop, array $entry, bool $detectConflicts = true, ?int $masterId = null): Product
+    {
+        return $this->persistEntryData($shop, $entry, $detectConflicts, $masterId)['product'];
+    }
+
+    /**
+     * @param  array{base?: array<string, mixed>, product: array<string, mixed>, variations?: list<array<string, mixed>>}  $entry
+     * @return array{product: Product, variations: int}
+     */
+    private function persistEntryData(Shop $shop, array $entry, bool $detectConflicts = true, ?int $masterId = null): array
     {
         $variations = $entry['variations'] ?? [];
         $productValues = $entry['product'];
+        unset($productValues['master_product_id']);
 
         // Stok utama adalah sumber kebenaran: jangan menimpa stok varian
         // yang sudah ada saat menarik data produk dari Shopee.
@@ -467,10 +533,16 @@ class ShopeeProductService
             ->where('external_item_id', $productValues['external_item_id'])
             ->first();
 
+        $existingStocks = [];
+        $existingVariations = collect();
+
         if ($existingProduct) {
-            $existingStocks = ProductVariation::query()
+            $existingVariations = ProductVariation::query()
                 ->where('product_id', $existingProduct->id)
-                ->pluck('stock_available', 'external_model_id')
+                ->get()
+                ->keyBy('external_model_id');
+            $existingStocks = $existingVariations
+                ->map(fn (ProductVariation $variation) => (int) $variation->stock_available)
                 ->all();
 
             foreach ($variations as &$variation) {
@@ -493,6 +565,42 @@ class ShopeeProductService
         // Harga produk: harga varian terendah bila ada model, selain itu harga dasar.
         if ($realVariations !== []) {
             $productValues['price'] = min(array_map(fn ($variation) => (float) $variation['price'], $realVariations));
+        }
+
+        $conflictFields = [];
+
+        if ($existingProduct && $detectConflicts) {
+            $conflictFields = array_keys($this->conflicts->detect($existingProduct, [
+                'name' => $productValues['name'] ?? null,
+                'description' => $productValues['description'] ?? null,
+                'price' => $productValues['price'] ?? 0,
+                'sku' => $productValues['sku'] ?? null,
+            ]));
+
+            foreach ($conflictFields as $field) {
+                $productValues[$field] = $existingProduct->{$field};
+            }
+
+            if (in_array('price', $conflictFields, true)) {
+                foreach ($variations as &$variation) {
+                    $existing = $existingVariations->get((string) $variation['external_model_id']);
+                    if ($existing) {
+                        $variation['price'] = $existing->price;
+                        $variation['original_price'] = $existing->original_price;
+                    }
+                }
+                unset($variation);
+            }
+        }
+
+        $productValues['master_product_id'] = $existingProduct?->master_product_id ?: $masterId;
+        $productValues['sync_status'] = $conflictFields !== [] ? Product::SYNC_PENDING : Product::SYNC_SYNCED;
+        $productValues['sync_error'] = null;
+        $productValues['last_sync_direction'] = CatalogSyncLog::DIRECTION_IMPORT;
+        $productValues['last_sync_fields'] = ['name', 'description', 'price', 'sku', 'variations', 'status', 'images', 'category'];
+
+        if (! $existingProduct) {
+            $productValues['pending_fields'] = null;
         }
 
         $product = Product::query()->updateOrCreate(
@@ -541,7 +649,13 @@ class ShopeeProductService
             'po_days' => $poVariations->isNotEmpty() ? (int) $poVariations->max('po_days') : null,
         ])->saveQuietly();
 
-        return count($variations);
+        if ($masterId === null) {
+            MasterProduct::syncFromListing($product->refresh());
+        } elseif (! $product->master_product_id) {
+            MasterProduct::ensureForProduct($product);
+        }
+
+        return ['product' => $product->refresh(), 'variations' => count($variations)];
     }
 
     /**

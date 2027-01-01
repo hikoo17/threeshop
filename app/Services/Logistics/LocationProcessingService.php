@@ -82,7 +82,11 @@ class LocationProcessingService
             $lng = (float) $lng;
 
             if ($lat >= -90 && $lat <= 90 && $lng >= -180 && $lng <= 180 && ! ($lat === 0.0 && $lng === 0.0)) {
-                return ['latitude' => $lat, 'longitude' => $lng, 'source' => 'api'];
+                $source = is_string($raw['coordinate_source'] ?? null) && $raw['coordinate_source'] !== ''
+                    ? $raw['coordinate_source']
+                    : 'api';
+
+                return ['latitude' => $lat, 'longitude' => $lng, 'source' => $source];
             }
         }
 

@@ -339,6 +339,14 @@ class ShopeeOrderService
             'synced_at' => now(),
         ];
 
+        if (array_key_exists('actual_shipping_fee', $data)) {
+            $values['actual_shipping_fee'] = $this->money($data['actual_shipping_fee']);
+        }
+
+        if (array_key_exists('actual_shipping_fee_confirmed', $data)) {
+            $values['actual_shipping_fee_confirmed'] = (bool) $data['actual_shipping_fee_confirmed'];
+        }
+
         // Jangan menimpa informasi tracking yang sudah diambil dari Logistics API
         // dengan null ketika detail order tidak memuatnya.
         $packageTracking = $this->stringOrNull($firstPackage['tracking_number'] ?? null);

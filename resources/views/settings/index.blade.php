@@ -203,7 +203,7 @@
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-3">
                                 <span class="flex h-10 w-20 items-center justify-center rounded-xl border border-ink-200 bg-white px-2 py-1.5 shadow-xs">
-                                    <img src="{{ $integration['code'] === 'shopee' ? asset('images/shopee-logo.svg') : asset('images/tiktok-logo.svg') }}" alt="{{ $integration['label'] }}" class="max-h-6 w-auto max-w-[64px] object-contain">
+                                    <x-marketplace-logo :code="$integration['code']" :label="$integration['label']" variant="full" class="max-h-6 w-auto max-w-[64px]" />
                                 </span>
                                 <div>
                                     <h3 class="text-sm font-bold text-ink-900">{{ $integration['label'] }}</h3>

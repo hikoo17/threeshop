@@ -41,6 +41,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | RajaOngkir — pelacakan resi on-demand (hemat kuota: cache + batas harian)
+    |--------------------------------------------------------------------------
+    */
+    'rajaongkir' => [
+        'enabled' => filter_var(env('RAJAONGKIR_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'key' => (string) env('RAJAONGKIR_API_KEY', ''),
+        'base_url' => rtrim((string) env('RAJAONGKIR_BASE_URL', 'https://rajaongkir.komerce.id/api/v1'), '/'),
+        'timeout' => (int) env('RAJAONGKIR_TIMEOUT', 15),
+        'cache_ttl' => (int) env('RAJAONGKIR_CACHE_TTL', 1800),
+        'delivered_cache_ttl' => (int) env('RAJAONGKIR_DELIVERED_CACHE_TTL', 21600),
+        'error_cache_ttl' => (int) env('RAJAONGKIR_ERROR_CACHE_TTL', 300),
+        'daily_limit' => (int) env('RAJAONGKIR_DAILY_LIMIT', 150),
+        'min_interval_ms' => (int) env('RAJAONGKIR_MIN_INTERVAL_MS', 1000),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | MapLibre map configuration
     |--------------------------------------------------------------------------
     */

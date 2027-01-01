@@ -491,15 +491,6 @@ class TikTokShopService implements MarketplaceDriver
     private function friendlyError(string $errorCode, string $rawMessage): string
     {
         $normalized = strtolower($errorCode.' '.$rawMessage);
-
-        $prefix = match (true) {
-            str_contains($normalized, 'rate') || str_contains($normalized, 'limit') || str_contains($normalized, 'frequency') => 'Batas permintaan TikTok Shop tercapai',
-            str_contains($normalized, 'token') || str_contains($normalized, 'sign') || str_contains($normalized, 'auth') || str_contains($normalized, 'permission') || str_contains($normalized, 'secret') => 'Autentikasi TikTok Shop gagal',
-            str_contains($normalized, 'param') || str_contains($normalized, 'invalid') || str_contains($normalized, 'missing') => 'Permintaan ditolak TikTok Shop',
-            str_contains($normalized, 'server') || str_contains($normalized, 'system') || str_contains($normalized, 'internal') || str_contains($normalized, 'network') => 'TikTok Shop sedang mengalami gangguan',
-            default => 'TikTok Shop mengembalikan kesalahan',
-        };
-
         $detail = trim(preg_replace('/\s+/', ' ', strip_tags($rawMessage)) ?? '');
         $secret = $this->appSecret();
 
@@ -509,9 +500,25 @@ class TikTokShopService implements MarketplaceDriver
 
         $detail = mb_substr($detail, 0, 140);
 
-        return $prefix.' ('.$errorCode.')'.($detail !== '' ? ': '.$detail : '.');
-    }
+        $message = match (true) {
+            str_contains($normalized, 'rate') || str_contains($normalized, 'limit') || str_contains($normalized, 'frequency') => 'Terlalu banyak permintaan ke TikTok Shop. Tunggu beberapa saat, lalu coba lagi.',
+            str_contains($normalized, 'token') || str_contains($normalized, 'sign') || str_contains($normalized, 'auth') || str_contains($normalized, 'permission') || str_contains($normalized, 'secret') => 'Sesi toko TikTok Shop tidak valid atau sudah berakhir. Hubungkan ulang toko TikTok Shop, lalu coba lagi.',
+            str_contains($normalized, 'not found') || str_contains($normalized, 'not_found') || str_contains($normalized, 'not exist') => 'Data produk atau variasi tidak ditemukan di TikTok Shop. Tarik ulang data produk, lalu coba lagi.',
+            str_contains($normalized, 'image') => 'Gambar produk ditolak TikTok Shop. Periksa format dan ukuran gambar, lalu coba lagi.',
+            str_contains($normalized, 'stock') || str_contains($normalized, 'inventory') => 'Stok produk ditolak TikTok Shop. Periksa jumlah stok variasi, lalu coba lagi.',
+            str_contains($normalized, 'category') => 'Kategori produk ditolak TikTok Shop. Periksa kategori produk, lalu coba lagi.',
+            str_contains($normalized, 'price') => 'Harga produk ditolak TikTok Shop. Periksa harga dan harga promo, lalu coba lagi.',
+            str_contains($normalized, 'param') || str_contains($normalized, 'invalid') || str_contains($normalized, 'missing') => 'Data produk belum sesuai ketentuan TikTok Shop. Periksa nama, deskripsi, dan isian produk, lalu coba lagi.',
+            str_contains($normalized, 'server') || str_contains($normalized, 'system') || str_contains($normalized, 'internal') || str_contains($normalized, 'network') => 'TikTok Shop sedang mengalami gangguan. Coba lagi beberapa saat lagi.',
+            default => 'TikTok Shop menolak permintaan. Periksa data produk, lalu coba lagi.',
+        };
 
+        if ($detail !== '' && ! str_contains(strtolower($message), strtolower($detail))) {
+            $message .= ' Detail: '.$detail;
+        }
+
+        return $message;
+    }
     private function stringOrNull(mixed $value): ?string
     {
         if ($value === null || $value === '' || is_array($value) || is_object($value)) {

@@ -5,9 +5,14 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreProductRequest;
 use App\Http\Requests\UpdateProductPoRequest;
 use App\Http\Requests\UpdateProductRequest;
+use App\Jobs\SyncCatalogProductJob;
+use App\Models\CatalogSyncLog;
 use App\Models\Product;
 use App\Models\ProductChannel;
+use App\Models\ProductVariation;
 use App\Models\Shop;
+use App\Services\Product\CatalogImportService;
+use App\Services\Product\CatalogSyncService;
 use App\Services\Product\ProductCatalogService;
 use App\Services\Shopee\ShopeeProductPublisher;
 use App\Support\StoreContext;
@@ -15,13 +20,19 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProductController extends Controller
 {
     public function __construct(
         private readonly StoreContext $context,
         private readonly ProductCatalogService $catalog,
+        private readonly CatalogSyncService $sync,
+        private readonly CatalogImportService $import,
     ) {}
 
     public function index(Request $request): View
@@ -34,30 +45,119 @@ class ProductController extends Controller
             'q' => trim((string) $request->query('q', '')),
             'status' => (string) $request->query('status', ''),
             'sort' => (string) $request->query('sort', 'name_asc'),
+            'category' => trim((string) $request->query('category', '')),
+            'sync' => (string) $request->query('sync', ''),
+            'connection' => (string) $request->query('connection', ''),
+            'price_min' => trim((string) $request->query('price_min', '')),
+            'price_max' => trim((string) $request->query('price_max', '')),
         ];
 
         if (! in_array($filters['status'], ['active', 'inactive'], true)) {
             $filters['status'] = '';
         }
 
-        if (! in_array($filters['sort'], ['name_asc', 'updated_desc', 'newest', 'stock_asc', 'price_desc'], true)) {
+        if (! in_array($filters['sort'], ['name_asc', 'updated_desc', 'newest', 'stock_asc', 'price_desc', 'price_asc'], true)) {
             $filters['sort'] = 'name_asc';
+        }
+
+        if (! in_array($filters['sync'], [Product::SYNC_SYNCED, Product::SYNC_PENDING, Product::SYNC_FAILED, Product::SYNC_NOT_CONNECTED, 'unsynced'], true)) {
+            $filters['sync'] = '';
+        }
+
+        if (! in_array($filters['connection'], ['connected', 'unconnected'], true)) {
+            $filters['connection'] = '';
+        }
+
+        foreach (['price_min', 'price_max'] as $priceKey) {
+            if ($filters[$priceKey] !== '' && ! is_numeric($filters[$priceKey])) {
+                $filters[$priceKey] = '';
+            }
         }
 
         $base = Product::query()
             ->ownedBy($user->id)
             ->when($shopIds === [], fn (Builder $q) => $q->whereRaw('1 = 0'), fn (Builder $q) => $q->whereIn('shop_id', $shopIds));
 
+        $pendingCount = (clone $base)->where('sync_status', Product::SYNC_PENDING)->count();
+        $failedCount = (clone $base)->where('sync_status', Product::SYNC_FAILED)->count();
+
+        $scopedShopIds = $shopIds !== [] ? $shopIds : [-1];
+        $connectedListings = (clone $base)->where('sync_status', '!=', Product::SYNC_NOT_CONNECTED)->count();
+        $extraChannelListings = DB::table('product_channels')
+            ->join('products', 'products.id', '=', 'product_channels.product_id')
+            ->whereIn('products.shop_id', $scopedShopIds)
+            ->where('product_channels.status', ProductChannel::STATUS_ACTIVE)
+            ->whereColumn('product_channels.shop_id', '!=', 'products.shop_id')
+            ->count();
+
         $counts = [
             'total' => (clone $base)->count(),
             'active' => (clone $base)->where('status', Product::STATUS_ACTIVE)->count(),
             'inactive' => (clone $base)->where('status', Product::STATUS_INACTIVE)->count(),
+            'pending' => $pendingCount,
+            'failed' => $failedCount,
+            'needs_sync' => $pendingCount + $failedCount,
+            'needs_attention' => $pendingCount + $failedCount,
+            'not_connected' => (clone $base)->where('sync_status', Product::SYNC_NOT_CONNECTED)->count(),
+            'listings' => $connectedListings + $extraChannelListings,
+            'variations' => ProductVariation::query()->whereIn('product_id', (clone $base)->select('id'))->count(),
             'stock' => (int) (clone $base)->sum('stock_available'),
             'stock_po' => (int) (clone $base)->sum('stock_po'),
         ];
 
+        $shopsByCode = Shop::query()
+            ->ownedBy($user->id)
+            ->whereIn('id', $scopedShopIds)
+            ->where('is_mock', false)
+            ->with('marketplace:id,code,name')
+            ->get()
+            ->groupBy(fn (Shop $shop) => (string) ($shop->marketplace?->code ?? ''));
+
+        $connectedByCode = DB::table('products')
+            ->join('marketplaces', 'marketplaces.id', '=', 'products.marketplace_id')
+            ->where('products.user_id', $user->id)
+            ->whereIn('products.shop_id', $scopedShopIds)
+            ->where('products.sync_status', '!=', Product::SYNC_NOT_CONNECTED)
+            ->groupBy('marketplaces.code')
+            ->selectRaw('marketplaces.code as code, count(*) as total')
+            ->pluck('total', 'code');
+
+        $channelsByCode = DB::table('product_channels')
+            ->join('products', 'products.id', '=', 'product_channels.product_id')
+            ->join('marketplaces', 'marketplaces.id', '=', 'product_channels.marketplace_id')
+            ->whereIn('products.shop_id', $scopedShopIds)
+            ->where('product_channels.status', ProductChannel::STATUS_ACTIVE)
+            ->whereColumn('product_channels.shop_id', '!=', 'products.shop_id')
+            ->groupBy('marketplaces.code')
+            ->selectRaw('marketplaces.code as code, count(*) as total')
+            ->pluck('total', 'code');
+
+        $marketplaceSummary = [];
+
+        foreach (['shopee' => 'Shopee', 'tiktok' => 'TikTok Shop', 'lazada' => 'Lazada'] as $code => $label) {
+            $shopCount = (int) ($shopsByCode->get($code)?->count() ?? 0);
+            $listingCount = (int) ($connectedByCode[$code] ?? 0) + (int) ($channelsByCode[$code] ?? 0);
+            $integrated = in_array($code, ['shopee', 'tiktok'], true);
+
+            $marketplaceSummary[] = [
+                'code' => $code,
+                'label' => $label,
+                'shops' => $shopCount,
+                'listings' => $listingCount,
+                'integrated' => $integrated,
+                'connected' => $integrated && ($shopCount > 0 || $listingCount > 0),
+            ];
+        }
+
         $query = (clone $base)
-            ->with(['shop:id,name,external_shop_id,marketplace_id,is_mock,region,currency', 'shop.marketplace:id,code,name', 'variations:id,product_id,external_model_id,name,sku,stock_available,stock_po,price']);
+            ->with([
+                'shop:id,name,external_shop_id,marketplace_id,is_mock,region,currency',
+                'shop.marketplace:id,code,name',
+                'masterProduct' => fn ($q) => $q->withCount('products'),
+                'channels:id,product_id,shop_id,marketplace_id,channel_code,status,external_item_id',
+                'channels.shop:id,name',
+                'variations:id,product_id,external_model_id,name,sku,stock_available,stock_po,price,status,image_url',
+            ]);
 
         if ($filters['q'] !== '') {
             $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $filters['q']).'%';
@@ -65,6 +165,7 @@ class ProductController extends Controller
                 $q->where('name', 'like', $term)
                     ->orWhere('sku', 'like', $term)
                     ->orWhere('external_item_id', 'like', $term)
+                    ->orWhereHas('masterProduct', fn (Builder $m) => $m->where('internal_code', 'like', $term)->orWhere('sku', 'like', $term)->orWhere('name', 'like', $term))
                     ->orWhereHas('variations', fn (Builder $v) => $v->where('sku', 'like', $term)->orWhere('name', 'like', $term));
             });
         }
@@ -73,15 +174,85 @@ class ProductController extends Controller
             $query->where('status', $filters['status']);
         }
 
+        if ($filters['category'] !== '') {
+            $query->where('category_id', $filters['category']);
+        }
+
+        if ($filters['sync'] === 'unsynced') {
+            $query->where('sync_status', Product::SYNC_SYNCED)
+                ->whereNull('synced_at')
+                ->where('external_item_id', 'not like', 'LOCAL-%');
+        } elseif ($filters['sync'] !== '') {
+            $query->where('sync_status', $filters['sync']);
+        }
+
+        if ($filters['connection'] === 'connected') {
+            $query->where('sync_status', '!=', Product::SYNC_NOT_CONNECTED);
+        } elseif ($filters['connection'] === 'unconnected') {
+            $query->where('sync_status', Product::SYNC_NOT_CONNECTED);
+        }
+
+        if ($filters['price_min'] !== '') {
+            $query->where('price', '>=', (float) $filters['price_min']);
+        }
+
+        if ($filters['price_max'] !== '') {
+            $query->where('price', '<=', (float) $filters['price_max']);
+        }
+
         match ($filters['sort']) {
             'updated_desc' => $query->orderByDesc('item_updated_at')->orderBy('name'),
             'newest' => $query->orderByDesc('item_created_at')->orderBy('name'),
             'stock_asc' => $query->orderBy('stock_available')->orderBy('name'),
             'price_desc' => $query->orderByDesc('price')->orderBy('name'),
+            'price_asc' => $query->orderBy('price')->orderBy('name'),
             default => $query->orderBy('name'),
         };
 
         $products = $query->paginate(15)->withQueryString();
+
+        $categories = (clone $base)
+            ->whereNotNull('category_id')
+            ->where('category_id', '!=', '')
+            ->distinct()
+            ->orderBy('category_id')
+            ->pluck('category_id')
+            ->values();
+
+        $filtered = $filters['q'] !== ''
+            || $filters['status'] !== ''
+            || $filters['category'] !== ''
+            || $filters['sync'] !== ''
+            || $filters['connection'] !== ''
+            || $filters['price_min'] !== ''
+            || $filters['price_max'] !== '';
+
+        $capabilityMap = [];
+        $productMeta = [];
+
+        foreach ($products as $product) {
+            $code = (string) ($product->shop?->marketplace?->code ?? '');
+
+            if (! isset($capabilityMap[$code])) {
+                $capability = $this->sync->capabilities($code);
+                $capabilityMap[$code] = [
+                    'label' => $capability['label'],
+                    'export' => (bool) ($capability['export']['supported'] ?? false),
+                    'fields' => collect($capability['export']['fields'])
+                        ->map(fn (array $field) => (bool) ($field['supported'] ?? false))
+                        ->all(),
+                ];
+            }
+
+            $productMeta[(string) $product->id] = [
+                'name' => $product->name,
+                'marketplace' => $capabilityMap[$code]['label'] ?? 'Marketplace',
+                'code' => $code,
+                'shop' => $product->shop?->name ?? '—',
+                'connected' => $product->isConnected(),
+                'supported' => $capabilityMap[$code]['export'] ?? false,
+            ];
+        }
 
         return view('products.index', [
             'products' => $products,
@@ -91,7 +262,12 @@ class ProductController extends Controller
             'selectedShop' => $selectedShop,
             'contextShops' => $this->context->productShops($request),
             'lowStockThreshold' => app(\App\Services\Shopee\ShopeeInventoryService::class)->threshold($user->id),
-            'filtered' => $filters['q'] !== '' || $filters['status'] !== '',
+            'filtered' => $filtered,
+            'categories' => $categories,
+            'exportFields' => $this->exportFieldOptions(),
+            'marketplaceSummary' => $marketplaceSummary,
+            'capabilityMap' => $capabilityMap,
+            'productMeta' => $productMeta,
         ]);
     }
 
@@ -141,11 +317,12 @@ class ProductController extends Controller
         if ($isChannelFlow) {
             [$published, $warnings] = $this->publishSelectedChannels($product, $channelIds, true);
         } elseif ($product->isLocal() && $product->shop?->supportsCommerceSync()) {
-            try {
-                app(ShopeeProductPublisher::class)->publish($product);
+            $log = $this->sync->export($product, [], 'publish');
+
+            if ($log->status === CatalogSyncLog::STATUS_SUCCESS) {
                 $published = true;
-            } catch (\Throwable $e) {
-                $warnings[] = 'Produk tersimpan di web, tetapi gagal dikirim ke Shopee: '.$e->getMessage();
+            } else {
+                $warnings[] = 'Produk tersimpan di web, tetapi gagal dikirim ke Shopee: '.($log->error ?? $log->message);
             }
         }
 
@@ -161,24 +338,24 @@ class ProductController extends Controller
     public function publish(Request $request, int $product): RedirectResponse
     {
         $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
+        $log = $this->sync->export($productModel, [], 'publish');
 
-        try {
-            app(ShopeeProductPublisher::class)->publish($productModel);
-
+        if ($log->status === CatalogSyncLog::STATUS_SUCCESS) {
             return redirect()
                 ->route('products.show', $productModel->id)
                 ->with('success', 'Produk "'.$productModel->name.'" berhasil dikirim ke Shopee.');
-        } catch (\Throwable $e) {
-            return redirect()
-                ->route('products.show', $productModel->id)
-                ->with('error', 'Gagal mengirim produk ke Shopee: '.$e->getMessage());
         }
+
+        return redirect()
+            ->route('products.show', $productModel->id)
+            ->with('error', 'Gagal mengirim produk ke Shopee: '.($log->error ?? $log->message));
     }
+
     public function edit(Request $request, int $product): View
     {
         $productModel = $this->findOwnedProduct((int) $request->user()->id, $product);
 
-        $productModel->loadMissing('channels');
+        $productModel->loadMissing(['channels', 'masterProduct']);
 
         return view('products.form', [
             'product' => $productModel,
@@ -202,25 +379,39 @@ class ProductController extends Controller
         }
 
         $this->catalog->update($productModel, $data);
-        $productModel->refresh()->loadMissing('shop.marketplace');
-
-        $warning = null;
+        $productModel->refresh()->loadMissing(['shop.marketplace', 'masterProduct']);
+        $warnings = [];
 
         if ($isChannelFlow) {
-            [, $warnings] = $this->publishSelectedChannels($productModel, $channelIds, true);
-            $warning = $warnings !== [] ? implode(' ', $warnings) : null;
+            [, $channelWarnings] = $this->publishSelectedChannels($productModel, $channelIds, true);
+            $warnings = array_merge($warnings, $channelWarnings);
         } elseif (! $productModel->isLocal() && $productModel->shop?->supportsCommerceSync()) {
+            $pendingFields = is_array($productModel->pending_fields) ? $productModel->pending_fields : [];
+
+            if ($pendingFields !== []) {
+                $log = $this->sync->export($productModel, $pendingFields);
+
+                if ($log->status !== CatalogSyncLog::STATUS_SUCCESS) {
+                    $warnings[] = 'Perubahan tersimpan di web, tetapi gagal dikirim ke Shopee: '.($log->error ?? $log->message);
+                }
+            }
+
+            // Sinkronisasi stok otomatis tetap berjalan seperti sebelumnya saat
+            // produk diubah dari form produk.
             try {
-                app(ShopeeProductPublisher::class)->update($productModel);
+                app(ShopeeProductPublisher::class)->pushStock($productModel->refresh());
             } catch (\Throwable $e) {
-                $warning = 'Perubahan tersimpan di web, tetapi gagal dikirim ke Shopee: '.$e->getMessage();
+                $warnings[] = 'Perubahan tersimpan di web, tetapi stok gagal dikirim ke Shopee: '.$e->getMessage();
             }
         }
+
         $response = redirect()
             ->route('products.show', $productModel->id)
             ->with('success', 'Produk "'.$productModel->name.'" berhasil diperbarui.');
 
-        return $warning !== null ? $response->with('warning', $warning) : $response;
+        return $warnings !== []
+            ? $response->with('warning', implode(' ', $warnings))
+            : $response;
     }
 
     public function updatePo(UpdateProductPoRequest $request, int $product): RedirectResponse
@@ -261,11 +452,492 @@ class ProductController extends Controller
         $userId = (int) $request->user()->id;
         $productModel = $this->findOwnedProduct($userId, $product, true);
         $threshold = app(\App\Services\Shopee\ShopeeInventoryService::class)->threshold($userId);
+        $marketplaceCode = $productModel->shop?->marketplace?->code ?? $productModel->marketplace?->code;
+
+        $masterListings = collect();
+
+        if ($productModel->master_product_id) {
+            $masterListings = Product::query()
+                ->where('master_product_id', $productModel->master_product_id)
+                ->where('id', '!=', $productModel->id)
+                ->with(['shop.marketplace', 'masterProduct'])
+                ->orderBy('id')
+                ->get();
+        }
+
+        $syncLogs = $productModel->catalogSyncLogs()
+            ->with(['shop.marketplace', 'marketplace'])
+            ->latest('id')
+            ->limit(20)
+            ->get();
+
+        $openConflicts = $productModel->openConflicts()->orderBy('field')->get();
 
         return view('products.show', [
             'product' => $productModel,
             'lowStockThreshold' => $threshold,
+            'capabilities' => $this->sync->capabilities($marketplaceCode),
+            'exportFields' => $this->exportFieldOptions($marketplaceCode),
+            'supportedFields' => $this->sync->supportedFields($marketplaceCode),
+            'openConflicts' => $openConflicts,
+            'syncLogs' => $syncLogs,
+            'masterListings' => $masterListings,
+            'extraChannels' => $productModel->extraChannels(),
         ]);
+    }
+
+    public function importForm(Request $request): View
+    {
+        $userId = (int) $request->user()->id;
+        $shops = $this->formShops($userId);
+        $shopOptions = $shops->map(function (Shop $shop) {
+            $capabilities = $this->sync->capabilities($shop->marketplace?->code);
+
+            return [
+                'id' => $shop->id,
+                'name' => $shop->name,
+                'marketplace' => $shop->marketplace?->label() ?? ucfirst((string) $shop->marketplace?->code),
+                'code' => $shop->marketplace?->code,
+                'supported' => (bool) ($capabilities['import']['supported'] ?? false),
+                'note' => $capabilities['import']['note'] ?? '',
+            ];
+        });
+
+        $selectedShopId = (int) $request->query('shop', 0);
+        $preselectMasterId = (int) $request->query('master', 0);
+
+        return view('products.import', [
+            'shopOptions' => $shopOptions,
+            'selectedShopId' => $selectedShopId,
+            'preselectMasterId' => $preselectMasterId ?: null,
+        ]);
+    }
+
+    public function importPreview(Request $request): View
+    {
+        $userId = (int) $request->user()->id;
+        $validated = $request->validate([
+            'shop_id' => [
+                'required',
+                'integer',
+                Rule::exists(Shop::class, 'id')->where(fn ($query) => $query
+                    ->where('user_id', $userId)
+                    ->where('is_mock', false)
+                    ->where('status', '!=', Shop::STATUS_DISCONNECTED)),
+            ],
+        ]);
+
+        $shop = Shop::query()->with('marketplace')->findOrFail((int) $validated['shop_id']);
+
+        try {
+            $preview = $this->import->preview($userId, $shop);
+        } catch (ValidationException $e) {
+            return redirect()
+                ->route('products.import')
+                ->withInput()
+                ->with('error', collect($e->errors())->flatten()->first() ?? 'Impor produk belum didukung untuk toko ini.');
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('products.import', ['shop' => $shop->id])
+                ->with('error', 'Gagal mengambil produk dari marketplace: '.$e->getMessage());
+        }
+
+        $preselectMasterId = (int) $request->input('master_id', 0);
+
+        return view('products.import-preview', [
+            'shop' => $shop,
+            'token' => $preview['token'],
+            'entries' => $preview['entries'],
+            'note' => $preview['note'],
+            'masters' => $this->import->masterOptions($userId),
+            'preselectMasterId' => $preselectMasterId ?: null,
+        ]);
+    }
+
+    public function importStore(Request $request): RedirectResponse
+    {
+        $userId = (int) $request->user()->id;
+        $validated = $request->validate([
+            'shop_id' => [
+                'required',
+                'integer',
+                Rule::exists(Shop::class, 'id')->where(fn ($query) => $query
+                    ->where('user_id', $userId)
+                    ->where('is_mock', false)
+                    ->where('status', '!=', Shop::STATUS_DISCONNECTED)),
+            ],
+            'token' => ['required', 'string', 'max:64'],
+            'selected' => ['required', 'array', 'min:1'],
+            'selected.*' => ['string', 'max:64'],
+            'decisions' => ['nullable', 'array'],
+            'decisions.*' => ['string', 'max:64'],
+        ], [
+            'selected.required' => 'Pilih minimal satu produk untuk diimpor.',
+            'selected.min' => 'Pilih minimal satu produk untuk diimpor.',
+        ]);
+
+        $shop = Shop::query()->with('marketplace')->findOrFail((int) $validated['shop_id']);
+
+        try {
+            $result = $this->import->confirm(
+                $userId,
+                $shop,
+                (string) $validated['token'],
+                array_values((array) $validated['selected']),
+                (array) ($validated['decisions'] ?? []),
+            );
+        } catch (ValidationException $e) {
+            return redirect()
+                ->route('products.import', ['shop' => $shop->id])
+                ->with('error', collect($e->errors())->flatten()->first() ?? 'Impor gagal diproses.');
+        }
+
+        $message = 'Impor selesai: '.$result['imported'].' produk baru, '.$result['mapped'].' dipetakan ke master yang ada, '.$result['skipped'].' dilewati (sudah ada).';
+
+        if ($result['failed'] > 0) {
+            $message .= ' '.$result['failed'].' gagal: '.implode(' ', array_slice($result['errors'], 0, 3));
+        }
+
+        return redirect()
+            ->route('products.index')
+            ->with($result['failed'] > 0 ? 'warning' : 'success', $message);
+    }
+
+    public function syncIndex(Request $request): View
+    {
+        $user = $request->user();
+        $filters = [
+            'status' => (string) $request->query('status', ''),
+            'direction' => (string) $request->query('direction', ''),
+            'shop' => (string) $request->query('shop', ''),
+            'product' => (int) $request->query('product', 0),
+        ];
+
+        if (! array_key_exists($filters['status'], CatalogSyncLog::STATUS_LABELS)) {
+            $filters['status'] = '';
+        }
+
+        if (! array_key_exists($filters['direction'], CatalogSyncLog::DIRECTION_LABELS)) {
+            $filters['direction'] = '';
+        }
+
+        $shops = Shop::query()
+            ->ownedBy($user->id)
+            ->where('is_mock', false)
+            ->with('marketplace')
+            ->orderBy('name')
+            ->get();
+
+        $query = CatalogSyncLog::query()
+            ->ownedBy($user->id)
+            ->with(['product:id,name,external_item_id,master_product_id', 'product.masterProduct:id,internal_code,name', 'shop:id,name,marketplace_id', 'shop.marketplace:id,code,name', 'marketplace:id,code,name', 'masterProduct:id,internal_code,name']);
+
+        if ($filters['status'] !== '') {
+            $query->where('status', $filters['status']);
+        }
+
+        if ($filters['direction'] !== '') {
+            $query->where('direction', $filters['direction']);
+        }
+
+        if ($filters['shop'] !== '' && ctype_digit($filters['shop'])) {
+            $query->where('shop_id', (int) $filters['shop']);
+        }
+
+        if ($filters['product'] > 0) {
+            $query->where('product_id', $filters['product']);
+        }
+
+        $logs = $query->latest('id')->paginate(20)->withQueryString();
+
+        $counts = [
+            'total' => CatalogSyncLog::query()->ownedBy($user->id)->count(),
+            'failed' => CatalogSyncLog::query()->ownedBy($user->id)->where('status', CatalogSyncLog::STATUS_FAILED)->count(),
+            'pending' => CatalogSyncLog::query()->ownedBy($user->id)->where('status', CatalogSyncLog::STATUS_PENDING)->count(),
+        ];
+
+        return view('products.sync', [
+            'logs' => $logs,
+            'filters' => $filters,
+            'shops' => $shops,
+            'counts' => $counts,
+        ]);
+    }
+
+    public function bulk(Request $request): RedirectResponse|StreamedResponse
+    {
+        $userId = (int) $request->user()->id;
+        $validated = $request->validate([
+            'action' => ['required', Rule::in(['activate', 'deactivate', 'delete', 'sync', 'export', 'category'])],
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+            'fields' => ['nullable', 'array'],
+            'fields.*' => [Rule::in(CatalogSyncService::EXPORT_FIELDS)],
+            'shop_ids' => ['nullable', 'array'],
+            'shop_ids.*' => ['integer'],
+            'category_id' => ['nullable', 'string', 'max:64'],
+        ], [
+            'ids.required' => 'Pilih minimal satu produk terlebih dahulu.',
+            'ids.min' => 'Pilih minimal satu produk terlebih dahulu.',
+        ]);
+
+        $action = (string) $validated['action'];
+        $products = Product::query()
+            ->ownedBy($userId)
+            ->whereIn('id', array_map('intval', (array) $validated['ids']))
+            ->with(['shop.marketplace', 'masterProduct', 'variations', 'channels'])
+            ->get();
+
+        if ($products->isEmpty()) {
+            return redirect()->route('products.index')->with('warning', 'Produk yang dipilih tidak ditemukan.');
+        }
+
+        if ($action === 'export') {
+            return $this->exportCsv($products);
+        }
+
+        if ($action === 'delete') {
+            $deleted = 0;
+            $failed = [];
+
+            foreach ($products as $product) {
+                try {
+                    if (! $product->isLocal() && $product->shop?->supportsCommerceSync()) {
+                        app(ShopeeProductPublisher::class)->delete($product);
+                    }
+
+                    $this->catalog->delete($product);
+                    $deleted++;
+                } catch (\Throwable $e) {
+                    $failed[] = $product->name;
+                }
+            }
+
+            $redirect = redirect()
+                ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'sync', 'connection', 'price_min', 'price_max', 'page']));
+
+            if ($deleted > 0) {
+                $redirect->with('success', $deleted.' produk berhasil dihapus.');
+            }
+
+            if ($failed !== []) {
+                $redirect->with('warning', count($failed).' produk gagal dihapus: '.implode(', ', array_slice($failed, 0, 3)).(count($failed) > 3 ? ', ...' : '').'.');
+            }
+
+            return $redirect;
+        }
+
+        if (in_array($action, ['activate', 'deactivate'], true)) {
+            $status = $action === 'activate' ? Product::STATUS_ACTIVE : Product::STATUS_INACTIVE;
+            $queued = 0;
+
+            DB::transaction(function () use ($products, $status, $userId, &$queued) {
+                foreach ($products as $product) {
+                    $product->forceFill(['status' => $status, 'item_updated_at' => now()])->save();
+
+                    if ($product->master_product_id) {
+                        $product->masterProduct?->forceFill(['status' => $status])->save();
+                    }
+
+                    if ($product->isConnected() && $product->shop?->supportsCommerceSync()) {
+                        $product->markPending(['status']);
+                        SyncCatalogProductJob::dispatch($product->id, ['status'], $userId);
+                        $queued++;
+                    }
+                }
+            });
+
+            $label = $status === Product::STATUS_ACTIVE ? 'diaktifkan' : 'dinonaktifkan';
+
+            return redirect()
+                ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
+                ->with('success', $products->count().' produk '.$label.($queued > 0 ? '; status listing dikirim ke Shopee untuk '.$queued.' produk.' : '.'));
+        }
+
+        if ($action === 'category') {
+            $category = trim((string) ($validated['category_id'] ?? ''));
+
+            DB::transaction(function () use ($products, $category) {
+                foreach ($products as $product) {
+                    $product->forceFill(['category_id' => $category !== '' ? $category : null, 'item_updated_at' => now()])->save();
+
+                    if ($product->master_product_id) {
+                        $product->masterProduct?->forceFill(['category_id' => $category !== '' ? $category : null])->save();
+                    }
+                }
+            });
+
+            return redirect()
+                ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
+                ->with('success', 'Kategori untuk '.$products->count().' produk berhasil diperbarui.');
+        }
+
+        // action === sync
+        $fields = array_values(array_unique(array_map('strval', (array) ($validated['fields'] ?? []))));
+        $shopIds = array_values(array_map('intval', (array) ($validated['shop_ids'] ?? [])));
+        $ownedShopIds = Shop::query()->ownedBy($userId)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $targetShopIds = array_values(array_intersect($shopIds, $ownedShopIds));
+
+        $queued = 0;
+        $skippedLocal = 0;
+        $skippedUnsupported = 0;
+
+        foreach ($products as $product) {
+            if ($targetShopIds !== [] && ! in_array((int) $product->shop_id, $targetShopIds, true)) {
+                continue;
+            }
+
+            $code = $product->shop?->marketplace?->code;
+            $capabilities = $this->sync->capabilities($code);
+
+            if (! $product->isConnected()) {
+                $skippedLocal++;
+
+                continue;
+            }
+
+            if (! ($capabilities['export']['supported'] ?? false)) {
+                $skippedUnsupported++;
+
+                continue;
+            }
+
+            SyncCatalogProductJob::dispatch($product->id, $fields, $userId);
+            $queued++;
+        }
+
+        $message = $queued > 0
+            ? 'Sinkronisasi katalog dijadwalkan untuk '.$queued.' produk.'
+            : 'Tidak ada produk yang dapat disinkronkan.';
+        $warnings = [];
+
+        if ($skippedLocal > 0) {
+            $warnings[] = $skippedLocal.' produk lokal belum terhubung ke marketplace dan dilewati (publikasikan terlebih dahulu).';
+        }
+
+        if ($skippedUnsupported > 0) {
+            $warnings[] = $skippedUnsupported.' produk berada di marketplace yang belum mendukung update katalog.';
+        }
+
+        $response = redirect()
+            ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
+            ->with($queued > 0 ? 'success' : 'info', $message);
+
+        return $warnings !== [] ? $response->with('warning', implode(' ', $warnings)) : $response;
+    }
+
+    public function syncProduct(Request $request, int $product): RedirectResponse
+    {
+        $userId = (int) $request->user()->id;
+        $productModel = $this->findOwnedProduct($userId, $product);
+
+        $validated = $request->validate([
+            'fields' => ['nullable', 'array'],
+            'fields.*' => [Rule::in(CatalogSyncService::EXPORT_FIELDS)],
+        ]);
+
+        $fields = array_values(array_unique(array_map('strval', (array) ($validated['fields'] ?? []))));
+        $log = $this->sync->export($productModel, $fields);
+
+        $redirect = redirect()->route('products.show', ['product' => $productModel->id, 'tab' => 'sinkronisasi']);
+
+        return match ($log->status) {
+            CatalogSyncLog::STATUS_SUCCESS => $redirect->with('success', $log->message ?: 'Katalog produk berhasil disinkronkan.'),
+            CatalogSyncLog::STATUS_CANCELLED => $redirect->with('warning', $log->message ?: 'Sinkronisasi katalog tidak didukung untuk marketplace ini.'),
+            default => $redirect->with('error', 'Sinkronisasi katalog gagal: '.($log->error ?? $log->message)),
+        };
+    }
+
+    public function pullProduct(Request $request, int $product): RedirectResponse
+    {
+        $userId = (int) $request->user()->id;
+        $productModel = $this->findOwnedProduct($userId, $product);
+        $result = $this->sync->pull($productModel);
+        $log = $result['log'];
+
+        $redirect = redirect()->route('products.show', ['product' => $productModel->id, 'tab' => 'sinkronisasi']);
+
+        return match ($log->status) {
+            CatalogSyncLog::STATUS_SUCCESS => $redirect->with('success', $log->message ?: 'Data produk berhasil ditarik.'),
+            CatalogSyncLog::STATUS_PARTIAL => $redirect->with('warning', $log->message ?: 'Data ditarik dengan beberapa konflik.'),
+            CatalogSyncLog::STATUS_CANCELLED => $redirect->with('warning', $log->message ?: 'Tarik data tidak tersedia untuk listing ini.'),
+            default => $redirect->with('error', 'Gagal menarik data produk: '.($log->error ?? $log->message)),
+        };
+    }
+
+    public function resolveConflict(Request $request, int $product, int $conflict): RedirectResponse
+    {
+        $userId = (int) $request->user()->id;
+        $productModel = $this->findOwnedProduct($userId, $product);
+        $conflictModel = $productModel->catalogConflicts()->findOrFail($conflict);
+
+        $validated = $request->validate([
+            'choice' => ['required', Rule::in(['local', 'remote', 'ignore'])],
+        ]);
+
+        $result = $this->sync->resolveConflict($conflictModel, (string) $validated['choice']);
+
+        $redirect = redirect()->route('products.show', ['product' => $productModel->id, 'tab' => 'sinkronisasi']);
+
+        return $result['ok']
+            ? $redirect->with('success', $result['message'])
+            : $redirect->with('error', $result['message']);
+    }
+
+    public function disconnectChannel(Request $request, int $product, int $channel): RedirectResponse
+    {
+        $userId = (int) $request->user()->id;
+        $productModel = $this->findOwnedProduct($userId, $product);
+        $channelModel = $productModel->channels()->with(['shop', 'marketplace'])->findOrFail($channel);
+        $shopName = $channelModel->shop?->name ?? 'toko';
+        $marketplaceLabel = $channelModel->marketplace?->label() ?? ucfirst((string) $channelModel->channel_code);
+
+        CatalogSyncLog::query()->create([
+            'user_id' => $productModel->user_id,
+            'master_product_id' => $productModel->master_product_id,
+            'product_id' => $productModel->id,
+            'shop_id' => $channelModel->shop_id,
+            'marketplace_id' => $channelModel->marketplace_id,
+            'direction' => CatalogSyncLog::DIRECTION_EXPORT,
+            'action' => 'disconnect',
+            'status' => CatalogSyncLog::STATUS_SUCCESS,
+            'fields' => null,
+            'message' => 'Listing '.$marketplaceLabel.' di '.$shopName.' diputuskan dari ThreeShop. Produk di marketplace tidak dihapus.',
+            'response' => ['external_item_id' => $channelModel->external_item_id, 'shop_id' => $channelModel->shop_id],
+            'started_at' => now(),
+            'finished_at' => now(),
+        ]);
+
+        $channelModel->delete();
+
+        return redirect()
+            ->route('products.show', ['product' => $productModel->id, 'tab' => 'marketplace'])
+            ->with('success', 'Listing '.$marketplaceLabel.' di '.$shopName.' berhasil diputuskan. Produk di marketplace tidak diubah.');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function exportFieldOptions(?string $marketplaceCode = null): array
+    {
+        $options = [];
+
+        foreach (CatalogSyncService::EXPORT_FIELDS as $field) {
+            $options[$field] = CatalogSyncLog::FIELD_LABELS[$field] ?? $field;
+        }
+
+        if ($marketplaceCode === null) {
+            return $options;
+        }
+
+        $capabilities = $this->sync->capabilities($marketplaceCode);
+
+        foreach ($options as $field => $label) {
+            $supported = $capabilities['export']['fields'][$field]['supported'] ?? false;
+            $options[$field] = $label.($supported ? '' : ' (tidak didukung)');
+        }
+
+        return $options;
     }
 
     /**
@@ -326,25 +998,24 @@ class ProductController extends Controller
                 $previousStatus = $product->status;
                 $product->forceFill(['status' => Product::STATUS_ACTIVE])->save();
 
-                try {
-                    if ($product->isLocal()) {
-                        app(ShopeeProductPublisher::class)->publish($product);
-                    } else {
-                        app(ShopeeProductPublisher::class)->update($product);
-                    }
+                $log = $this->sync->export($product, [], $product->isLocal() ? 'publish' : 'update');
+                $product->refresh();
 
-                    $product->refresh();
+                if ($log->status === CatalogSyncLog::STATUS_SUCCESS) {
                     $channel->update([
                         'status' => ProductChannel::STATUS_ACTIVE,
                         'external_item_id' => $product->external_item_id,
                         'published_at' => now(),
                         'error' => null,
+                        'last_synced_at' => now(),
+                        'last_sync_direction' => CatalogSyncLog::DIRECTION_EXPORT,
+                        'last_sync_fields' => is_array($log->fields) ? $log->fields : null,
                     ]);
                     $published = true;
-                } catch (\Throwable $e) {
+                } else {
                     $product->forceFill(['status' => $previousStatus])->save();
-                    $channel->update(['status' => ProductChannel::STATUS_FAILED, 'error' => $e->getMessage()]);
-                    $warnings[] = 'Gagal mengirim ke Shopee: '.$e->getMessage();
+                    $channel->update(['status' => ProductChannel::STATUS_FAILED, 'error' => $log->error ?? $log->message]);
+                    $warnings[] = 'Gagal mengirim ke Shopee: '.($log->error ?? $log->message);
                 }
             } elseif ($code === 'tiktok') {
                 $channel->update(['status' => ProductChannel::STATUS_PENDING, 'error' => 'Publisher TikTok belum tersedia; produk disimpan sebagai draft.']);
@@ -385,10 +1056,48 @@ class ProductController extends Controller
             ->whereHas('shop', fn (Builder $q) => $q->where('user_id', $userId)->where('is_mock', false))
             ->when($withDetails, fn (Builder $q) => $q->with([
                 'shop.marketplace',
+                'marketplace',
+                'masterProduct',
                 'channels.marketplace',
                 'channels.shop',
                 'variations' => fn ($v) => $v->orderByRaw("CASE WHEN external_model_id = '0' THEN 0 ELSE 1 END")->orderBy('id'),
             ]))
             ->findOrFail($productId);
+    }
+
+    /**
+     * @param  Collection<int, Product>  $products
+     */
+    private function exportCsv(Collection $products): StreamedResponse
+    {
+        $filename = 'produk-threeshop-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($products) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Kode Internal', 'Nama Produk', 'SKU', 'Kategori', 'Harga', 'Harga Coret', 'Status', 'Status Sinkronisasi', 'Marketplace', 'Toko', 'ID Marketplace', 'Jumlah Variasi', 'Stok']);
+
+            foreach ($products as $product) {
+                $sku = $product->sku ?: $product->variations->first()?->sku;
+
+                fputcsv($out, [
+                    $product->masterProduct?->internal_code,
+                    $product->name,
+                    $sku,
+                    $product->category_id,
+                    (float) $product->price,
+                    (float) $product->original_price,
+                    $product->statusLabel(),
+                    $product->syncStateLabel(),
+                    $product->shop?->marketplace?->label(),
+                    $product->shop?->name,
+                    $product->external_item_id,
+                    $product->variations->count(),
+                    (int) $product->stock_available,
+                ]);
+            }
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }

@@ -14,9 +14,24 @@
         'accent' => 'bg-zest-100 text-forest-900 ring-zest-700/20',
     ];
     $toneClasses = $tones[$tone] ?? $tones['neutral'];
+    $dotClasses = [
+        'success' => 'bg-emerald-500',
+        'warning' => 'bg-amber-500',
+        'danger' => 'bg-red-500',
+        'info' => 'bg-sky-500',
+        'neutral' => 'bg-ink-400',
+        'mock' => 'bg-violet-500',
+        'violet' => 'bg-violet-500',
+        'orange' => 'bg-orange-500',
+        'forest' => 'bg-forest-600',
+        'accent' => 'bg-zest-700',
+    ];
 @endphp
 
 <span {{ $attributes->merge(['class' => "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset {$toneClasses}"]) }}>
+    @if ($dot)
+        <span class="h-1.5 w-1.5 shrink-0 rounded-full {{ $dotClasses[$tone] ?? $dotClasses['neutral'] }}" aria-hidden="true"></span>
+    @endif
     @if ($icon)
         <i data-lucide="{{ $icon }}" class="h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>
     @endif

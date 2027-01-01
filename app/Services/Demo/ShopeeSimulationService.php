@@ -8,6 +8,7 @@ use App\Models\OrderTrackingEvent;
 use App\Models\Product;
 use App\Models\ProductVariation;
 use App\Models\Shop;
+use App\Services\Logistics\TrackingEventProcessor;
 use App\Services\Marketplace\MarketplaceApiException;
 use App\Services\Shopee\ShopeeApiClient;
 use App\Services\Shopee\ShopSyncService;
@@ -31,7 +32,8 @@ use Throwable;
  *    produk simulasi lokal yang ditandai metadata.simulated = 1.
  * 4. Pesanan + item + riwayat pengiriman disimulasikan secara lokal untuk
  *    semua status (UNPAID, READY_TO_SHIP, SHIPPED, COMPLETED, CANCELLED,
- *    TO_RETURN, dll) dan juga ditandai metadata.simulated = 1.
+ *    TO_RETURN, dll) lengkap dengan checkpoint kota asal/tujuan, lalu
+ *    diproses menjadi shipment + lokasi peta. Semua ditandai metadata.simulated = 1.
  *
  * Data bertanda simulated TIDAK pernah dibuat/diubah di Shopee dan dapat
  * dihapus kapan saja dengan `php artisan tutax:simulate --clear`.
@@ -42,7 +44,10 @@ class ShopeeSimulationService
 
     public const PATH_ADD_ITEM = '/api/v2/product/add_item';
 
-    public function __construct(private readonly ShopeeApiClient $client) {}
+    public function __construct(
+        private readonly ShopeeApiClient $client,
+        private readonly TrackingEventProcessor $trackingProcessor,
+    ) {}
 
     public static function statePath(): string
     {
@@ -358,6 +363,7 @@ class ShopeeSimulationService
 
         $createdOrders = 0;
         $createdEvents = 0;
+        $createdShipments = 0;
         $shippedIndex = 0;
 
         DB::transaction(function () use (
@@ -373,10 +379,18 @@ class ShopeeSimulationService
             $limit,
             &$createdOrders,
             &$createdEvents,
+            &$createdShipments,
             &$shippedIndex
         ) {
+            $origin = ['city' => 'Jakarta Selatan', 'latitude' => -6.2615, 'longitude' => 106.8106];
+
             foreach ($statuses as $status) {
                 $buyer = $buyers[array_rand($buyers)];
+                $destination = [
+                    'city' => $buyer['city'],
+                    'latitude' => $buyer['latitude'],
+                    'longitude' => $buyer['longitude'],
+                ];
                 $created = $this->randomCreatedAt($status, $days, $now);
 
                 $cancelledUnpaid = $status === 'CANCELLED' && random_int(1, 100) <= 40;
@@ -403,7 +417,7 @@ class ShopeeSimulationService
                     $packageNumber = 'PK'.random_int(100000000000, 999999999999);
 
                     $cursor = $payTime->copy();
-                    $addEvent = function (string $eventStatus, string $description, CarbonInterface $time) use (&$events, &$cursor, &$updatedAt, $limit) {
+                    $addEvent = function (string $eventStatus, string $description, CarbonInterface $time, array $place) use (&$events, &$cursor, &$updatedAt, $limit) {
                         $time = CarbonImmutable::instance($time);
 
                         if ($time->gt($limit)) {
@@ -422,6 +436,10 @@ class ShopeeSimulationService
                                 'simulated' => 1,
                                 'logistics_status' => $eventStatus,
                                 'description' => $description,
+                                'location' => $place['city'],
+                                'latitude' => $place['latitude'],
+                                'longitude' => $place['longitude'],
+                                'coordinate_source' => 'simulated',
                                 'update_time' => $time->getTimestamp(),
                             ],
                         ];
@@ -430,17 +448,17 @@ class ShopeeSimulationService
                         $updatedAt = $time->toMutable();
                     };
 
-                    $addEvent('LOGISTICS_REQUEST_CREATED', 'Pesanan diteruskan ke kurir. Nomor resi dibuat.', $payTime->copy()->addMinutes(random_int(5, 15)));
-                    $addEvent('LOGISTICS_PICKUP_ARRANGE', 'Kurir dijadwalkan menjemput paket.', $payTime->copy()->addMinutes(random_int(40, 90)));
+                    $addEvent('LOGISTICS_REQUEST_CREATED', 'Pesanan diteruskan ke kurir. Nomor resi dibuat.', $payTime->copy()->addMinutes(random_int(5, 15)), $origin);
+                    $addEvent('LOGISTICS_PICKUP_ARRANGE', 'Kurir dijadwalkan menjemput paket.', $payTime->copy()->addMinutes(random_int(40, 90)), $origin);
 
                     $pickupTime = $payTime->copy()->addHours(random_int(6, 20));
 
                     if ($status === 'RETRY_SHIP') {
-                        $addEvent('LOGISTICS_PICKUP_FAILED', 'Kurir gagal menjemput paket. Penjemputan ulang akan dijadwalkan.', $pickupTime);
+                        $addEvent('LOGISTICS_PICKUP_FAILED', 'Kurir gagal menjemput paket. Penjemputan ulang akan dijadwalkan.', $pickupTime, $origin);
                     } elseif (in_array($status, ['READY_TO_SHIP', 'PROCESSED'], true)) {
                         // Masih menunggu penjemputan kurir.
                     } else {
-                        $addEvent('LOGISTICS_PICKUP_DONE', 'Paket telah diambil kurir.', $pickupTime);
+                        $addEvent('LOGISTICS_PICKUP_DONE', 'Paket telah diambil kurir.', $pickupTime, $origin);
                         $pickupDoneTime = $this->notAfter($pickupTime, $limit);
 
                         $transitTime = $pickupTime->copy()->addHours(random_int(3, 8));
@@ -448,23 +466,23 @@ class ShopeeSimulationService
                         $inTransit = $status !== 'SHIPPED' || ($shippedIndex++ % 2 === 0);
 
                         if ($inTransit) {
-                            $addEvent('LOGISTICS_IN_TRANSIT', 'Paket dalam perjalanan ke alamat tujuan.', $transitTime);
+                            $addEvent('LOGISTICS_IN_TRANSIT', 'Paket dalam perjalanan ke alamat tujuan.', $transitTime, $origin);
                         }
 
                         if (in_array($status, ['TO_CONFIRM_RECEIVE', 'COMPLETED', 'TO_RETURN'], true)) {
                             $deliveryTime = $transitTime->copy()->addHours(random_int(6, 18));
-                            $addEvent('LOGISTICS_DELIVERY_DONE', 'Paket telah diterima di alamat tujuan.', $deliveryTime);
+                            $addEvent('LOGISTICS_DELIVERY_DONE', 'Paket telah diterima di alamat tujuan.', $deliveryTime, $destination);
 
                             if ($status === 'COMPLETED') {
-                                $addEvent('LOGISTICS_DELIVERY_DONE', 'Pesanan selesai: pembeli mengonfirmasi penerimaan paket.', $deliveryTime->copy()->addHours(random_int(10, 36)));
+                                $addEvent('LOGISTICS_DELIVERY_DONE', 'Pesanan selesai: pembeli mengonfirmasi penerimaan paket.', $deliveryTime->copy()->addHours(random_int(10, 36)), $destination);
                             }
 
                             if ($status === 'TO_RETURN') {
                                 $returnTime = $deliveryTime->copy()->addHours(random_int(6, 24));
-                                $addEvent('LOGISTICS_RETURN_INITIATED', 'Pembeli mengajukan pengembalian barang/refund.', $returnTime);
+                                $addEvent('LOGISTICS_RETURN_INITIATED', 'Pembeli mengajukan pengembalian barang/refund.', $returnTime, $destination);
 
                                 if (random_int(1, 100) <= 50) {
-                                    $addEvent('LOGISTICS_RETURNING', 'Paket pengembalian sedang dikirim kembali ke penjual.', $returnTime->copy()->addHours(random_int(8, 24)));
+                                    $addEvent('LOGISTICS_RETURNING', 'Paket pengembalian sedang dikirim kembali ke penjual.', $returnTime->copy()->addHours(random_int(8, 24)), $origin);
                                 }
                             }
                         }
@@ -597,6 +615,10 @@ class ShopeeSimulationService
                     ]);
                 }
 
+                if ($this->trackingProcessor->syncOrder($order->load(['shop.marketplace', 'trackingEvents'])) !== null) {
+                    $createdShipments++;
+                }
+
                 $createdOrders++;
                 $createdEvents += count($events);
             }
@@ -605,7 +627,7 @@ class ShopeeSimulationService
         $summary = array_count_values($statuses);
         ksort($summary);
 
-        return ['orders' => $createdOrders, 'events' => $createdEvents, 'statuses' => $summary];
+        return ['orders' => $createdOrders, 'events' => $createdEvents, 'shipments' => $createdShipments, 'statuses' => $summary];
     }
 
     /**
@@ -749,18 +771,18 @@ class ShopeeSimulationService
         $firstNames = ['Budi', 'Siti', 'Agus', 'Dewi', 'Rizky', 'Putri', 'Andi', 'Nadia', 'Fajar', 'Intan', 'Bayu', 'Sari', 'Dimas', 'Ayu', 'Hendra', 'Laras'];
         $lastNames = ['Santoso', 'Wijaya', 'Pratama', 'Lestari', 'Nugroho', 'Saputra', 'Hidayat', 'Permata', 'Kurniawan', 'Maharani'];
         $cities = [
-            ['city' => 'Jakarta Selatan', 'province' => 'DKI Jakarta', 'zipcode' => '12190', 'district' => 'Kebayoran Baru'],
-            ['city' => 'Bandung', 'province' => 'Jawa Barat', 'zipcode' => '40115', 'district' => 'Sumur Bandung'],
-            ['city' => 'Surabaya', 'province' => 'Jawa Timur', 'zipcode' => '60271', 'district' => 'Genteng'],
-            ['city' => 'Semarang', 'province' => 'Jawa Tengah', 'zipcode' => '50131', 'district' => 'Semarang Tengah'],
-            ['city' => 'Yogyakarta', 'province' => 'DI Yogyakarta', 'zipcode' => '55223', 'district' => 'Gondokusuman'],
-            ['city' => 'Medan', 'province' => 'Sumatera Utara', 'zipcode' => '20112', 'district' => 'Medan Baru'],
-            ['city' => 'Makassar', 'province' => 'Sulawesi Selatan', 'zipcode' => '90111', 'district' => 'Ujung Pandang'],
-            ['city' => 'Denpasar', 'province' => 'Bali', 'zipcode' => '80235', 'district' => 'Denpasar Barat'],
-            ['city' => 'Tangerang', 'province' => 'Banten', 'zipcode' => '15138', 'district' => 'Cibodas'],
-            ['city' => 'Bekasi', 'province' => 'Jawa Barat', 'zipcode' => '17148', 'district' => 'Bekasi Barat'],
-            ['city' => 'Palembang', 'province' => 'Sumatera Selatan', 'zipcode' => '30126', 'district' => 'Ilir Barat I'],
-            ['city' => 'Malang', 'province' => 'Jawa Timur', 'zipcode' => '65119', 'district' => 'Klojen'],
+            ['city' => 'Jakarta Selatan', 'province' => 'DKI Jakarta', 'zipcode' => '12190', 'district' => 'Kebayoran Baru', 'latitude' => -6.2615, 'longitude' => 106.8106],
+            ['city' => 'Bandung', 'province' => 'Jawa Barat', 'zipcode' => '40115', 'district' => 'Sumur Bandung', 'latitude' => -6.9175, 'longitude' => 107.6191],
+            ['city' => 'Surabaya', 'province' => 'Jawa Timur', 'zipcode' => '60271', 'district' => 'Genteng', 'latitude' => -7.2575, 'longitude' => 112.7521],
+            ['city' => 'Semarang', 'province' => 'Jawa Tengah', 'zipcode' => '50131', 'district' => 'Semarang Tengah', 'latitude' => -6.9932, 'longitude' => 110.4203],
+            ['city' => 'Yogyakarta', 'province' => 'DI Yogyakarta', 'zipcode' => '55223', 'district' => 'Gondokusuman', 'latitude' => -7.7956, 'longitude' => 110.3695],
+            ['city' => 'Medan', 'province' => 'Sumatera Utara', 'zipcode' => '20112', 'district' => 'Medan Baru', 'latitude' => 3.5952, 'longitude' => 98.6722],
+            ['city' => 'Makassar', 'province' => 'Sulawesi Selatan', 'zipcode' => '90111', 'district' => 'Ujung Pandang', 'latitude' => -5.1477, 'longitude' => 119.4327],
+            ['city' => 'Denpasar', 'province' => 'Bali', 'zipcode' => '80235', 'district' => 'Denpasar Barat', 'latitude' => -8.6705, 'longitude' => 115.2126],
+            ['city' => 'Tangerang', 'province' => 'Banten', 'zipcode' => '15138', 'district' => 'Cibodas', 'latitude' => -6.1781, 'longitude' => 106.6300],
+            ['city' => 'Bekasi', 'province' => 'Jawa Barat', 'zipcode' => '17148', 'district' => 'Bekasi Barat', 'latitude' => -6.2383, 'longitude' => 106.9756],
+            ['city' => 'Palembang', 'province' => 'Sumatera Selatan', 'zipcode' => '30126', 'district' => 'Ilir Barat I', 'latitude' => -2.9761, 'longitude' => 104.7754],
+            ['city' => 'Malang', 'province' => 'Jawa Timur', 'zipcode' => '65119', 'district' => 'Klojen', 'latitude' => -7.9666, 'longitude' => 112.6326],
         ];
         $streets = ['Jl. Merdeka', 'Jl. Sudirman', 'Jl. Diponegoro', 'Jl. Ahmad Yani', 'Jl. Gatot Subroto', 'Jl. Melati', 'Jl. Kenanga', 'Jl. Mangga', 'Jl. Cendana', 'Jl. Anggrek'];
 
@@ -782,6 +804,8 @@ class ShopeeSimulationService
                 'province' => $location['province'],
                 'zipcode' => $location['zipcode'],
                 'district' => $location['district'],
+                'latitude' => $location['latitude'],
+                'longitude' => $location['longitude'],
             ];
         }
 

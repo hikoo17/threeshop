@@ -162,6 +162,35 @@ class ShopeeSimulationTest extends TestCase
         $this->assertNull(ShopeeSimulationService::noticeForUser($user->id));
     }
 
+    public function test_simulation_generates_route_checkpoints_and_shipments_for_map(): void
+    {
+        $user = User::factory()->create();
+        $shop = $this->makeShop($user);
+        $service = app(ShopeeSimulationService::class);
+
+        $service->persistLocalProducts($shop, []);
+        $service->generateOrders($shop, 30, 8);
+
+        $trackedOrder = Order::query()
+            ->where('shop_id', $shop->id)
+            ->whereNotNull('tracking_number')
+            ->whereHas('trackingEvents')
+            ->firstOrFail();
+
+        $event = $trackedOrder->trackingEvents()->firstOrFail();
+        $this->assertNotEmpty($event->raw['location'] ?? null);
+        $this->assertIsNumeric($event->raw['latitude'] ?? null);
+        $this->assertIsNumeric($event->raw['longitude'] ?? null);
+        $this->assertSame('simulated', $event->raw['coordinate_source'] ?? null);
+
+        $this->assertDatabaseHas('shipments', ['order_id' => $trackedOrder->id]);
+        $this->assertGreaterThan(0, \App\Models\ShipmentLocation::query()->where('source', 'simulated')->count());
+
+        $map = app(\App\Services\Logistics\MapDataService::class)->mapData($user->id);
+        $this->assertGreaterThan(0, $map['meta']['mapped']);
+        $this->assertSame(0, $map['meta']['unlocated']);
+    }
+
     public function test_simulation_is_isolated_per_shop_and_ignores_catalog_keys_present_in_sandbox(): void
     {
         $user = User::factory()->create();

@@ -2,6 +2,8 @@
 
 namespace App\Services\TikTok;
 
+use App\Models\CatalogSyncLog;
+use App\Models\MasterProduct;
 use App\Models\Product;
 use App\Models\ProductVariation;
 use App\Models\Shop;
@@ -27,13 +29,36 @@ class TikTokProductService
      */
     public function syncProducts(Shop $shop): array
     {
+        $remote = $this->fetchRemote($shop);
+
+        foreach ($remote['products'] as $productData) {
+            $this->persistProduct($shop, $productData);
+        }
+
+        $shop->forceFill([
+            'products_synced_at' => now(),
+            'last_synced_at' => now(),
+            'last_sync_status' => 'success',
+            'last_sync_error' => null,
+        ])->save();
+
+        return ['saved' => count($remote['products']), 'pages' => $remote['pages']];
+    }
+
+    /**
+     * Ambil produk TikTok Shop tanpa menyimpan ke database (untuk pratinjau impor).
+     *
+     * @return array{products: list<array<string, mixed>>, pages: int}
+     */
+    public function fetchRemote(Shop $shop): array
+    {
         $shop->loadMissing('marketplace');
 
         if ($shop->marketplace?->code !== 'tiktok' || $shop->is_mock || $shop->status === Shop::STATUS_DISCONNECTED) {
             throw new MarketplaceApiException('tiktok', 'product_sync', $shop->commerceUnsupportedReason() ?? 'Toko ini tidak mendukung sinkronisasi produk TikTok Shop.', 'sync_unsupported');
         }
 
-        $saved = 0;
+        $products = [];
         $pages = 0;
         $pageToken = null;
 
@@ -48,31 +73,29 @@ class TikTokProductService
             $pages++;
 
             foreach ((array) ($data['products'] ?? []) as $productData) {
-                if (! is_array($productData) || empty($productData['id'])) {
-                    continue;
+                if (is_array($productData) && ! empty($productData['id'])) {
+                    $products[] = $productData;
                 }
-
-                $this->persistProduct($shop, $productData);
-                $saved++;
             }
 
             $pageToken = is_string($data['next_page_token'] ?? null) ? trim($data['next_page_token']) : null;
         } while ($pageToken !== null && $pageToken !== '' && $pages < 20);
 
-        $shop->forceFill([
-            'products_synced_at' => now(),
-            'last_synced_at' => now(),
-            'last_sync_status' => 'success',
-            'last_sync_error' => null,
-        ])->save();
-
-        return ['saved' => $saved, 'pages' => $pages];
+        return ['products' => $products, 'pages' => $pages];
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    private function persistProduct(Shop $shop, array $data): void
+    public function persistRaw(Shop $shop, array $data, ?int $masterId = null): Product
+    {
+        return $this->persistProduct($shop, $data, $masterId);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function persistProduct(Shop $shop, array $data, ?int $masterId = null): Product
     {
         $skus = array_values(array_filter(
             (array) ($data['skus'] ?? []),
@@ -104,7 +127,7 @@ class TikTokProductService
         $updatedAt = $this->timestamp($data['update_time'] ?? null);
         $externalId = trim((string) $data['id']);
 
-        DB::transaction(function () use ($shop, $data, $skus, $currency, $minPrice, $totalStock, $rawStatus, $isActive, $title, $firstSku, $createdAt, $updatedAt, $externalId): void {
+        $product = DB::transaction(function () use ($shop, $data, $skus, $currency, $minPrice, $totalStock, $rawStatus, $isActive, $title, $firstSku, $createdAt, $updatedAt, $externalId, $masterId): Product {
             $product = Product::query()->firstOrNew([
                 'shop_id' => $shop->id,
                 'external_item_id' => $externalId,
@@ -124,6 +147,10 @@ class TikTokProductService
                 'has_model' => count($skus) > 1,
                 'status' => $isActive ? Product::STATUS_ACTIVE : Product::STATUS_INACTIVE,
                 'raw_status' => mb_substr($rawStatus, 0, 32),
+                'sync_status' => Product::SYNC_SYNCED,
+                'sync_error' => null,
+                'last_sync_direction' => CatalogSyncLog::DIRECTION_IMPORT,
+                'last_sync_fields' => ['name', 'description', 'price', 'sku', 'variations', 'status'],
                 'variations_count' => count($skus),
                 'metadata' => array_merge($product->metadata ?? [], [
                     'source' => 'tiktok',
@@ -134,6 +161,15 @@ class TikTokProductService
                 'synced_at' => now(),
             ]);
             $product->name = mb_substr($title, 0, 255);
+
+            if (! $product->master_product_id && $masterId !== null) {
+                $product->master_product_id = $masterId;
+            }
+
+            if (! $product->exists) {
+                $product->pending_fields = null;
+            }
+
             $product->save();
 
             $existing = ProductVariation::query()
@@ -197,7 +233,17 @@ class TikTokProductService
                 ->where('product_id', $product->id)
                 ->whereNotIn('external_model_id', $keep)
                 ->delete();
+
+            return $product->refresh();
         });
+
+        if ($masterId === null) {
+            MasterProduct::syncFromListing($product);
+        } elseif (! $product->master_product_id) {
+            MasterProduct::ensureForProduct($product);
+        }
+
+        return $product->refresh();
     }
 
     /**

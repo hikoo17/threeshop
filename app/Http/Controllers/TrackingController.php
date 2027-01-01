@@ -3,14 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Services\Logistics\RajaOngkirTrackingService;
 use App\Services\Shopee\ShopeeLogisticsService;
 use App\Support\StoreContext;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class TrackingController extends Controller
 {
+    public function __construct(private readonly RajaOngkirTrackingService $rajaOngkir) {}
+
     public function index(Request $request, StoreContext $context): View
     {
         $user = $request->user();
@@ -106,12 +110,46 @@ class TrackingController extends Controller
         $events = $orderModel->trackingEvents->map(fn ($event) => [
             'event' => $event,
             'status' => ShopeeLogisticsService::normalize($event->logistics_status),
+            'source' => is_array($event->raw) ? ($event->raw['source'] ?? null) : null,
         ]);
+
+        if ($tracking['normalized'] === 'unknown' && $orderModel->trackingEvents->isNotEmpty()) {
+            $latestStatus = ShopeeLogisticsService::normalize($orderModel->trackingEvents->first()->logistics_status);
+
+            if ($latestStatus['normalized'] !== 'unknown') {
+                $tracking = $latestStatus;
+            }
+        }
+
+        $meta = is_array($orderModel->metadata) ? $orderModel->metadata : [];
+        $rajaMeta = is_array($meta['rajaongkir'] ?? null) ? $meta['rajaongkir'] : [];
 
         return view('tracking.show', [
             'order' => $orderModel,
             'tracking' => $tracking,
             'events' => $events,
+            'rajaongkir' => [
+                'configured' => $this->rajaOngkir->configured(),
+                'courier_code' => $this->rajaOngkir->courierCode($orderModel->shipping_carrier),
+                'last_synced_at' => $rajaMeta['fetched_at'] ?? null,
+                'status' => $rajaMeta['status'] ?? null,
+            ],
         ]);
+    }
+
+    public function trackWithRajaOngkir(Request $request, int $order): RedirectResponse
+    {
+        $userId = $request->user()->id;
+
+        $orderModel = Order::query()
+            ->ownedBy($userId)
+            ->whereHas('shop', fn (Builder $q) => $q->where('user_id', $userId)->where('is_mock', false))
+            ->findOrFail($order);
+
+        $result = $this->rajaOngkir->trackOrder($orderModel);
+
+        return redirect()
+            ->route('tracking.show', $orderModel->id)
+            ->with($result['ok'] ? 'success' : 'warning', $result['message']);
     }
 }

@@ -4,13 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Jobs\SyncLogisticsJob;
 use App\Models\LogisticsAlert;
+use App\Models\Shipment;
 use App\Services\Logistics\MapDataService;
+use App\Services\Logistics\RajaOngkirTrackingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class LogisticsApiController extends Controller
 {
-    public function __construct(private readonly MapDataService $mapData) {}
+    public function __construct(
+        private readonly MapDataService $mapData,
+        private readonly RajaOngkirTrackingService $rajaOngkir,
+    ) {}
 
     public function map(Request $request): JsonResponse
     {
@@ -25,6 +30,7 @@ class LogisticsApiController extends Controller
 
         return response()->json([
             'data' => $this->mapData->mapData($userId, $filters),
+            'unlocated' => $this->mapData->unlocatedList($userId, $filters),
             'summary' => $this->mapData->summary($userId),
             'last_sync_at' => $this->mapData->lastSyncAt($userId)?->toIso8601String(),
             'server_time' => now()->toIso8601String(),
@@ -40,6 +46,33 @@ class LogisticsApiController extends Controller
         }
 
         return response()->json(['data' => $detail]);
+    }
+
+    public function trackShipment(Request $request, int $shipment): JsonResponse
+    {
+        $userId = (int) $request->user()->id;
+
+        $shipmentModel = Shipment::query()
+            ->ownedBy($userId)
+            ->with('order')
+            ->find($shipment);
+
+        if (! $shipmentModel || ! $shipmentModel->order) {
+            return response()->json(['message' => 'Pengiriman tidak ditemukan.'], 404);
+        }
+
+        $result = $this->rajaOngkir->trackOrder($shipmentModel->order);
+
+        if (! $result['ok']) {
+            return response()->json(['message' => $result['message']], 422);
+        }
+
+        return response()->json([
+            'message' => $result['message'],
+            'events_added' => $result['events_added'] ?? 0,
+            'cached' => (bool) ($result['cached'] ?? false),
+            'detail' => $this->mapData->shipmentDetail($userId, $shipmentModel->id),
+        ]);
     }
 
     public function returns(Request $request): JsonResponse

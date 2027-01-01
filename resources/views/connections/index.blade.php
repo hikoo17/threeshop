@@ -41,7 +41,6 @@
                 @php
                     $code = $card['code'];
                     $isShopee = $code === 'shopee';
-                    $logo = $isShopee ? asset('images/shopee-logo.svg') : asset('images/tiktok-logo.svg');
                     $apiLabel = $isShopee ? 'Terhubung langsung ke Shopee' : 'Terhubung langsung ke TikTok Shop';
                 @endphp
 
@@ -50,7 +49,7 @@
                         <div class="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
                             <div class="flex min-w-0 items-start gap-3.5">
                                 <span class="flex h-12 w-[104px] shrink-0 items-center justify-center rounded-2xl border border-ink-200 bg-white px-2.5 py-2 shadow-xs">
-                                    <img src="{{ $logo }}" alt="{{ $card['label'] }}" class="max-h-7 w-auto max-w-[84px] object-contain">
+                                    <x-marketplace-logo :code="$code" :label="$card['label']" variant="full" class="max-h-7 w-auto max-w-[84px]" />
                                 </span>
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">

@@ -47,6 +47,8 @@ class ShopeeProductPublisher
 
     public const DEFAULT_WEIGHT = 0.3;
 
+    public const MAX_VARIATION_PRICE_RATIO = 5;
+
     /** @var list<int> */
     public const DEFAULT_LOGISTICS = [81017, 81016];
 
@@ -64,6 +66,8 @@ class ShopeeProductPublisher
         if (! $product->isLocal()) {
             return $product;
         }
+
+        $this->assertVariationPriceRatio($product->variations);
 
         $imageIds = $this->uploadImages($shop, $product);
         $variationImageIds = $this->uploadVariationImages($shop, $product->variations);
@@ -106,7 +110,10 @@ class ShopeeProductPublisher
         return $product->refresh();
     }
 
-    public function update(Product $product): Product
+    /**
+     * @param  list<string>|null  $fields  field katalog yang dikirim (null = semua field katalog)
+     */
+    public function update(Product $product, bool $pushStock = true, ?array $fields = null): Product
     {
         $product->loadMissing('shop.marketplace');
         $shop = $product->shop;
@@ -116,20 +123,30 @@ class ShopeeProductPublisher
             return $product;
         }
 
+        $catalogFields = $fields === null
+            ? null
+            : array_values(array_intersect($fields, ['name', 'description', 'price', 'sku', 'variations', 'status', 'images']));
+        $wants = fn (string $field) => $catalogFields === null || in_array($field, $catalogFields, true);
+
         $itemIdInt = (int) $itemId;
         $variations = $product->variations()->orderBy('id')->get();
+
+        if ($wants('price') || $wants('variations')) {
+            $this->assertVariationPriceRatio($variations);
+        }
+
         $isModelVariation = fn (ProductVariation $variation) => ctype_digit((string) $variation->external_model_id) && (int) $variation->external_model_id > 0;
         $models = $variations->filter($isModelVariation)->values();
 
         // Produk berubah dari single variation menjadi multi variation, atau
         // init_tier_variation sebelumnya belum berhasil: buat tier variation.
-        if ($variations->count() > 1 && $models->isEmpty()) {
+        if ($wants('variations') && $variations->count() > 1 && $models->isEmpty()) {
             $variationImageIds = $this->uploadVariationImages($shop, $variations);
             $this->client->post($shop, self::PATH_INIT_TIER_VARIATION, [], $this->tierVariationPayload($itemIdInt, $product, $variationImageIds));
             $this->assignModelIdsFromShopee($shop, $product, $itemIdInt);
             $variations = $product->variations()->orderBy('id')->get();
             $models = $variations->filter($isModelVariation)->values();
-        } elseif ($models->isNotEmpty()) {
+        } elseif ($wants('variations') && $models->isNotEmpty()) {
             $current = $this->fetchModelData($shop, $itemIdInt);
             $tierIndexByModelId = [];
             foreach ($current['models'] as $model) {
@@ -223,27 +240,36 @@ class ShopeeProductPublisher
         }
 
         $firstVariation = $variations->first();
-        $itemPayload = [
-            'item_id' => $itemIdInt,
-            'item_name' => Str::limit(trim((string) $product->name), 120, ''),
-            'description' => trim((string) ($product->description ?: $product->name)),
-            'weight' => $this->productWeight($product),
-            'item_status' => $product->status === Product::STATUS_ACTIVE ? 'NORMAL' : 'UNLIST',
-        ];
+        $itemPayload = ['item_id' => $itemIdInt];
 
-        if (($gtin = trim((string) ($product->gtin_code ?? ''))) !== '') {
+        if ($wants('name')) {
+            $itemPayload['item_name'] = Str::limit(trim((string) $product->name), 120, '');
+            $itemPayload['weight'] = $this->productWeight($product);
+        }
+
+        if ($wants('description')) {
+            $itemPayload['description'] = trim((string) ($product->description ?: $product->name));
+        }
+
+        if ($wants('status')) {
+            $itemPayload['item_status'] = $product->status === Product::STATUS_ACTIVE ? 'NORMAL' : 'UNLIST';
+        }
+
+        if ($wants('name') && ($gtin = trim((string) ($product->gtin_code ?? ''))) !== '') {
             $itemPayload['gtin_code'] = $gtin;
         }
 
-        $videoUploadId = $this->uploadProductVideo($shop, $product);
+        $videoUploadId = $wants('images') ? $this->uploadProductVideo($shop, $product) : null;
 
-        if ($videoUploadId !== null) {
-            $itemPayload['video_upload_id'] = [$videoUploadId];
-        } elseif (trim((string) ($product->video_url ?? '')) === '' && ! empty(((array) ($product->metadata ?? []))['video_upload_id'])) {
-            $itemPayload['video_upload_id'] = [];
+        if ($wants('images')) {
+            if ($videoUploadId !== null) {
+                $itemPayload['video_upload_id'] = [$videoUploadId];
+            } elseif (trim((string) ($product->video_url ?? '')) === '' && ! empty(((array) ($product->metadata ?? []))['video_upload_id'])) {
+                $itemPayload['video_upload_id'] = [];
+            }
         }
 
-        if ($models->isEmpty()) {
+        if ($models->isEmpty() && $wants('variations')) {
             $itemPayload['pre_order'] = $firstVariation
                 ? $this->preOrderPayload($firstVariation)
                 : ($product->is_po
@@ -251,9 +277,11 @@ class ShopeeProductPublisher
                     : ['is_pre_order' => false]);
         }
 
-        $this->client->post($shop, self::PATH_UPDATE_ITEM, [], $itemPayload);
+        if (count($itemPayload) > 1) {
+            $this->client->post($shop, self::PATH_UPDATE_ITEM, [], $itemPayload);
+        }
 
-        if ($videoUploadId !== null || (trim((string) ($product->video_url ?? '')) === '' && ! empty(((array) ($product->metadata ?? []))['video_upload_id']))) {
+        if ($wants('images') && ($videoUploadId !== null || (trim((string) ($product->video_url ?? '')) === '' && ! empty(((array) ($product->metadata ?? []))['video_upload_id'])))) {
             $product->forceFill(['metadata' => array_merge((array) ($product->metadata ?? []), [
                 'video_upload_id' => $videoUploadId,
                 'video_synced_url' => $product->video_url,
@@ -261,42 +289,53 @@ class ShopeeProductPublisher
         }
 
         if ($models->isEmpty()) {
-            $price = max(1, (int) round((float) $product->price));
-            $stock = max(0, (int) $product->stock_available);
+            if ($wants('price')) {
+                $price = max(1, (int) round((float) $product->price));
 
-            $this->client->post($shop, self::PATH_UPDATE_PRICE, [], [
-                'item_id' => $itemIdInt,
-                'price_list' => [['original_price' => $price]],
-            ]);
+                $this->client->post($shop, self::PATH_UPDATE_PRICE, [], [
+                    'item_id' => $itemIdInt,
+                    'price_list' => [['original_price' => $price]],
+                ]);
+            }
 
-            $this->client->post($shop, self::PATH_UPDATE_STOCK, [], [
-                'item_id' => $itemIdInt,
-                'stock_list' => [['seller_stock' => [['stock' => $stock]]]],
-            ]);
+            if ($pushStock) {
+                $stock = max(0, (int) $product->stock_available);
+
+                $this->client->post($shop, self::PATH_UPDATE_STOCK, [], [
+                    'item_id' => $itemIdInt,
+                    'stock_list' => [['seller_stock' => [['stock' => $stock]]]],
+                ]);
+            }
         } else {
-            $this->client->post($shop, self::PATH_UPDATE_MODEL, [], [
-                'item_id' => $itemIdInt,
-                'model' => $models->map(fn (ProductVariation $variation) => [
-                    'model_id' => (int) $variation->external_model_id,
-                    'pre_order' => $this->preOrderPayload($variation),
-                ])->values()->all(),
-            ]);
+            if ($wants('variations')) {
+                $this->client->post($shop, self::PATH_UPDATE_MODEL, [], [
+                    'item_id' => $itemIdInt,
+                    'model' => $models->map(fn (ProductVariation $variation) => [
+                        'model_id' => (int) $variation->external_model_id,
+                        'pre_order' => $this->preOrderPayload($variation),
+                    ])->values()->all(),
+                ]);
+            }
 
-            $this->client->post($shop, self::PATH_UPDATE_PRICE, [], [
-                'item_id' => $itemIdInt,
-                'price_list' => $models->map(fn (ProductVariation $variation) => [
-                    'model_id' => (int) $variation->external_model_id,
-                    'original_price' => max(1, (int) round((float) $variation->price)),
-                ])->values()->all(),
-            ]);
+            if ($wants('price')) {
+                $this->client->post($shop, self::PATH_UPDATE_PRICE, [], [
+                    'item_id' => $itemIdInt,
+                    'price_list' => $models->map(fn (ProductVariation $variation) => [
+                        'model_id' => (int) $variation->external_model_id,
+                        'original_price' => max(1, (int) round((float) $variation->price)),
+                    ])->values()->all(),
+                ]);
+            }
 
-            $this->client->post($shop, self::PATH_UPDATE_STOCK, [], [
-                'item_id' => $itemIdInt,
-                'stock_list' => $models->map(fn (ProductVariation $variation) => [
-                    'model_id' => (int) $variation->external_model_id,
-                    'seller_stock' => [['stock' => max(0, (int) $variation->stock_available)]],
-                ])->values()->all(),
-            ]);
+            if ($pushStock) {
+                $this->client->post($shop, self::PATH_UPDATE_STOCK, [], [
+                    'item_id' => $itemIdInt,
+                    'stock_list' => $models->map(fn (ProductVariation $variation) => [
+                        'model_id' => (int) $variation->external_model_id,
+                        'seller_stock' => [['stock' => max(0, (int) $variation->stock_available)]],
+                    ])->values()->all(),
+                ]);
+            }
         }
 
         $product->forceFill(['item_updated_at' => now()])->save();
@@ -621,6 +660,53 @@ class ShopeeProductPublisher
      * @param  list<string>  $imageIds
      * @return array<string, mixed>
      */
+    /**
+     * Shopee menolak harga variasi bila rasio termahal/termurah melebihi 5x
+     * (product.error_price_ratio). Validasi sebelum memanggil API agar tidak
+     * ada perubahan sebagian dan pesan errornya jelas.
+     *
+     * @param  iterable<ProductVariation>  $variations
+     */
+    private function assertVariationPriceRatio(iterable $variations): void
+    {
+        $priced = collect($variations)
+            ->map(fn (ProductVariation $variation) => [
+                'name' => (string) ($variation->name ?: 'Variasi '.$variation->id),
+                'price' => max(1, (int) round((float) $variation->price)),
+            ])
+            ->filter(fn (array $variation) => $variation['price'] > 0)
+            ->values();
+
+        if ($priced->count() < 2) {
+            return;
+        }
+
+        $cheapest = $priced->sortBy('price')->first();
+        $priciest = $priced->sortByDesc('price')->first();
+        $ratio = $priciest['price'] / $cheapest['price'];
+
+        if (round($ratio, 6) <= self::MAX_VARIATION_PRICE_RATIO) {
+            return;
+        }
+
+        $ratioLabel = rtrim(rtrim(number_format($ratio, 2, '.', ''), '0'), '.');
+
+        throw new MarketplaceApiException(
+            'shopee',
+            'price_ratio',
+            sprintf(
+                'Rasio harga variasi melebihi batas Shopee (maksimal %dx antara variasi termahal dan termurah, termasuk harga promo). Termurah Rp%s (%s), termahal Rp%s (%s) = %sx. Samakan rentang harga variasi atau pecah produk menjadi beberapa listing, lalu coba lagi.',
+                self::MAX_VARIATION_PRICE_RATIO,
+                number_format($cheapest['price'], 0, ',', '.'),
+                $cheapest['name'],
+                number_format($priciest['price'], 0, ',', '.'),
+                $priciest['name'],
+                $ratioLabel,
+            ),
+            'product.error_price_ratio',
+        );
+    }
+
     private function buildPayload(Product $product, array $imageIds, array $variationImageIds = []): array
     {
         $variations = $product->variations->values();

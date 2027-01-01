@@ -24,6 +24,7 @@ if (root) {
         selectedShipmentId: null,
         markers: null,
         alerts: [],
+        unlocated: [],
     };
 
     const drawer = $('#logistics-drawer');
@@ -41,7 +42,12 @@ if (root) {
     }
 
     function activateTab(target) {
-        $$('[data-tab]').forEach((t) => t.classList.toggle('bg-sky-500/20', t.dataset.tab === target));
+        $$('[data-tab]').forEach((t) => {
+            const active = t.dataset.tab === target;
+            t.classList.toggle('bg-forest-100', active);
+            t.classList.toggle('text-forest-800', active);
+            t.classList.toggle('text-ink-600', !active);
+        });
         $$('[data-tab-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.tabPanel !== target));
 
         if (target === 'returns') {
@@ -70,6 +76,37 @@ if (root) {
         .replaceAll('"', '&quot;')
         .replaceAll("'", '&#39;');
 
+    const fmtMoney = (value, currency) => {
+        if (value === null || value === undefined || value === '') {
+            return '—';
+        }
+
+        const num = Number(value);
+
+        if (Number.isNaN(num)) {
+            return '—';
+        }
+
+        try {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: currency || 'IDR',
+                maximumFractionDigits: 0,
+            }).format(num);
+        } catch {
+            return `${currency || 'IDR'} ${num.toLocaleString('id-ID')}`;
+        }
+    };
+
+    const readableStatusColor = (color) => ({
+        '#3b82f6': '#1d4ed8',
+        '#facc15': '#a16207',
+        '#22c55e': '#15803d',
+        '#ef4444': '#b91c1c',
+        '#f97316': '#c2410c',
+        '#9ca3af': '#4b5563',
+    }[String(color || '').toLowerCase()] ?? '#1548c9');
+
     /* --------------------------------------------------------------------- */
     /* MapLibre initialization                                                */
     /* --------------------------------------------------------------------- */
@@ -85,11 +122,19 @@ if (root) {
                 attribution: '&copy; OpenStreetMap contributors',
             },
         },
-        layers: [{ id: 'osm-raster', type: 'raster', source: 'osm' }],
+        layers: [
+            { id: 'osm-background', type: 'background', paint: { 'background-color': '#eef4fb' } },
+            {
+                id: 'osm-raster',
+                type: 'raster',
+                source: 'osm',
+                paint: { 'raster-saturation': -0.12, 'raster-contrast': -0.04 },
+            },
+        ],
     };
 
     const styleUrl = config.tileMode === 'maptiler' && config.maptilerKey
-        ? `https://api.maptiler.com/maps/streets-v2-dark/style.json?key=${encodeURIComponent(config.maptilerKey)}`
+        ? `https://api.maptiler.com/maps/streets-v2/style.json?key=${encodeURIComponent(config.maptilerKey)}`
         : null;
 
     const map = new maplibregl.Map({
@@ -203,9 +248,9 @@ if (root) {
             source: 'shipments',
             filter: ['has', 'point_count'],
             paint: {
-                'circle-color': '#334155',
+                'circle-color': '#1a5cf0',
                 'circle-radius': ['step', ['get', 'point_count'], 22, 10, 30, 50, 40],
-                'circle-stroke-color': '#f8fafc',
+                'circle-stroke-color': '#ffffff',
                 'circle-stroke-width': 2.5,
             },
         });
@@ -221,7 +266,7 @@ if (root) {
                 'text-font': ['Open Sans Semibold'],
             },
             paint: {
-                'text-color': '#f8fafc',
+                'text-color': '#ffffff',
             },
         });
 
@@ -257,8 +302,8 @@ if (root) {
             source: 'selection',
             paint: {
                 'circle-radius': 28,
-                'circle-color': 'rgba(56, 189, 248, 0.15)',
-                'circle-stroke-color': '#38bdf8',
+                'circle-color': 'rgba(26, 92, 240, 0.16)',
+                'circle-stroke-color': '#1a5cf0',
                 'circle-stroke-width': 2,
             },
         });
@@ -343,11 +388,11 @@ if (root) {
                     .setLngLat(feature.geometry.coordinates)
                     .setHTML(`
                         <div style="font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.35;">
-                            <div style="font-weight: 700; color:#f8fafc;">${escapeHtml(props.tracking_number || props.external_order_id || 'Shipment')}</div>
-                            <div style="color:${escapeHtml(props.color || '#94a3b8')}; font-weight: 600;">${escapeHtml(props.status_label || props.status)}</div>
-                            <div style="color:#cbd5e1;">${escapeHtml(props.carrier || 'Kurir belum diketahui')}</div>
-                            <div style="color:#e2e8f0;">${escapeHtml(props.product_name || '')}</div>
-                            <div style="color:#94a3b8;">${escapeHtml(props.location_name || 'Lokasi checkpoint')}</div>
+                            <div style="font-weight: 700; color:#1d2733;">${escapeHtml(props.tracking_number || props.external_order_id || 'Shipment')}</div>
+                            <div style="color:${escapeHtml(readableStatusColor(props.color))}; font-weight: 600;">${escapeHtml(props.status_label || props.status)}</div>
+                            <div style="color:#4a5d70;">${escapeHtml(props.carrier || 'Kurir belum diketahui')}</div>
+                            <div style="color:#2c3744;">${escapeHtml(props.product_name || '')}</div>
+                            <div style="color:#60758a;">${escapeHtml(props.location_name || 'Lokasi checkpoint')}</div>
                         </div>
                     `)
                     .addTo(map);
@@ -378,10 +423,10 @@ if (root) {
 
         const total = rows.reduce((sum, row) => sum + row.count, 0);
 
-        return `<div style="font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.5; color:#e2e8f0;">
-            <div style="font-weight:700; color:#f8fafc;">${total} paket di area ini</div>
+        return `<div style="font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.5; color:#2c3744;">
+            <div style="font-weight:700; color:#1d2733;">${total} paket di area ini</div>
             ${rows.map((row) => `<div><span style="display:inline-block; width:8px; height:8px; border-radius:9999px; background:${row.color}; margin-right:6px;"></span>${row.count} ${row.label}</div>`).join('')}
-            <div style="margin-top:4px; color:#94a3b8;">Klik untuk pisahkan / lihat daftar paket</div>
+            <div style="margin-top:4px; color:#60758a;">Klik untuk pisahkan / lihat daftar paket</div>
         </div>`;
     }
 
@@ -390,21 +435,21 @@ if (root) {
         const rows = shown.map((leaf) => {
             const props = leaf.properties || {};
 
-            return `<button type="button" data-cluster-shipment="${escapeHtml(props.id)}" style="display:flex; width:100%; align-items:center; gap:6px; padding:3px 0; background:none; border:0; text-align:left; color:#e2e8f0; cursor:pointer; font-family:ui-monospace, monospace; font-size:11px;">
-                <span style="flex:none; width:8px; height:8px; border-radius:9999px; background:${escapeHtml(props.color || '#94a3b8')};"></span>
+            return `<button type="button" data-cluster-shipment="${escapeHtml(props.id)}" style="display:flex; width:100%; align-items:center; gap:6px; padding:3px 0; background:none; border:0; text-align:left; color:#2c3744; cursor:pointer; font-family:ui-monospace, monospace; font-size:11px;">
+                <span style="flex:none; width:8px; height:8px; border-radius:9999px; background:${escapeHtml(props.color || '#9ca3af')};"></span>
                 <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(props.tracking_number || props.external_order_id || 'Shipment #' + props.id)}</span>
-                <span style="margin-left:auto; flex:none; color:#94a3b8; font-size:10px;">${escapeHtml(props.status_label || '')}</span>
+                <span style="margin-left:auto; flex:none; color:#60758a; font-size:10px;">${escapeHtml(props.status_label || '')}</span>
             </button>`;
         }).join('');
 
         const more = leaves.length > shown.length
-            ? `<div style="margin-top:2px; font-size:10px; color:#94a3b8;">+${leaves.length - shown.length} paket lainnya</div>`
+            ? `<div style="margin-top:2px; font-size:10px; color:#60758a;">+${leaves.length - shown.length} paket lainnya</div>`
             : '';
 
         popup
             .setLngLat(coordinates)
-            .setHTML(`<div style="font-family: ui-monospace, monospace; font-size: 11px; color:#e2e8f0;">
-                <div style="font-weight:700; color:#f8fafc; margin-bottom:2px;">${leaves.length} paket di lokasi yang sama</div>
+            .setHTML(`<div style="font-family: ui-monospace, monospace; font-size: 11px; color:#2c3744;">
+                <div style="font-weight:700; color:#1d2733; margin-bottom:2px;">${leaves.length} paket di lokasi yang sama</div>
                 ${rows}
                 ${more}
             </div>`)
@@ -454,10 +499,103 @@ if (root) {
 
             updateSummary(json.summary || {});
             updateMeta(json.data?.meta, json.last_sync_at);
+            state.unlocated = Array.isArray(json.unlocated) ? json.unlocated : [];
+            renderUnlocated();
             setSyncStatus('Data sinkron');
         } catch (error) {
             setSyncStatus('Gagal memuat data');
             console.error('logistics.map_load_failed', error);
+        }
+    }
+
+    function renderUnlocated() {
+        const list = $('#unlocated-list');
+        const count = $('#unlocated-count');
+
+        if (!list) {
+            return;
+        }
+
+        const items = state.unlocated || [];
+
+        if (count) {
+            count.textContent = items.length > 0 ? `${items.length} paket` : '';
+        }
+
+        if (items.length === 0) {
+            list.innerHTML = '<p class="text-[11px] text-ink-500">Semua paket berresi sudah punya koordinat atau belum ada data.</p>';
+            return;
+        }
+
+        list.innerHTML = items.map((item) => `
+            <div class="flex items-center justify-between gap-2 rounded-lg border border-ink-200 bg-white px-2.5 py-2">
+                <div class="min-w-0">
+                    <p class="truncate font-mono text-[11px] text-ink-900">${escapeHtml(item.tracking_number || item.external_order_id)}</p>
+                    <p class="truncate text-[10px] text-ink-500">${escapeHtml(item.carrier || 'Kurir —')} · ${escapeHtml(item.status_label || item.status || '—')}</p>
+                </div>
+                <button type="button" data-track-shipment="${escapeHtml(item.id)}" data-label="Lacak" class="shrink-0 rounded-md border border-forest-200 bg-forest-50 px-2 py-1 text-[10px] font-semibold text-forest-700 transition hover:bg-forest-100 disabled:opacity-50">Lacak</button>
+            </div>
+        `).join('');
+    }
+
+    async function trackShipment(shipmentId, button) {
+        if (!shipmentId || button?.dataset.busy === '1') {
+            return;
+        }
+
+        const originalLabel = button?.dataset.label || button?.textContent || 'Lacak';
+
+        if (button) {
+            button.dataset.busy = '1';
+            button.disabled = true;
+            button.textContent = 'Melacak…';
+        }
+
+        setSyncStatus('Melacak via RajaOngkir…');
+
+        try {
+            const response = await fetch(`/api/logistics/shipments/${shipmentId}/track`, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': csrf,
+                },
+            });
+
+            const json = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                setSyncStatus(json.message || 'Gagal melacak via RajaOngkir.');
+
+                if (button) {
+                    button.disabled = false;
+                    button.dataset.busy = '0';
+                    button.textContent = originalLabel;
+                }
+
+                return;
+            }
+
+            setSyncStatus(json.message || 'Pelacakan RajaOngkir selesai.');
+            await loadMapData();
+
+            if (Number(state.selectedShipmentId) === Number(shipmentId)) {
+                if (json.detail) {
+                    renderDetail(json.detail);
+                } else {
+                    await loadShipmentDetail(Number(shipmentId));
+                }
+            }
+        } catch (error) {
+            setSyncStatus('Gagal melacak via RajaOngkir.');
+            console.error('logistics.track_failed', error);
+
+            if (button) {
+                button.disabled = false;
+                button.dataset.busy = '0';
+                button.textContent = originalLabel;
+            }
         }
     }
 
@@ -522,11 +660,6 @@ if (root) {
             el.textContent = text;
         }
 
-        const mobile = $('#logistics-sync-status-mobile');
-
-        if (mobile) {
-            mobile.textContent = text;
-        }
     }
 
     /* --------------------------------------------------------------------- */
@@ -553,7 +686,7 @@ if (root) {
         const panel = $('#detail-panel');
 
         if (panel) {
-            panel.innerHTML = '<p class="text-xs opacity-70">Memuat detail pengiriman…</p>';
+            panel.innerHTML = '<p class="text-xs text-ink-500">Memuat detail pengiriman…</p>';
         }
 
         try {
@@ -569,7 +702,7 @@ if (root) {
             renderDetail(json.data);
         } catch (error) {
             if (panel) {
-                panel.innerHTML = '<p class="text-xs text-red-300">Gagal memuat detail pengiriman.</p>';
+                panel.innerHTML = '<p class="text-xs text-red-600">Gagal memuat detail pengiriman.</p>';
             }
 
             console.error('logistics.detail_load_failed', error);
@@ -585,22 +718,24 @@ if (root) {
         }
 
         const timelineHtml = (detail.timeline || []).map((item) => `
-            <li class="relative border-l border-slate-700 pl-4 pb-4">
-                <span class="absolute -left-[5px] top-1 h-2.5 w-2.5 rounded-full" style="background:${escapeHtml(item.color || '#64748b')}"></span>
-                <p class="text-[11px] font-semibold" style="color:${escapeHtml(item.color || '#cbd5e1')}">${escapeHtml(item.status_label || item.status_raw || 'Status')}</p>
-                <p class="mt-0.5 text-[11px] text-slate-300">${escapeHtml(item.description || '—')}</p>
-                <p class="mt-0.5 text-[10px] text-slate-500">
+            <li class="relative border-l border-ink-200 pl-4 pb-4">
+                <span class="absolute -left-[5px] top-1 h-2.5 w-2.5 rounded-full" style="background:${escapeHtml(item.color || '#60758a')}"></span>
+                <p class="text-[11px] font-semibold" style="color:${escapeHtml(readableStatusColor(item.color))}">${escapeHtml(item.status_label || item.status_raw || 'Status')}</p>
+                <p class="mt-0.5 text-[11px] text-ink-700">${escapeHtml(item.description || '—')}</p>
+                <p class="mt-0.5 text-[10px] text-ink-500">
                     ${escapeHtml(item.location_name || 'Lokasi tidak tersedia')} · ${escapeHtml(fmtDate(item.event_time))}
-                    ${item.location_source === 'geocoded' ? ' · <span class="text-amber-400">lokasi estimasi (geocoding)</span>' : ''}
+                    ${item.source === 'rajaongkir' ? ' · <span class="text-forest-600">RajaOngkir</span>' : ''}
+                    ${item.location_source === 'geocoded' ? ' · <span class="text-amber-600">lokasi estimasi (geocoding)</span>' : ''}
+                    ${item.location_source === 'simulated' ? ' · <span class="text-ink-400">checkpoint simulasi</span>' : ''}
                 </p>
             </li>
         `).join('');
 
         const alertsHtml = (detail.alerts || []).map((alert) => `
-            <div class="mt-2 rounded-lg border border-red-500/30 bg-red-500/10 p-2.5 text-[11px]">
-                <p class="font-semibold text-red-300">${escapeHtml(alert.priority_label)} · ${escapeHtml(alert.title || alert.type)}</p>
-                <p class="mt-0.5 text-slate-200">${escapeHtml(alert.description || '')}</p>
-                <p class="mt-0.5 text-slate-400">${escapeHtml(alert.reason || '')}</p>
+            <div class="mt-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px]">
+                <p class="font-semibold text-red-700">${escapeHtml(alert.priority_label)} · ${escapeHtml(alert.title || alert.type)}</p>
+                <p class="mt-0.5 text-ink-700">${escapeHtml(alert.description || '')}</p>
+                <p class="mt-0.5 text-ink-500">${escapeHtml(alert.reason || '')}</p>
             </div>
         `).join('');
 
@@ -610,45 +745,48 @@ if (root) {
         panel.innerHTML = `
             <div class="flex items-start justify-between gap-2">
                 <div>
-                    <p class="text-[10px] uppercase tracking-[0.2em] text-slate-500">${escapeHtml(shipment.marketplace_label || shipment.marketplace || 'Marketplace')}</p>
-                    <h3 class="break-all font-mono text-sm font-bold text-slate-100">${escapeHtml(shipment.tracking_number || shipment.external_order_id)}</h3>
+                    <p class="text-[10px] uppercase tracking-[0.2em] text-ink-500">${escapeHtml(shipment.marketplace_label || shipment.marketplace || 'Marketplace')}</p>
+                    <h3 class="break-all font-mono text-sm font-bold text-ink-900">${escapeHtml(shipment.tracking_number || shipment.external_order_id)}</h3>
                 </div>
-                <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style="background:${escapeHtml(shipment.color || '#64748b')}22; color:${escapeHtml(shipment.color || '#cbd5e1')}; border:1px solid ${escapeHtml(shipment.color || '#64748b')}55">
+                <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style="background:${escapeHtml(shipment.color || '#60758a')}1f; color:${escapeHtml(readableStatusColor(shipment.color))}; border:1px solid ${escapeHtml(shipment.color || '#60758a')}66">
                     ${escapeHtml(shipment.status_label || shipment.status)}
                 </span>
             </div>
 
             <dl class="mt-3 space-y-1.5 text-[11px]">
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Order ID</dt><dd class="text-right font-mono text-slate-200">${escapeHtml(shipment.external_order_id)}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Ekspedisi</dt><dd class="text-right text-slate-200">${escapeHtml(shipment.carrier || '—')}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Penerima</dt><dd class="text-right text-slate-200">${escapeHtml(recipient.name || '—')}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Alamat tujuan</dt><dd class="text-right text-slate-300">${escapeHtml(recipient.address || '—')}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Lokasi terakhir</dt><dd class="text-right text-slate-300">${escapeHtml(lastLocation?.name || 'Belum tersedia')}${lastLocation ? ` <span class="text-[10px] text-slate-500">(${escapeHtml(lastLocation.source)})</span>` : ''}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Update terakhir</dt><dd class="text-right text-slate-300">${escapeHtml(fmtDate(shipment.last_event_at))}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Batas kirim</dt><dd class="text-right ${shipment.late ? 'text-red-300' : 'text-slate-300'}">${shipment.ship_by_date ? escapeHtml(fmtDate(shipment.ship_by_date)) + (shipment.late ? ' (terlambat)' : '') : '—'}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-slate-500">Estimasi tiba</dt><dd class="text-right text-slate-500">Tidak tersedia dari marketplace</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Order ID</dt><dd class="text-right font-mono text-ink-800">${escapeHtml(shipment.external_order_id)}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Ekspedisi</dt><dd class="text-right text-ink-800">${escapeHtml(shipment.carrier || '—')}</dd></div>
+                ${shipment.shipping_fee != null ? `<div class="flex justify-between gap-3"><dt class="text-ink-500">Ongkir estimasi</dt><dd class="text-right text-ink-800">${escapeHtml(fmtMoney(shipment.shipping_fee, shipment.currency))}</dd></div>` : ''}
+                ${shipment.actual_shipping_fee != null ? `<div class="flex justify-between gap-3"><dt class="text-ink-500">Ongkir aktual</dt><dd class="text-right text-ink-800">${escapeHtml(fmtMoney(shipment.actual_shipping_fee, shipment.currency))}${shipment.actual_shipping_fee_confirmed === false ? ' <span class="text-[10px] text-amber-600">(belum terkonfirmasi)</span>' : ''}</dd></div>` : ''}
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Penerima</dt><dd class="text-right text-ink-800">${escapeHtml(recipient.name || '—')}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Alamat tujuan</dt><dd class="text-right text-ink-700">${escapeHtml(recipient.address || '—')}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Lokasi terakhir</dt><dd class="text-right text-ink-700">${escapeHtml(lastLocation?.name || 'Belum tersedia')}${lastLocation ? ` <span class="text-[10px] text-ink-400">(${escapeHtml(lastLocation.source)})</span>` : ''}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Update terakhir</dt><dd class="text-right text-ink-700">${escapeHtml(fmtDate(shipment.last_event_at))}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Batas kirim</dt><dd class="text-right ${shipment.late ? 'text-red-600' : 'text-ink-700'}">${shipment.ship_by_date ? escapeHtml(fmtDate(shipment.ship_by_date)) + (shipment.late ? ' (terlambat)' : '') : '—'}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Estimasi tiba</dt><dd class="text-right text-ink-400">Tidak tersedia dari marketplace</dd></div>
             </dl>
 
             ${alertsHtml}
 
             ${detail.return ? `
-                <div class="mt-3 rounded-lg border border-orange-500/30 bg-orange-500/10 p-2.5 text-[11px]">
-                    <p class="font-semibold text-orange-300">Retur · ${escapeHtml(detail.return.status_label)}</p>
-                    <p class="mt-0.5 text-slate-300">Sudah kembali ke penjual: ${detail.return.is_returned ? 'Ya' : 'Belum'}</p>
-                    <p class="mt-0.5 text-slate-400">Update: ${escapeHtml(fmtDate(detail.return.last_event_at))}</p>
+                <div class="mt-3 rounded-lg border border-orange-200 bg-orange-50 p-2.5 text-[11px]">
+                    <p class="font-semibold text-orange-700">Retur · ${escapeHtml(detail.return.status_label)}</p>
+                    <p class="mt-0.5 text-ink-700">Sudah kembali ke penjual: ${detail.return.is_returned ? 'Ya' : 'Belum'}</p>
+                    <p class="mt-0.5 text-ink-500">Update: ${escapeHtml(fmtDate(detail.return.last_event_at))}</p>
                 </div>
             ` : ''}
 
             <div class="mt-4">
-                <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Riwayat perjalanan</p>
+                <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-500">Riwayat perjalanan</p>
                 ${timelineHtml
                     ? `<ol class="mt-2">${timelineHtml}</ol>`
-                    : '<p class="mt-2 text-[11px] text-slate-500">Belum ada checkpoint tracking dari marketplace.</p>'}
+                    : '<p class="mt-2 text-[11px] text-ink-500">Belum ada checkpoint tracking dari marketplace.</p>'}
             </div>
 
             <div class="mt-4 flex flex-wrap gap-2 text-[11px]">
-                ${shipment.order_link ? `<a href="${escapeHtml(shipment.order_link)}" class="rounded-md border border-slate-700 px-2 py-1 text-slate-200 hover:border-sky-500">Detail Pesanan</a>` : ''}
-                ${shipment.tracking_link ? `<a href="${escapeHtml(shipment.tracking_link)}" class="rounded-md border border-slate-700 px-2 py-1 text-slate-200 hover:border-sky-500">Halaman Tracking</a>` : ''}
+                ${shipment.tracking_number ? `<button type="button" data-track-shipment="${escapeHtml(shipment.id)}" data-label="Lacak via RajaOngkir" class="rounded-md border border-forest-200 bg-forest-50 px-2 py-1 font-semibold text-forest-700 hover:bg-forest-100 disabled:opacity-50">Lacak via RajaOngkir</button>` : ''}
+                ${shipment.order_link ? `<a href="${escapeHtml(shipment.order_link)}" class="rounded-md border border-ink-200 bg-white px-2 py-1 text-ink-700 hover:border-forest-400 hover:text-forest-700">Detail Pesanan</a>` : ''}
+                ${shipment.tracking_link ? `<a href="${escapeHtml(shipment.tracking_link)}" class="rounded-md border border-ink-200 bg-white px-2 py-1 text-ink-700 hover:border-forest-400 hover:text-forest-700">Halaman Tracking</a>` : ''}
             </div>
         `;
 
@@ -694,11 +832,11 @@ if (root) {
 
     function priorityTone(priority) {
         return {
-            CRITICAL: 'border-red-500/40 bg-red-500/10 text-red-300',
-            HIGH: 'border-orange-500/40 bg-orange-500/10 text-orange-300',
-            MEDIUM: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
-            LOW: 'border-slate-600/40 bg-slate-500/10 text-slate-300',
-        }[priority] ?? 'border-slate-600/40 bg-slate-500/10 text-slate-300';
+            CRITICAL: 'border-red-200 bg-red-50 text-red-700',
+            HIGH: 'border-orange-200 bg-orange-50 text-orange-700',
+            MEDIUM: 'border-amber-200 bg-amber-50 text-amber-700',
+            LOW: 'border-ink-200 bg-ink-50 text-ink-600',
+        }[priority] ?? 'border-ink-200 bg-ink-50 text-ink-600';
     }
 
     function renderAlerts() {
@@ -715,18 +853,18 @@ if (root) {
         }
 
         if (state.alerts.length === 0) {
-            container.innerHTML = '<p class="text-[11px] text-slate-500">Tidak ada alert aktif.</p>';
+            container.innerHTML = '<p class="text-[11px] text-ink-500">Tidak ada alert aktif.</p>';
             return;
         }
 
         container.innerHTML = state.alerts.map((alert) => `
-            <button type="button" data-alert-id="${alert.id}" data-shipment-id="${alert.shipment_id ?? ''}" data-lat="${alert.latitude ?? ''}" data-lng="${alert.longitude ?? ''}" class="alert-item block w-full rounded-lg border p-2.5 text-left text-[11px] transition hover:brightness-125 ${priorityTone(alert.priority)}">
+            <button type="button" data-alert-id="${alert.id}" data-shipment-id="${alert.shipment_id ?? ''}" data-lat="${alert.latitude ?? ''}" data-lng="${alert.longitude ?? ''}" class="alert-item block w-full rounded-lg border p-2.5 text-left text-[11px] transition hover:shadow-sm ${priorityTone(alert.priority)}">
                 <div class="flex items-center justify-between gap-2">
                     <span class="font-bold">${escapeHtml(alert.priority_label || alert.priority)}</span>
                     <span class="text-[10px] opacity-70">${escapeHtml(fmtDate(alert.detected_at))}</span>
                 </div>
-                <p class="mt-1 font-semibold text-slate-100">${escapeHtml(alert.title || alert.type)}</p>
-                <p class="mt-0.5 text-slate-300">${escapeHtml(alert.tracking_number || alert.order_id || '')}</p>
+                <p class="mt-1 font-semibold text-ink-900">${escapeHtml(alert.title || alert.type)}</p>
+                <p class="mt-0.5 text-ink-600">${escapeHtml(alert.tracking_number || alert.order_id || '')}</p>
             </button>
         `).join('');
 
@@ -762,7 +900,7 @@ if (root) {
             }
 
             const ack = document.createElement('span');
-            ack.className = 'ack-btn mt-1 inline-block rounded border border-slate-600 px-1.5 py-0.5 text-[10px] text-slate-300 hover:border-sky-500';
+            ack.className = 'ack-btn mt-1 inline-block rounded border border-ink-300 px-1.5 py-0.5 text-[10px] text-ink-600 hover:border-forest-400 hover:text-forest-700';
             ack.textContent = 'Tandai ditangani';
             ack.addEventListener('click', async (event) => {
                 event.stopPropagation();
@@ -816,19 +954,19 @@ if (root) {
         }
 
         if (returns.length === 0) {
-            container.innerHTML = '<p class="text-[11px] text-slate-500">Belum ada data retur.</p>';
+            container.innerHTML = '<p class="text-[11px] text-ink-500">Belum ada data retur.</p>';
             return;
         }
 
         container.innerHTML = returns.map((item) => `
-            <div class="rounded-lg border border-orange-500/25 bg-orange-500/5 p-2.5 text-[11px]">
+            <div class="rounded-lg border border-orange-200 bg-orange-50/70 p-2.5 text-[11px]">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="font-mono text-orange-300">${escapeHtml(item.external_order_id)}</span>
-                    <span class="text-[10px] text-slate-500">${escapeHtml(fmtDate(item.last_event_at))}</span>
+                    <span class="font-mono text-orange-700">${escapeHtml(item.external_order_id)}</span>
+                    <span class="text-[10px] text-ink-500">${escapeHtml(fmtDate(item.last_event_at))}</span>
                 </div>
-                <p class="mt-1 text-slate-200">${escapeHtml(item.status_label || item.status)}</p>
-                <p class="mt-0.5 text-slate-400">${escapeHtml(item.marketplace_label || item.marketplace || '')} · ${escapeHtml(item.carrier || 'ekspedisi belum diketahui')}</p>
-                <p class="mt-0.5 text-slate-500">Sudah kembali: ${item.is_returned ? 'Ya' : 'Belum'} ${item.status ? `· ${escapeHtml(item.status)}` : ''}</p>
+                <p class="mt-1 text-ink-900">${escapeHtml(item.status_label || item.status)}</p>
+                <p class="mt-0.5 text-ink-600">${escapeHtml(item.marketplace_label || item.marketplace || '')} · ${escapeHtml(item.carrier || 'ekspedisi belum diketahui')}</p>
+                <p class="mt-0.5 text-ink-500">Sudah kembali: ${item.is_returned ? 'Ya' : 'Belum'} ${item.status ? `· ${escapeHtml(item.status)}` : ''}</p>
             </div>
         `).join('');
     }
@@ -927,6 +1065,17 @@ if (root) {
         const legendToggle = $('#legend-toggle');
         legendToggle?.addEventListener('click', () => {
             $('#legend-body')?.classList.toggle('hidden');
+        });
+
+        root.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-track-shipment]');
+
+            if (!button) {
+                return;
+            }
+
+            event.preventDefault();
+            trackShipment(button.dataset.trackShipment, button);
         });
     }
 

@@ -42,43 +42,7 @@ class MapDataService
      */
     public function mapData(int $userId, array $filters = []): array
     {
-        $query = Shipment::query()
-            ->ownedBy($userId)
-            ->with([
-                'lastLocation',
-                'shop.marketplace:id,code,name',
-                'order.items:id,order_id,item_name,sku,image_url',
-                'alerts' => fn ($q) => $q->where('status', '!=', LogisticsAlert::STATUS_RESOLVED),
-            ]);
-
-        $status = isset($filters['status']) && is_string($filters['status']) ? trim($filters['status']) : '';
-
-        if ($status !== '' && $status !== 'all') {
-            $query->where('status_normalized', $status);
-        }
-
-        $marketplace = isset($filters['marketplace']) && is_string($filters['marketplace']) ? trim($filters['marketplace']) : '';
-
-        if ($marketplace !== '' && $marketplace !== 'all') {
-            $query->whereHas('shop.marketplace', fn ($q) => $q->where('code', $marketplace));
-        }
-
-        $carrier = isset($filters['carrier']) && is_string($filters['carrier']) ? trim($filters['carrier']) : '';
-
-        if ($carrier !== '') {
-            $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $carrier).'%';
-            $query->where('carrier', 'like', $term);
-        }
-
-        $q = isset($filters['q']) && is_string($filters['q']) ? trim($filters['q']) : '';
-
-        if ($q !== '') {
-            $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $q).'%';
-            $query->where(function ($sub) use ($term) {
-                $sub->where('tracking_number', 'like', $term)
-                    ->orWhere('external_order_id', 'like', $term);
-            });
-        }
+        $query = $this->filteredShipmentsQuery($userId, $filters);
 
         $matched = (clone $query)->count();
         $limit = max(1, (int) config('logistics.max_markers', 2000));
@@ -143,6 +107,89 @@ class MapDataService
     }
 
     /**
+     * Paket dengan nomor resi yang belum punya koordinat di map.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return list<array<string, mixed>>
+     */
+    public function unlocatedList(int $userId, array $filters = [], int $limit = 20): array
+    {
+        $query = $this->filteredShipmentsQuery($userId, $filters)
+            ->where(function ($q) {
+                $q->whereDoesntHave('lastLocation')
+                    ->orWhereHas('lastLocation', fn ($loc) => $loc->whereNull('latitude')->orWhereNull('longitude'));
+            })
+            ->whereNotNull('tracking_number')
+            ->where('tracking_number', '!=', '');
+
+        return $query
+            ->orderByDesc('last_event_at')
+            ->orderByDesc('id')
+            ->limit(max(1, $limit))
+            ->get()
+            ->map(fn (Shipment $shipment) => [
+                'id' => $shipment->id,
+                'order_id' => $shipment->order_id,
+                'external_order_id' => $shipment->external_order_id,
+                'tracking_number' => $shipment->tracking_number,
+                'carrier' => $shipment->carrier,
+                'status' => $shipment->status_normalized,
+                'status_label' => $shipment->status_label,
+                'marketplace' => $shipment->shop?->marketplace?->code,
+                'marketplace_label' => $shipment->shop?->marketplace?->name,
+                'last_event_at' => $shipment->last_event_at?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function filteredShipmentsQuery(int $userId, array $filters = []): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = Shipment::query()
+            ->ownedBy($userId)
+            ->with([
+                'lastLocation',
+                'shop.marketplace:id,code,name',
+                'order.items:id,order_id,item_name,sku,image_url',
+                'alerts' => fn ($q) => $q->where('status', '!=', LogisticsAlert::STATUS_RESOLVED),
+            ]);
+
+        $status = isset($filters['status']) && is_string($filters['status']) ? trim($filters['status']) : '';
+
+        if ($status !== '' && $status !== 'all') {
+            $query->where('status_normalized', $status);
+        }
+
+        $marketplace = isset($filters['marketplace']) && is_string($filters['marketplace']) ? trim($filters['marketplace']) : '';
+
+        if ($marketplace !== '' && $marketplace !== 'all') {
+            $query->whereHas('shop.marketplace', fn ($q) => $q->where('code', $marketplace));
+        }
+
+        $carrier = isset($filters['carrier']) && is_string($filters['carrier']) ? trim($filters['carrier']) : '';
+
+        if ($carrier !== '') {
+            $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $carrier).'%';
+            $query->where('carrier', 'like', $term);
+        }
+
+        $q = isset($filters['q']) && is_string($filters['q']) ? trim($filters['q']) : '';
+
+        if ($q !== '') {
+            $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $q).'%';
+            $query->where(function ($sub) use ($term) {
+                $sub->where('tracking_number', 'like', $term)
+                    ->orWhere('external_order_id', 'like', $term);
+            });
+        }
+
+        return $query;
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function shipmentDetail(int $userId, int $shipmentId): ?array
@@ -182,6 +229,7 @@ class MapDataService
                 'latitude' => $location?->latitude,
                 'longitude' => $location?->longitude,
                 'location_source' => $location?->source,
+                'source' => is_array($event->raw) ? ($event->raw['source'] ?? null) : null,
             ];
         })->values();
 
@@ -210,6 +258,8 @@ class MapDataService
 
         $lastLocation = $shipment->lastLocation;
         $returnRecord = LogisticsReturn::query()->ownedBy($userId)->where('order_id', $shipment->order_id)->first();
+        $orderMeta = is_array($order?->metadata) ? $order->metadata : [];
+        $rajaMeta = is_array($orderMeta['rajaongkir'] ?? null) ? $orderMeta['rajaongkir'] : null;
 
         return [
             'shipment' => [
@@ -237,6 +287,11 @@ class MapDataService
                     && $shipment->ship_by_date->isPast()
                     && $shipment->status_normalized !== ShipmentNormalizationService::STATUS_DELIVERED,
                 'is_return' => (bool) $shipment->is_return,
+                'shipping_fee' => $order?->shipping_fee,
+                'actual_shipping_fee' => $order?->actual_shipping_fee,
+                'actual_shipping_fee_confirmed' => $order?->actual_shipping_fee_confirmed,
+                'currency' => $order?->currency,
+                'rajaongkir' => $rajaMeta,
                 'order_link' => $order ? route('orders.show', $order->id) : null,
                 'tracking_link' => $order ? route('tracking.show', $order->id) : null,
             ],

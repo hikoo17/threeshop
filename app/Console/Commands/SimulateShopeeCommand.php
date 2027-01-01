@@ -119,11 +119,12 @@ class SimulateShopeeCommand extends Command
                 'marketplace_connection_id' => $shop->marketplace_connection_id,
                 'type' => 'data.sync',
                 'status' => SyncLog::STATUS_SUCCESS,
-                'message' => 'Simulasi lokal dibuat: '.$result['orders'].' pesanan, '.$result['events'].' riwayat pengiriman, '.$local['products'].' produk simulasi lokal. Data simulasi ditandai metadata.simulated dan bukan berasal dari Shopee API.',
+                'message' => 'Simulasi lokal dibuat: '.$result['orders'].' pesanan, '.$result['events'].' riwayat pengiriman, '.$result['shipments'].' shipment peta, '.$local['products'].' produk simulasi lokal. Data simulasi ditandai metadata.simulated dan bukan berasal dari Shopee API.',
                 'context' => [
                     'simulated' => true,
                     'orders' => $result['orders'],
                     'events' => $result['events'],
+                    'shipments' => $result['shipments'],
                     'local_products' => $local['products'],
                     'statuses' => $result['statuses'],
                     'days' => $days,
@@ -136,7 +137,7 @@ class SimulateShopeeCommand extends Command
         }
 
         $this->newLine();
-        $this->info('Selesai. '.$result['orders'].' pesanan simulasi & '.$result['events'].' event tracking dibuat.');
+        $this->info('Selesai. '.$result['orders'].' pesanan simulasi, '.$result['events'].' event tracking & '.$result['shipments'].' shipment peta dibuat otomatis.');
 
         foreach ($result['statuses'] as $status => $total) {
             $this->line('  - '.$status.': '.$total);

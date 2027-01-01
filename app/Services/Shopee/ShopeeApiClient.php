@@ -251,17 +251,31 @@ class ShopeeApiClient
     private function friendlyError(string $errorCode, string $rawMessage): string
     {
         $normalized = strtolower($errorCode);
-        $prefix = match (true) {
-            $this->isRateLimited($errorCode, $rawMessage, 0) => 'Batas permintaan Shopee tercapai',
-            str_contains($normalized, 'auth') || str_contains($normalized, 'sign') || str_contains($normalized, 'token') || str_contains($normalized, 'partner') => 'Autentikasi Shopee gagal',
-            str_contains($normalized, 'param') => 'Permintaan ditolak Shopee',
-            str_contains($normalized, 'server') || str_contains($normalized, 'network') => 'Shopee sedang mengalami gangguan',
-            default => 'Shopee mengembalikan kesalahan',
-        };
-
+        $haystack = strtolower($errorCode.' '.$rawMessage);
         $detail = trim(preg_replace('/\s+/', ' ', strip_tags($rawMessage)) ?? '');
         $detail = mb_substr($detail, 0, 160);
 
-        return $prefix.' ('.$errorCode.')'.($detail !== '' ? ': '.$detail : '.');
+        if (str_contains($haystack, 'price_ratio')) {
+            return 'Rasio harga variasi melebihi batas Shopee (maksimal 5x antara variasi termahal dan termurah, termasuk harga promo). Samakan rentang harga variasi atau pecah produk menjadi beberapa listing, lalu coba lagi.';
+        }
+
+        $message = match (true) {
+            $this->isRateLimited($errorCode, $rawMessage, 0) => 'Terlalu banyak permintaan ke Shopee. Tunggu beberapa saat, lalu coba lagi.',
+            str_contains($normalized, 'auth') || str_contains($normalized, 'sign') || str_contains($normalized, 'token') || str_contains($normalized, 'partner') => 'Sesi toko Shopee tidak valid atau sudah berakhir. Hubungkan ulang toko Shopee, lalu coba lagi.',
+            str_contains($haystack, 'not found') || str_contains($haystack, 'not_found') || str_contains($haystack, 'not exist') => 'Data produk atau variasi tidak ditemukan di Shopee. Tarik ulang data produk, lalu coba lagi.',
+            str_contains($haystack, 'image') => 'Gambar produk ditolak Shopee. Periksa format dan ukuran gambar, lalu coba lagi.',
+            str_contains($haystack, 'stock') => 'Stok produk ditolak Shopee. Periksa jumlah stok variasi, lalu coba lagi.',
+            str_contains($haystack, 'category') => 'Kategori produk ditolak Shopee. Periksa kategori produk, lalu coba lagi.',
+            str_contains($haystack, 'price') => 'Harga produk ditolak Shopee. Periksa harga dan harga promo, lalu coba lagi.',
+            str_contains($normalized, 'param') || str_contains($haystack, 'invalid') || str_contains($haystack, 'required') => 'Data produk belum sesuai ketentuan Shopee. Periksa nama, deskripsi, dan isian produk, lalu coba lagi.',
+            str_contains($normalized, 'server') || str_contains($normalized, 'network') => 'Shopee sedang mengalami gangguan. Coba lagi beberapa saat lagi.',
+            default => 'Shopee menolak permintaan. Periksa data produk, lalu coba lagi.',
+        };
+
+        if ($detail !== '' && ! str_contains(strtolower($message), strtolower($detail))) {
+            $message .= ' Detail: '.$detail;
+        }
+
+        return $message;
     }
 }

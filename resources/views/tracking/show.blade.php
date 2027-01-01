@@ -10,6 +10,7 @@
     $packages = is_array($meta['package_list'] ?? null) ? $meta['package_list'] : [];
     $shop = $order->shop;
     $deliveryTime = $order->pickup_done_time ?? $order->order_updated_at;
+    $lastRajaAt = ! empty($rajaongkir['last_synced_at']) ? \Illuminate\Support\Carbon::parse($rajaongkir['last_synced_at']) : null;
 @endphp
 
 @section('content')
@@ -19,6 +20,21 @@
             ['label' => 'Detail Pelacakan'],
         ]" />
         <div class="flex flex-wrap items-center justify-end gap-2">
+                @if ($rajaongkir['configured'] && $order->tracking_number)
+                    @if ($rajaongkir['courier_code'])
+                        <form method="POST" action="{{ route('tracking.rajaongkir', $order->id) }}">
+                            @csrf
+                            <button type="submit" class="btn btn-primary btn-sm">
+                                <i data-lucide="refresh-cw" class="h-3.5 w-3.5" aria-hidden="true"></i>
+                                {{ $rajaongkir['last_synced_at'] ? 'Perbarui via RajaOngkir' : 'Lacak via RajaOngkir' }}
+                            </button>
+                        </form>
+                    @else
+                        <span class="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-ink-400" title="Kurir ini belum dipetakan ke kode kurir RajaOngkir">
+                            RajaOngkir: kurir belum didukung
+                        </span>
+                    @endif
+                @endif
                 <a href="{{ route('orders.show', $order->id) }}" class="btn btn-secondary btn-sm">
                     <i data-lucide="shopping-bag" class="h-4 w-4" aria-hidden="true"></i>
                     Detail Pesanan
@@ -53,7 +69,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="section-title">Riwayat Perjalanan Paket</h3>
-                        <p class="section-subtitle">Riwayat status paket berdasarkan informasi yang diberikan Shopee.</p>
+                        <p class="section-subtitle">Riwayat status paket dari marketplace dan, bila diaktifkan, hasil pelacakan RajaOngkir.</p>
                     </div>
                 </div>
 
@@ -61,7 +77,7 @@
                     <x-ui.empty
                         icon="history"
                         title="Riwayat pengiriman belum tersedia"
-                        description="Shopee belum memberikan riwayat perjalanan paket untuk pesanan ini. Ini umum terjadi bila kurir belum memperbarui status atau paket belum dijemput. Status di atas hanya menampilkan informasi yang benar-benar tersedia."
+                        description="Marketplace belum memberikan riwayat perjalanan paket untuk pesanan ini. Jika kurir didukung, klik Lacak via RajaOngkir untuk menarik manifest dari kurir (respons di-cache agar hemat kuota)."
                         class="py-10"
                     />
                 @else
@@ -73,6 +89,9 @@
                                 <div class="flex flex-wrap items-center gap-2">
                                     <p class="text-sm font-semibold text-ink-900">{{ $entry['status']['label'] }}</p>
                                     <span class="text-[11px] text-ink-500">{{ $ev->event_time?->format('d M Y H:i') ?? 'Waktu tidak tersedia' }}</span>
+                                    @if (($entry['source'] ?? null) === 'rajaongkir')
+                                        <span class="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-600/20">RajaOngkir</span>
+                                    @endif
                                 </div>
                                 @if ($ev->description)
                                     <p class="mt-1 text-[13px] leading-relaxed text-ink-600">{{ $ev->description }}</p>
@@ -114,9 +133,30 @@
                             <dd class="text-right font-medium text-ink-800">{{ $order->pickup_done_time?->format('d M Y H:i') ?? '—' }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3">
+                            <dt class="text-ink-500">Ongkir Estimasi</dt>
+                            <dd class="text-right font-medium text-ink-800">{{ $order->shipping_fee !== null ? $fmt($order->shipping_fee, $order->currency) : '—' }}</dd>
+                        </div>
+                        @if ($order->actual_shipping_fee !== null)
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-ink-500">Ongkir Aktual</dt>
+                                <dd class="text-right font-medium text-ink-800">
+                                    {{ $fmt($order->actual_shipping_fee, $order->currency) }}
+                                    @if ($order->actual_shipping_fee_confirmed === false)
+                                        <span class="block text-[10px] font-normal text-amber-700">Belum terkonfirmasi</span>
+                                    @endif
+                                </dd>
+                            </div>
+                        @endif
+                        <div class="flex items-center justify-between gap-3">
                             <dt class="text-ink-500">Batas Kirim</dt>
                             <dd class="text-right font-medium text-ink-800">{{ $order->ship_by_date?->format('d M Y H:i') ?? '—' }}</dd>
                         </div>
+                        @if ($lastRajaAt)
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-ink-500">Terakhir Lacak RajaOngkir</dt>
+                                <dd class="text-right font-medium text-ink-800">{{ $lastRajaAt->timezone(config('app.timezone'))->format('d M Y H:i') }}</dd>
+                            </div>
+                        @endif
                         <div class="flex items-center justify-between gap-3">
                             <dt class="text-ink-500">{{ $order->pickup_done_time ? 'Waktu Pengiriman' : 'Update Pengiriman Terakhir' }}</dt>
                             <dd class="text-right font-medium text-ink-800">{{ $deliveryTime?->format('d M Y H:i') ?? '—' }}</dd>

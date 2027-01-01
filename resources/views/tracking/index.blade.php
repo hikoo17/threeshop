@@ -22,7 +22,7 @@
         @endif
 
         <x-ui.alert tone="info">
-            <span class="font-semibold">Tentang data pengiriman:</span> data ditampilkan untuk pesanan yang sudah dikirim, selesai, atau sedang dikembalikan. Status pengiriman mengikuti informasi dari Shopee (menunggu pengiriman, dikirim, dalam perjalanan, diterima, gagal kirim, dikembalikan). Pesanan tanpa nomor resi atau status pengiriman belum tampil di halaman ini.
+            <span class="font-semibold">Tentang data pengiriman:</span> data ditampilkan untuk pesanan yang sudah dikirim, selesai, atau sedang dikembalikan. Status pengiriman mengikuti informasi dari Shopee (menunggu pengiriman, dikirim, dalam perjalanan, diterima, gagal kirim, dikembalikan). Pesanan tanpa nomor resi atau status pengiriman belum tampil di halaman ini. Untuk melengkapi riwayat, buka detail paket lalu klik <span class="font-semibold">Lacak via RajaOngkir</span> (hanya saat diklik, hasil di-cache agar kuota hemat).
         </x-ui.alert>
 
         {{-- Ringkasan status pengiriman --}}

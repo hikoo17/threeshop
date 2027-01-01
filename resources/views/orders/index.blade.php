@@ -213,7 +213,15 @@
                                         </div>
                                     </td>
                                     <td class="text-right text-sm font-semibold text-ink-900">{{ $order->items_quantity }}</td>
-                                    <td class="text-right text-sm font-bold text-ink-900">{{ $fmt($order->total_amount, $order->currency) }}</td>
+                                    <td class="text-right text-sm font-bold text-ink-900">
+                                        {{ $fmt($order->total_amount, $order->currency) }}
+                                        @php $shippingDisplay = $order->actual_shipping_fee ?? $order->shipping_fee; @endphp
+                                        @if ($shippingDisplay !== null)
+                                            <p class="mt-0.5 whitespace-nowrap text-[10px] font-medium text-ink-400">
+                                                Ongkir {{ $fmt($shippingDisplay, $order->currency) }}
+                                            </p>
+                                        @endif
+                                    </td>
                                     <td>
                                         <x-ui.badge :tone="$order->statusTone()" dot>{{ $order->statusLabel() }}</x-ui.badge>
                                         <p class="mt-1 text-[10px] text-ink-400">{{ $order->status }}</p>
