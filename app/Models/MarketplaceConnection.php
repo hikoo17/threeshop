@@ -110,8 +110,9 @@ class MarketplaceConnection extends Model
         // Ambang "segera kedaluwarsa" mengikuti lead time refresh masing-masing
         // marketplace agar token Shopee (4 jam) tidak selalu tampak hampir habis.
         $code = $this->marketplace?->code ?? $this->marketplace()->value('code');
-        $leadMinutes = $code
-            ? app(MarketplaceManager::class)->driver($code, (bool) $this->is_mock)->refreshLeadMinutes()
+        $manager = app(MarketplaceManager::class);
+        $leadMinutes = $code && $manager->supports($code)
+            ? $manager->driver($code, (bool) $this->is_mock)->refreshLeadMinutes()
             : 1440;
 
         return OAuthToken::statusFor($token, $leadMinutes);
