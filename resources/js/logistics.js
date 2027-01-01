@@ -102,6 +102,10 @@ if (root) {
         style: styleUrl || osmStyle,
         center: config.center || [106.8456, -6.2088],
         zoom: config.zoom || 4,
+        maxZoom: 20,
+        fadeDuration: 0,
+        maxTileCacheSize: 600,
+        refreshExpiredTiles: false,
         attributionControl: true,
     });
 
@@ -543,7 +547,7 @@ if (root) {
         openDrawer('detail');
 
         if (Array.isArray(coordinates)) {
-            map.flyTo({ center: coordinates, zoom: Math.max(map.getZoom(), 11), essential: true });
+            map.flyTo({ center: coordinates, zoom: Math.max(map.getZoom(), 14), essential: true });
 
             map.getSource('selection')?.setData({
                 type: 'FeatureCollection',
