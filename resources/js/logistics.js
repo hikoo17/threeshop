@@ -27,6 +27,15 @@ if (root) {
     };
 
     const drawer = $('#logistics-drawer');
+    const detailDrawer = $('#detail-drawer');
+
+    function openDetailPanel() {
+        detailDrawer?.classList.add('open');
+    }
+
+    function closeDetailPanel() {
+        detailDrawer?.classList.remove('open');
+    }
 
     function openDrawer(tab = null) {
         drawer?.classList.add('open');
@@ -554,7 +563,7 @@ if (root) {
 
     function selectShipment(shipmentId, coordinates) {
         state.selectedShipmentId = Number(shipmentId);
-        openDrawer('detail');
+        openDetailPanel();
 
         if (Array.isArray(coordinates)) {
             map.flyTo({ center: coordinates, zoom: Math.max(map.getZoom(), 14), essential: true });
@@ -758,7 +767,6 @@ if (root) {
                 if (shipmentId) {
                     const coords = Number.isFinite(lat) && Number.isFinite(lng) ? [lng, lat] : null;
                     selectShipment(shipmentId, coords);
-                    openDrawer('detail');
                 }
             });
         });
@@ -936,10 +944,12 @@ if (root) {
         });
 
         $('#drawer-close')?.addEventListener('click', closeDrawer);
+        $('#detail-close')?.addEventListener('click', closeDetailPanel);
 
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
                 closeDrawer();
+                closeDetailPanel();
             }
         });
 

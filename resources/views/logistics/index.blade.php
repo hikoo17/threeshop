@@ -16,6 +16,15 @@
             transform: translateX(0);
         }
 
+        #detail-drawer {
+            transform: translateX(110%);
+            transition: transform 0.25s ease;
+        }
+
+        #detail-drawer.open {
+            transform: translateX(0);
+        }
+
         .logistics-scroll::-webkit-scrollbar {
             width: 6px;
         }
@@ -100,7 +109,6 @@
                 <div class="flex items-center justify-between border-b border-ink-200/70 px-3 py-2.5">
                     <div class="flex flex-wrap gap-1">
                         <button type="button" data-tab="info" class="rounded-lg bg-forest-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition">Info</button>
-                        <button type="button" data-tab="detail" class="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-ink-600 transition hover:bg-ink-100">Detail</button>
                         <button type="button" data-tab="alerts" class="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-ink-600 transition hover:bg-ink-100">
                             Alerts <span id="alerts-count" class="text-[10px] font-bold text-red-600">{{ (int) ($summary['open_alerts'] ?? 0) }}</span>
                         </button>
@@ -178,13 +186,6 @@
                         </p>
                     </div>
 
-                    {{-- Detail panel --}}
-                    <div data-tab-panel="detail" class="hidden">
-                        <div id="detail-panel">
-                            <p class="text-xs text-ink-500">Klik marker paket pada map untuk melihat detail pengiriman dan riwayat perjalanan.</p>
-                        </div>
-                    </div>
-
                     {{-- Alerts panel --}}
                     <div data-tab-panel="alerts" class="hidden">
                         <div id="alerts-list" class="space-y-2">
@@ -197,6 +198,19 @@
                         <div id="returns-list" class="space-y-2">
                             <p class="text-[11px] text-ink-500">Memuat data retur…</p>
                         </div>
+                    </div>
+                </div>
+            </aside>
+
+            {{-- Panel detail terpisah dari menu --}}
+            <aside id="detail-drawer" class="logistics-scroll absolute inset-y-0 right-0 z-30 flex w-[380px] max-w-[90%] flex-col border-l border-ink-200 bg-white/95 shadow-xl backdrop-blur">
+                <div class="flex items-center justify-between border-b border-ink-200/70 px-3 py-2.5">
+                    <h2 class="section-title">Detail Pengiriman</h2>
+                    <button id="detail-close" type="button" class="rounded-lg p-1.5 text-ink-400 transition hover:bg-ink-100 hover:text-ink-700" aria-label="Tutup detail">✕</button>
+                </div>
+                <div class="flex-1 overflow-y-auto p-3">
+                    <div id="detail-panel">
+                        <p class="text-xs text-ink-500">Klik marker paket pada map untuk melihat detail pengiriman dan riwayat perjalanan.</p>
                     </div>
                 </div>
             </aside>
