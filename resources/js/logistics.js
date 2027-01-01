@@ -77,6 +77,14 @@ if (root) {
         return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
     };
 
+    const fmtRupiah = (value) => {
+        if (value === null || value === undefined || Number.isNaN(Number(value))) {
+            return '—';
+        }
+
+        return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(value));
+    };
+
     const escapeHtml = (value) => String(value ?? '')
         .replaceAll('&', '&amp;')
         .replaceAll('<', '&lt;')
@@ -649,6 +657,7 @@ if (root) {
             <dl class="mt-3 space-y-1.5 text-[11px]">
                 <div class="flex justify-between gap-3"><dt class="text-ink-500">Order ID</dt><dd class="text-right font-mono text-ink-800">${escapeHtml(shipment.external_order_id)}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-ink-500">Ekspedisi</dt><dd class="text-right text-ink-800">${escapeHtml(shipment.carrier || '—')}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Ongkir</dt><dd class="text-right text-ink-800">${fmtRupiah(shipment.shipping_fee)}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-ink-500">Penerima</dt><dd class="text-right text-ink-800">${escapeHtml(recipient.name || '—')}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-ink-500">Alamat tujuan</dt><dd class="text-right text-ink-700">${escapeHtml(recipient.address || '—')}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-ink-500">Lokasi terakhir</dt><dd class="text-right text-ink-700">${escapeHtml(lastLocation?.name || 'Belum tersedia')}${lastLocation ? ` <span class="text-[10px] text-ink-500">(${escapeHtml(lastLocation.source)})</span>` : ''}</dd></div>

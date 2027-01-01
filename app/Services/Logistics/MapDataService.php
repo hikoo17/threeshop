@@ -237,6 +237,7 @@ class MapDataService
                     && $shipment->ship_by_date->isPast()
                     && $shipment->status_normalized !== ShipmentNormalizationService::STATUS_DELIVERED,
                 'is_return' => (bool) $shipment->is_return,
+                'shipping_fee' => $order?->shipping_fee !== null ? (float) $order->shipping_fee : null,
                 'order_link' => $order ? route('orders.show', $order->id) : null,
                 'tracking_link' => $order ? route('tracking.show', $order->id) : null,
             ],
