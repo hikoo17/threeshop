@@ -161,6 +161,7 @@ if (root) {
     const marketplaceLogos = {
         shopee: '/images/shopee-logo.svg',
         tiktok: '/images/tiktok-logo.svg',
+        lazada: '/images/lazada-logo.svg',
     };
 
     function loadImageElement(url) {

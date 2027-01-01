@@ -14,10 +14,13 @@ class Marketplace extends Model
 
     public const CODE_TIKTOK = 'tiktok';
 
+    public const CODE_LAZADA = 'lazada';
+
     /** @var array<string, string> */
     public const CODE_LABELS = [
         self::CODE_SHOPEE => 'Shopee',
         self::CODE_TIKTOK => 'TikTok Shop',
+        self::CODE_LAZADA => 'Lazada',
     ];
 
     protected $fillable = [

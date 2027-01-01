@@ -24,7 +24,7 @@ class LogisticsController extends Controller
         $lastSync = $this->mapData->lastSyncAt($userId);
 
         $marketplaces = Marketplace::query()
-            ->whereIn('code', ['shopee', 'tiktok'])
+            ->whereIn('code', ['shopee', 'tiktok', 'lazada'])
             ->orderBy('id')
             ->get(['code', 'name'])
             ->map(fn ($m) => ['code' => $m->code, 'label' => $m->label()])
