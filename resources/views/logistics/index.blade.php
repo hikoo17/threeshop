@@ -51,7 +51,6 @@
             </button>
 
             <div class="min-w-0">
-                <h1 class="truncate text-base font-extrabold tracking-tight text-ink-900 sm:text-lg">Logistics Command Center</h1>
                 <p id="logistics-meta" class="truncate font-mono text-[10px] text-ink-500">Memuat metadata…</p>
             </div>
 
