@@ -383,9 +383,10 @@ class ShopeeSimulationService
             &$shippedIndex
         ) {
             $origin = ['city' => 'Jakarta Selatan', 'latitude' => -6.2615, 'longitude' => 106.8106];
+            $tasikBuyerAssigned = false;
 
             foreach ($statuses as $status) {
-                $buyer = $buyers[array_rand($buyers)];
+                $buyer = ! $tasikBuyerAssigned ? $buyers[0] : $buyers[array_rand($buyers)];
                 $destination = [
                     'city' => $buyer['city'],
                     'latitude' => $buyer['latitude'],
@@ -413,6 +414,10 @@ class ShopeeSimulationService
                 $updatedAt = $payTime ? $payTime->copy() : $created->copy();
 
                 if ($assignTracking) {
+                    if (! $tasikBuyerAssigned) {
+                        $tasikBuyerAssigned = true;
+                    }
+
                     $trackingNumber = $carrier['prefix'].random_int(100000000, 999999999).random_int(10, 99);
                     $packageNumber = 'PK'.random_int(100000000000, 999999999999);
 
@@ -786,7 +791,18 @@ class ShopeeSimulationService
         ];
         $streets = ['Jl. Merdeka', 'Jl. Sudirman', 'Jl. Diponegoro', 'Jl. Ahmad Yani', 'Jl. Gatot Subroto', 'Jl. Melati', 'Jl. Kenanga', 'Jl. Mangga', 'Jl. Cendana', 'Jl. Anggrek'];
 
-        $buyers = [];
+        $buyers = [[
+            'username' => 'particle.buyer',
+            'name' => 'Particle (Pembeli Tasikmalaya)',
+            'phone' => '081234567890',
+            'address' => 'Jl. Sutisna Senjaya No. 10, RT 002/RW 005, Kel. Empangsari, Kec. Tawang',
+            'city' => 'Tasikmalaya',
+            'province' => 'Jawa Barat',
+            'zipcode' => '46131',
+            'district' => 'Tawang',
+            'latitude' => -7.3274,
+            'longitude' => 108.2207,
+        ]];
 
         for ($i = 0; $i < 24; $i++) {
             $first = $firstNames[$i % count($firstNames)];

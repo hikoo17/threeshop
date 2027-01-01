@@ -28,6 +28,15 @@ if (root) {
     };
 
     const drawer = $('#logistics-drawer');
+    const detailDrawer = $('#detail-drawer');
+
+    function openDetailPanel() {
+        detailDrawer?.classList.add('open');
+    }
+
+    function closeDetailPanel() {
+        detailDrawer?.classList.remove('open');
+    }
 
     function openDrawer(tab = null) {
         drawer?.classList.add('open');
@@ -44,8 +53,8 @@ if (root) {
     function activateTab(target) {
         $$('[data-tab]').forEach((t) => {
             const active = t.dataset.tab === target;
-            t.classList.toggle('bg-forest-100', active);
-            t.classList.toggle('text-forest-800', active);
+            t.classList.toggle('bg-forest-600', active);
+            t.classList.toggle('text-white', active);
             t.classList.toggle('text-ink-600', !active);
         });
         $$('[data-tab-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.tabPanel !== target));
@@ -69,12 +78,13 @@ if (root) {
         return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
     };
 
-    const escapeHtml = (value) => String(value ?? '')
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#39;');
+    const fmtRupiah = (value) => {
+        if (value === null || value === undefined || Number.isNaN(Number(value))) {
+            return '—';
+        }
+
+        return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(value));
+    };
 
     const fmtMoney = (value, currency) => {
         if (value === null || value === undefined || value === '') {
@@ -97,6 +107,13 @@ if (root) {
             return `${currency || 'IDR'} ${num.toLocaleString('id-ID')}`;
         }
     };
+
+    const escapeHtml = (value) => String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
 
     const readableStatusColor = (color) => ({
         '#3b82f6': '#1d4ed8',
@@ -133,8 +150,10 @@ if (root) {
         ],
     };
 
+    const mapStyleUrl = (name) => `https://api.maptiler.com/maps/${name}/style.json?key=${encodeURIComponent(config.maptilerKey)}`;
+
     const styleUrl = config.tileMode === 'maptiler' && config.maptilerKey
-        ? `https://api.maptiler.com/maps/streets-v2/style.json?key=${encodeURIComponent(config.maptilerKey)}`
+        ? mapStyleUrl('streets-v2')
         : null;
 
     const map = new maplibregl.Map({
@@ -142,6 +161,10 @@ if (root) {
         style: styleUrl || osmStyle,
         center: config.center || [106.8456, -6.2088],
         zoom: config.zoom || 4,
+        maxZoom: 20,
+        fadeDuration: 0,
+        maxTileCacheSize: 600,
+        refreshExpiredTiles: false,
         attributionControl: true,
     });
 
@@ -209,7 +232,9 @@ if (root) {
         });
     }
 
-    map.on('load', () => {
+    const clusterPopup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 0, maxWidth: '250px' });
+
+    function setupMapLayers() {
         registerLogoIcons();
 
         map.addSource('shipments', {
@@ -309,8 +334,9 @@ if (root) {
             },
         });
 
-        const clusterPopup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 0, maxWidth: '250px' });
+    }
 
+    function bindMapInteractions() {
         map.on('click', 'clusters', (event) => {
             const feature = event.features?.[0];
             const source = map.getSource('shipments');
@@ -393,7 +419,7 @@ if (root) {
                             <div style="color:${escapeHtml(readableStatusColor(props.color))}; font-weight: 600;">${escapeHtml(props.status_label || props.status)}</div>
                             <div style="color:#4a5d70;">${escapeHtml(props.carrier || 'Kurir belum diketahui')}</div>
                             <div style="color:#2c3744;">${escapeHtml(props.product_name || '')}</div>
-                            <div style="color:#60758a;">${escapeHtml(props.location_name || 'Lokasi checkpoint')}</div>
+                            <div style="color:#8195a8;">${escapeHtml(props.location_name || 'Lokasi checkpoint')}</div>
                         </div>
                     `)
                     .addTo(map);
@@ -405,6 +431,11 @@ if (root) {
             });
         });
 
+    }
+
+    map.on('load', () => {
+        setupMapLayers();
+        bindMapInteractions();
         loadMapData();
         loadAlerts();
     });
@@ -427,7 +458,7 @@ if (root) {
         return `<div style="font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.5; color:#2c3744;">
             <div style="font-weight:700; color:#1d2733;">${total} paket di area ini</div>
             ${rows.map((row) => `<div><span style="display:inline-block; width:8px; height:8px; border-radius:9999px; background:${row.color}; margin-right:6px;"></span>${row.count} ${row.label}</div>`).join('')}
-            <div style="margin-top:4px; color:#60758a;">Klik untuk pisahkan / lihat daftar paket</div>
+            <div style="margin-top:4px; color:#8195a8;">Klik untuk pisahkan / lihat daftar paket</div>
         </div>`;
     }
 
@@ -437,14 +468,14 @@ if (root) {
             const props = leaf.properties || {};
 
             return `<button type="button" data-cluster-shipment="${escapeHtml(props.id)}" style="display:flex; width:100%; align-items:center; gap:6px; padding:3px 0; background:none; border:0; text-align:left; color:#2c3744; cursor:pointer; font-family:ui-monospace, monospace; font-size:11px;">
-                <span style="flex:none; width:8px; height:8px; border-radius:9999px; background:${escapeHtml(props.color || '#9ca3af')};"></span>
+                <span style="flex:none; width:8px; height:8px; border-radius:9999px; background:${escapeHtml(props.color || '#94a3b8')};"></span>
                 <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(props.tracking_number || props.external_order_id || 'Shipment #' + props.id)}</span>
-                <span style="margin-left:auto; flex:none; color:#60758a; font-size:10px;">${escapeHtml(props.status_label || '')}</span>
+                <span style="margin-left:auto; flex:none; color:#8195a8; font-size:10px;">${escapeHtml(props.status_label || '')}</span>
             </button>`;
         }).join('');
 
         const more = leaves.length > shown.length
-            ? `<div style="margin-top:2px; font-size:10px; color:#60758a;">+${leaves.length - shown.length} paket lainnya</div>`
+            ? `<div style="margin-top:2px; font-size:10px; color:#8195a8;">+${leaves.length - shown.length} paket lainnya</div>`
             : '';
 
         popup
@@ -506,6 +537,68 @@ if (root) {
         } catch (error) {
             setSyncStatus('Gagal memuat data');
             console.error('logistics.map_load_failed', error);
+        }
+    }
+
+    async function loadAlerts() {
+        try {
+            const response = await fetch('/api/logistics/alerts', {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+
+            if (!response.ok) {
+                return;
+            }
+
+            const json = await response.json();
+            state.alerts = Array.isArray(json.data) ? json.data : [];
+            renderAlerts();
+        } catch (error) {
+            console.error('logistics.alerts_load_failed', error);
+        }
+    }
+
+    function updateSummary(summary) {
+        Object.entries(summary).forEach(([key, value]) => {
+            const el = $(`[data-summary="${key}"]`);
+
+            if (el) {
+                el.textContent = Number(value ?? 0).toLocaleString('id-ID');
+            }
+        });
+    }
+
+    function updateMeta(meta, lastSyncAt) {
+        const metaEl = $('#logistics-meta');
+
+        if (!metaEl || !meta) {
+            return;
+        }
+
+        const parts = [
+            `${Number(meta.mapped ?? 0).toLocaleString('id-ID')} titik di map`,
+            `${Number(meta.unlocated ?? 0).toLocaleString('id-ID')} paket tanpa koordinat`,
+        ];
+
+        if (meta.truncated) {
+            parts.push('sebagian data dipotong (filter lebih spesifik)');
+        }
+
+        parts.push(`Sinkron terakhir: ${fmtDate(lastSyncAt)}`);
+        metaEl.textContent = parts.join(' · ');
+
+        const emptyState = $('#map-empty');
+
+        if (emptyState) {
+            emptyState.classList.toggle('hidden', Number(meta.mapped ?? 0) > 0);
+        }
+    }
+
+    function setSyncStatus(text) {
+        const el = $('#logistics-sync-status');
+
+        if (el) {
+            el.textContent = text;
         }
     }
 
@@ -600,79 +693,16 @@ if (root) {
         }
     }
 
-    async function loadAlerts() {
-        try {
-            const response = await fetch('/api/logistics/alerts', {
-                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            });
-
-            if (!response.ok) {
-                return;
-            }
-
-            const json = await response.json();
-            state.alerts = Array.isArray(json.data) ? json.data : [];
-            renderAlerts();
-        } catch (error) {
-            console.error('logistics.alerts_load_failed', error);
-        }
-    }
-
-    function updateSummary(summary) {
-        Object.entries(summary).forEach(([key, value]) => {
-            const el = $(`[data-summary="${key}"]`);
-
-            if (el) {
-                el.textContent = Number(value ?? 0).toLocaleString('id-ID');
-            }
-        });
-    }
-
-    function updateMeta(meta, lastSyncAt) {
-        const metaEl = $('#logistics-meta');
-
-        if (!metaEl || !meta) {
-            return;
-        }
-
-        const parts = [
-            `${Number(meta.mapped ?? 0).toLocaleString('id-ID')} titik di map`,
-            `${Number(meta.unlocated ?? 0).toLocaleString('id-ID')} paket tanpa koordinat`,
-        ];
-
-        if (meta.truncated) {
-            parts.push('sebagian data dipotong (filter lebih spesifik)');
-        }
-
-        parts.push(`Sinkron terakhir: ${fmtDate(lastSyncAt)}`);
-        metaEl.textContent = parts.join(' · ');
-
-        const emptyState = $('#map-empty');
-
-        if (emptyState) {
-            emptyState.classList.toggle('hidden', Number(meta.mapped ?? 0) > 0);
-        }
-    }
-
-    function setSyncStatus(text) {
-        const el = $('#logistics-sync-status');
-
-        if (el) {
-            el.textContent = text;
-        }
-
-    }
-
     /* --------------------------------------------------------------------- */
     /* Detail & selection                                                     */
     /* --------------------------------------------------------------------- */
 
     function selectShipment(shipmentId, coordinates) {
         state.selectedShipmentId = Number(shipmentId);
-        openDrawer('detail');
+        openDetailPanel();
 
         if (Array.isArray(coordinates)) {
-            map.flyTo({ center: coordinates, zoom: Math.max(map.getZoom(), 11), essential: true });
+            map.flyTo({ center: coordinates, zoom: Math.max(map.getZoom(), 14), essential: true });
 
             map.getSource('selection')?.setData({
                 type: 'FeatureCollection',
@@ -734,8 +764,8 @@ if (root) {
 
         const alertsHtml = (detail.alerts || []).map((alert) => `
             <div class="mt-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px]">
-                <p class="font-semibold text-red-700">${escapeHtml(alert.priority_label)} · ${escapeHtml(alert.title || alert.type)}</p>
-                <p class="mt-0.5 text-ink-700">${escapeHtml(alert.description || '')}</p>
+                <p class="font-semibold text-red-600">${escapeHtml(alert.priority_label)} · ${escapeHtml(alert.title || alert.type)}</p>
+                <p class="mt-0.5 text-ink-800">${escapeHtml(alert.description || '')}</p>
                 <p class="mt-0.5 text-ink-500">${escapeHtml(alert.reason || '')}</p>
             </div>
         `).join('');
@@ -761,10 +791,10 @@ if (root) {
                 ${shipment.actual_shipping_fee != null ? `<div class="flex justify-between gap-3"><dt class="text-ink-500">Ongkir aktual</dt><dd class="text-right text-ink-800">${escapeHtml(fmtMoney(shipment.actual_shipping_fee, shipment.currency))}${shipment.actual_shipping_fee_confirmed === false ? ' <span class="text-[10px] text-amber-600">(belum terkonfirmasi)</span>' : ''}</dd></div>` : ''}
                 <div class="flex justify-between gap-3"><dt class="text-ink-500">Penerima</dt><dd class="text-right text-ink-800">${escapeHtml(recipient.name || '—')}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-ink-500">Alamat tujuan</dt><dd class="text-right text-ink-700">${escapeHtml(recipient.address || '—')}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-ink-500">Lokasi terakhir</dt><dd class="text-right text-ink-700">${escapeHtml(lastLocation?.name || 'Belum tersedia')}${lastLocation ? ` <span class="text-[10px] text-ink-400">(${escapeHtml(lastLocation.source)})</span>` : ''}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Lokasi terakhir</dt><dd class="text-right text-ink-700">${escapeHtml(lastLocation?.name || 'Belum tersedia')}${lastLocation ? ` <span class="text-[10px] text-ink-500">(${escapeHtml(lastLocation.source)})</span>` : ''}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-ink-500">Update terakhir</dt><dd class="text-right text-ink-700">${escapeHtml(fmtDate(shipment.last_event_at))}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-ink-500">Batas kirim</dt><dd class="text-right ${shipment.late ? 'text-red-600' : 'text-ink-700'}">${shipment.ship_by_date ? escapeHtml(fmtDate(shipment.ship_by_date)) + (shipment.late ? ' (terlambat)' : '') : '—'}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-ink-500">Estimasi tiba</dt><dd class="text-right text-ink-400">Tidak tersedia dari marketplace</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-ink-500">Estimasi tiba</dt><dd class="text-right text-ink-500">Tidak tersedia dari marketplace</dd></div>
             </dl>
 
             ${alertsHtml}
@@ -785,9 +815,9 @@ if (root) {
             </div>
 
             <div class="mt-4 flex flex-wrap gap-2 text-[11px]">
-                ${shipment.tracking_number ? `<button type="button" data-track-shipment="${escapeHtml(shipment.id)}" data-label="Lacak via RajaOngkir" class="rounded-md border border-forest-200 bg-forest-50 px-2 py-1 font-semibold text-forest-700 hover:bg-forest-100 disabled:opacity-50">Lacak via RajaOngkir</button>` : ''}
-                ${shipment.order_link ? `<a href="${escapeHtml(shipment.order_link)}" class="rounded-md border border-ink-200 bg-white px-2 py-1 text-ink-700 hover:border-forest-400 hover:text-forest-700">Detail Pesanan</a>` : ''}
-                ${shipment.tracking_link ? `<a href="${escapeHtml(shipment.tracking_link)}" class="rounded-md border border-ink-200 bg-white px-2 py-1 text-ink-700 hover:border-forest-400 hover:text-forest-700">Halaman Tracking</a>` : ''}
+                ${shipment.tracking_number ? `<button type="button" data-track-shipment="${escapeHtml(shipment.id)}" data-label="Lacak via RajaOngkir" class="btn btn-accent btn-sm">Lacak via RajaOngkir</button>` : ''}
+                ${shipment.order_link ? `<a href="${escapeHtml(shipment.order_link)}" class="btn btn-secondary btn-sm">Detail Pesanan</a>` : ''}
+                ${shipment.tracking_link ? `<a href="${escapeHtml(shipment.tracking_link)}" class="btn btn-secondary btn-sm">Halaman Tracking</a>` : ''}
             </div>
         `;
 
@@ -865,7 +895,7 @@ if (root) {
                     <span class="text-[10px] opacity-70">${escapeHtml(fmtDate(alert.detected_at))}</span>
                 </div>
                 <p class="mt-1 font-semibold text-ink-900">${escapeHtml(alert.title || alert.type)}</p>
-                <p class="mt-0.5 text-ink-600">${escapeHtml(alert.tracking_number || alert.order_id || '')}</p>
+                <p class="mt-0.5 text-ink-700">${escapeHtml(alert.tracking_number || alert.order_id || '')}</p>
             </button>
         `).join('');
 
@@ -878,7 +908,6 @@ if (root) {
                 if (shipmentId) {
                     const coords = Number.isFinite(lat) && Number.isFinite(lng) ? [lng, lat] : null;
                     selectShipment(shipmentId, coords);
-                    openDrawer('detail');
                 }
             });
         });
@@ -901,7 +930,7 @@ if (root) {
             }
 
             const ack = document.createElement('span');
-            ack.className = 'ack-btn mt-1 inline-block rounded border border-ink-300 px-1.5 py-0.5 text-[10px] text-ink-600 hover:border-forest-400 hover:text-forest-700';
+            ack.className = 'ack-btn mt-1 inline-block rounded border border-ink-200 bg-white px-1.5 py-0.5 text-[10px] text-ink-600 hover:border-forest-400 hover:text-forest-700';
             ack.textContent = 'Tandai ditangani';
             ack.addEventListener('click', async (event) => {
                 event.stopPropagation();
@@ -960,13 +989,13 @@ if (root) {
         }
 
         container.innerHTML = returns.map((item) => `
-            <div class="rounded-lg border border-orange-200 bg-orange-50/70 p-2.5 text-[11px]">
+            <div class="rounded-lg border border-orange-200 bg-orange-50/60 p-2.5 text-[11px]">
                 <div class="flex items-center justify-between gap-2">
                     <span class="font-mono text-orange-700">${escapeHtml(item.external_order_id)}</span>
                     <span class="text-[10px] text-ink-500">${escapeHtml(fmtDate(item.last_event_at))}</span>
                 </div>
-                <p class="mt-1 text-ink-900">${escapeHtml(item.status_label || item.status)}</p>
-                <p class="mt-0.5 text-ink-600">${escapeHtml(item.marketplace_label || item.marketplace || '')} · ${escapeHtml(item.carrier || 'ekspedisi belum diketahui')}</p>
+                <p class="mt-1 text-ink-800">${escapeHtml(item.status_label || item.status)}</p>
+                <p class="mt-0.5 text-ink-500">${escapeHtml(item.marketplace_label || item.marketplace || '')} · ${escapeHtml(item.carrier || 'ekspedisi belum diketahui')}</p>
                 <p class="mt-0.5 text-ink-500">Sudah kembali: ${item.is_returned ? 'Ya' : 'Belum'} ${item.status ? `· ${escapeHtml(item.status)}` : ''}</p>
             </div>
         `).join('');
@@ -1056,10 +1085,12 @@ if (root) {
         });
 
         $('#drawer-close')?.addEventListener('click', closeDrawer);
+        $('#detail-close')?.addEventListener('click', closeDetailPanel);
 
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
                 closeDrawer();
+                closeDetailPanel();
             }
         });
 
