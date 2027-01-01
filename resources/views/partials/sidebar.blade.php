@@ -4,27 +4,27 @@
     $attention = $navAttentionCount ?? 0;
 
     $groups = [
-        'Utama' => [
+        'Main' => [
             ['label' => 'Dashboard', 'icon' => 'layout-dashboard', 'route' => 'dashboard', 'active' => request()->routeIs('dashboard')],
-            ['label' => 'Toko Terhubung', 'icon' => 'store', 'route' => 'shops.index', 'active' => request()->routeIs('shops.*'), 'badge' => $attention],
-            ['label' => 'Koneksi Toko', 'icon' => 'plug-zap', 'route' => 'connections.index', 'active' => request()->routeIs('connections.*') || request()->routeIs('integrations.*') || request()->routeIs('mock.consent*')],
+            ['label' => 'Connected Shops', 'icon' => 'store', 'route' => 'shops.index', 'active' => request()->routeIs('shops.*'), 'badge' => $attention],
+            ['label' => 'Shop Connections', 'icon' => 'plug-zap', 'route' => 'connections.index', 'active' => request()->routeIs('connections.*') || request()->routeIs('integrations.*') || request()->routeIs('mock.consent*')],
         ],
-        'Operasional' => [
-            ['label' => 'Pesanan', 'icon' => 'shopping-bag', 'route' => 'orders.index', 'active' => request()->routeIs('orders.*')],
-            ['label' => 'Pelacakan', 'icon' => 'truck', 'route' => 'tracking.index', 'active' => request()->routeIs('tracking.*')],
+        'Operations' => [
+            ['label' => 'Orders', 'icon' => 'shopping-bag', 'route' => 'orders.index', 'active' => request()->routeIs('orders.*')],
+            ['label' => 'Tracking', 'icon' => 'truck', 'route' => 'tracking.index', 'active' => request()->routeIs('tracking.*')],
             ['label' => 'Logistics Map', 'icon' => 'map-pin', 'route' => 'logistics.index', 'active' => request()->routeIs('logistics.*')],
-            ['label' => 'Produk', 'icon' => 'package', 'route' => 'products.index', 'active' => request()->routeIs('products.*')],
-            ['label' => 'Analitik', 'icon' => 'chart-column', 'route' => 'analytics.index', 'active' => request()->routeIs('analytics.*')],
+            ['label' => 'Products', 'icon' => 'package', 'route' => 'products.index', 'active' => request()->routeIs('products.*')],
+            ['label' => 'Analytics', 'icon' => 'chart-column', 'route' => 'analytics.index', 'active' => request()->routeIs('analytics.*')],
         ],
-        'Stok' => [
-            ['label' => 'Stok', 'icon' => 'warehouse', 'route' => 'stock.index', 'active' => request()->routeIs('stock.index')],
-            ['label' => 'Barang Masuk', 'icon' => 'arrow-down-to-line', 'route' => 'stock.in', 'active' => request()->routeIs('stock.in')],
-            ['label' => 'Barang Keluar', 'icon' => 'arrow-up-from-line', 'route' => 'stock.out', 'active' => request()->routeIs('stock.out')],
-            ['label' => 'Riwayat Stok', 'icon' => 'history', 'route' => 'stock.history', 'active' => request()->routeIs('stock.history')],
+        'Inventory' => [
+            ['label' => 'Stock', 'icon' => 'warehouse', 'route' => 'stock.index', 'active' => request()->routeIs('stock.index')],
+            ['label' => 'Stock In', 'icon' => 'arrow-down-to-line', 'route' => 'stock.in', 'active' => request()->routeIs('stock.in')],
+            ['label' => 'Stock Out', 'icon' => 'arrow-up-from-line', 'route' => 'stock.out', 'active' => request()->routeIs('stock.out')],
+            ['label' => 'Stock History', 'icon' => 'history', 'route' => 'stock.history', 'active' => request()->routeIs('stock.history')],
         ],
-        'Sistem' => [
-            ['label' => 'Riwayat Aktivitas', 'icon' => 'scroll-text', 'route' => 'logs.index', 'active' => request()->routeIs('logs.*')],
-            ['label' => 'Pengaturan', 'icon' => 'settings', 'route' => 'settings.index', 'active' => request()->routeIs('settings.*')],
+        'System' => [
+            ['label' => 'Activity Log', 'icon' => 'scroll-text', 'route' => 'logs.index', 'active' => request()->routeIs('logs.*')],
+            ['label' => 'Settings', 'icon' => 'settings', 'route' => 'settings.index', 'active' => request()->routeIs('settings.*')],
         ],
     ];
 @endphp
@@ -32,7 +32,7 @@
 <aside
     class="fixed inset-y-0 left-0 z-50 flex w-[272px] -translate-x-full flex-col border-r border-ink-200/70 bg-white text-ink-900 shadow-card transition-transform duration-300 ease-out lg:translate-x-0"
     :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
-    aria-label="Navigasi utama"
+    aria-label="Main navigation"
 >
     <div class="pointer-events-none absolute inset-0 bg-dots opacity-60" aria-hidden="true"></div>
     <div class="pointer-events-none absolute -left-24 top-1/3 h-64 w-64 rounded-full bg-forest-100/60 blur-3xl" aria-hidden="true"></div>
@@ -46,7 +46,7 @@
             </span>
         </a>
 
-        <button type="button" class="rounded-lg p-2 text-ink-400 transition hover:bg-forest-50 hover:text-forest-700 lg:hidden" @click="sidebarOpen = false" aria-label="Tutup navigasi">
+        <button type="button" class="rounded-lg p-2 text-ink-400 transition hover:bg-forest-50 hover:text-forest-700 lg:hidden" @click="sidebarOpen = false" aria-label="Close navigation">
             <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
         </button>
     </div>
