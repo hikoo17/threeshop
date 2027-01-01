@@ -93,8 +93,16 @@ if (root) {
         layers: [{ id: 'osm-raster', type: 'raster', source: 'osm' }],
     };
 
+    const basemapStyles = {
+        'streets-v2': 'Peta',
+        'topo-v2': 'Topografi',
+        'hybrid': 'Satelit',
+    };
+
+    const mapStyleUrl = (name) => `https://api.maptiler.com/maps/${name}/style.json?key=${encodeURIComponent(config.maptilerKey)}`;
+
     const styleUrl = config.tileMode === 'maptiler' && config.maptilerKey
-        ? `https://api.maptiler.com/maps/streets-v2/style.json?key=${encodeURIComponent(config.maptilerKey)}`
+        ? mapStyleUrl('streets-v2')
         : null;
 
     const map = new maplibregl.Map({
@@ -172,7 +180,9 @@ if (root) {
         });
     }
 
-    map.on('load', () => {
+    const clusterPopup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 0, maxWidth: '250px' });
+
+    function setupMapLayers() {
         registerLogoIcons();
 
         map.addSource('shipments', {
@@ -272,8 +282,9 @@ if (root) {
             },
         });
 
-        const clusterPopup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 0, maxWidth: '250px' });
+    }
 
+    function bindMapInteractions() {
         map.on('click', 'clusters', (event) => {
             const feature = event.features?.[0];
             const source = map.getSource('shipments');
@@ -368,8 +379,40 @@ if (root) {
             });
         });
 
+    }
+
+    map.on('load', () => {
+        setupMapLayers();
+        bindMapInteractions();
         loadMapData();
         loadAlerts();
+    });
+
+    $('[data-basemap]').forEach((button) => {
+        button.addEventListener('click', () => {
+            if (config.tileMode !== 'maptiler' || !config.maptilerKey) {
+                return;
+            }
+
+            const name = button.dataset.basemap;
+
+            if (!basemapStyles[name]) {
+                return;
+            }
+
+            $('[data-basemap]').forEach((b) => {
+                const active = b.dataset.basemap === name;
+                b.classList.toggle('bg-forest-600', active);
+                b.classList.toggle('text-white', active);
+                b.classList.toggle('text-ink-600', !active);
+            });
+
+            map.setStyle(mapStyleUrl(name));
+            map.once('style.load', () => {
+                setupMapLayers();
+                loadMapData();
+            });
+        });
     });
 
     const clusterStatusRows = [
