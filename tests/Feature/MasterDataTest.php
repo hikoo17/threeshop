@@ -227,8 +227,8 @@ class MasterDataTest extends TestCase
 
         $this->actingAs($user)->get(route('products.show', $product->id))
             ->assertOk()
-            ->assertSee('Kategori Barang')
-            ->assertSee('Satuan Barang')
+            ->assertSee('Category')
+            ->assertSee('Unit')
             ->assertSee('Groupping')
             ->assertSee('Blower')
             ->assertSee('GRUP-B');
@@ -272,23 +272,23 @@ class MasterDataTest extends TestCase
 
         $this->actingAs($user)->get(route('categories.index'))
             ->assertOk()
-            ->assertSee('Kategori Barang')
+            ->assertSee('Categories')
             ->assertSee('Radiator Hose');
 
         $this->actingAs($user)->get(route('units.index'))
             ->assertOk()
-            ->assertSee('Satuan Barang')
+            ->assertSee('Units')
             ->assertSee('Piece');
 
         $this->actingAs($user)->get(route('products.create'))
             ->assertOk()
-            ->assertSee('Kategori Barang')
-            ->assertSee('Satuan Barang')
+            ->assertSee('Category')
+            ->assertSee('Unit')
             ->assertSee('Groupping');
 
         $this->actingAs($user)->get(route('products.index'))
             ->assertOk()
-            ->assertSee('Kategori Barang')
+            ->assertSee('Category')
             ->assertSee('Groupping');
     }
 }

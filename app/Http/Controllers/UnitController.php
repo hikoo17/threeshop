@@ -50,7 +50,7 @@ class UnitController extends Controller
 
         return redirect()
             ->route('units.index')
-            ->with('success', 'Satuan "'.$data['name'].'" berhasil ditambahkan.');
+            ->with('success', 'Unit "'.$data['name'].'" was created.');
     }
 
     public function update(Request $request, Unit $unit): RedirectResponse
@@ -62,7 +62,7 @@ class UnitController extends Controller
 
         return redirect()
             ->route('units.index')
-            ->with('success', 'Satuan "'.$unit->name.'" berhasil diperbarui.');
+            ->with('success', 'Unit "'.$unit->name.'" was updated.');
     }
 
     public function destroy(Unit $unit): RedirectResponse
@@ -72,7 +72,7 @@ class UnitController extends Controller
         if ($used) {
             return redirect()
                 ->route('units.index')
-                ->with('error', 'Satuan "'.$unit->name.'" tidak dapat dihapus karena masih digunakan oleh produk.');
+                ->with('error', 'Unit "'.$unit->name.'" cannot be deleted because it is still used by products.');
         }
 
         $name = $unit->name;
@@ -80,7 +80,7 @@ class UnitController extends Controller
 
         return redirect()
             ->route('units.index')
-            ->with('success', 'Satuan "'.$name.'" berhasil dihapus.');
+            ->with('success', 'Unit "'.$name.'" was deleted.');
     }
 
     /**
@@ -98,11 +98,11 @@ class UnitController extends Controller
             ],
             'is_active' => ['sometimes', 'boolean'],
         ], [
-            'name.required' => 'Nama satuan wajib diisi.',
-            'name.max' => 'Nama satuan maksimal 50 karakter.',
-            'abbreviation.required' => 'Singkatan satuan wajib diisi.',
-            'abbreviation.max' => 'Singkatan satuan maksimal 20 karakter.',
-            'abbreviation.unique' => 'Singkatan satuan sudah digunakan.',
+            'name.required' => 'Unit name is required.',
+            'name.max' => 'Unit name may not be greater than 50 characters.',
+            'abbreviation.required' => 'Unit abbreviation is required.',
+            'abbreviation.max' => 'Unit abbreviation may not be greater than 20 characters.',
+            'abbreviation.unique' => 'Unit abbreviation has already been taken.',
         ]);
     }
 }

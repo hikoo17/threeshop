@@ -23,8 +23,8 @@
             ['label' => 'Stock History', 'icon' => 'history', 'route' => 'stock.history', 'active' => request()->routeIs('stock.history')],
         ],
         'Master Data' => [
-            ['label' => 'Kategori Barang', 'icon' => 'tags', 'route' => 'categories.index', 'active' => request()->routeIs('categories.*')],
-            ['label' => 'Satuan Barang', 'icon' => 'ruler', 'route' => 'units.index', 'active' => request()->routeIs('units.*')],
+            ['label' => 'Categories', 'icon' => 'tags', 'route' => 'categories.index', 'active' => request()->routeIs('categories.*')],
+            ['label' => 'Units', 'icon' => 'ruler', 'route' => 'units.index', 'active' => request()->routeIs('units.*')],
         ],
         'System' => [
             ['label' => 'Activity Log', 'icon' => 'scroll-text', 'route' => 'logs.index', 'active' => request()->routeIs('logs.*')],
@@ -39,7 +39,6 @@
     aria-label="Main navigation"
 >
     <div class="pointer-events-none absolute inset-0 bg-dots opacity-60" aria-hidden="true"></div>
-    <div class="pointer-events-none absolute -left-24 top-1/3 h-64 w-64 rounded-full bg-forest-100/60 blur-3xl" aria-hidden="true"></div>
 
     <div class="relative flex items-center justify-between px-5 pb-5 pt-6">
         <a href="{{ route('dashboard') }}" class="group flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-400">

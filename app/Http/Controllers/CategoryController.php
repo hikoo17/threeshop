@@ -52,7 +52,7 @@ class CategoryController extends Controller
 
         return redirect()
             ->route('categories.index')
-            ->with('success', 'Kategori "'.$data['name'].'" berhasil ditambahkan.');
+            ->with('success', 'Category "'.$data['name'].'" was created.');
     }
 
     public function update(Request $request, Category $category): RedirectResponse
@@ -68,7 +68,7 @@ class CategoryController extends Controller
 
         return redirect()
             ->route('categories.index')
-            ->with('success', 'Kategori "'.$category->name.'" berhasil diperbarui.');
+            ->with('success', 'Category "'.$category->name.'" was updated.');
     }
 
     public function destroy(Category $category): RedirectResponse
@@ -78,7 +78,7 @@ class CategoryController extends Controller
         if ($used) {
             return redirect()
                 ->route('categories.index')
-                ->with('error', 'Kategori "'.$category->name.'" tidak dapat dihapus karena masih digunakan oleh produk.');
+                ->with('error', 'Category "'.$category->name.'" cannot be deleted because it is still used by products.');
         }
 
         $name = $category->name;
@@ -86,7 +86,7 @@ class CategoryController extends Controller
 
         return redirect()
             ->route('categories.index')
-            ->with('success', 'Kategori "'.$name.'" berhasil dihapus.');
+            ->with('success', 'Category "'.$name.'" was deleted.');
     }
 
     /**
@@ -104,10 +104,10 @@ class CategoryController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'is_active' => ['sometimes', 'boolean'],
         ], [
-            'name.required' => 'Nama kategori wajib diisi.',
-            'name.max' => 'Nama kategori maksimal 100 karakter.',
-            'name.unique' => 'Nama kategori sudah digunakan.',
-            'description.max' => 'Deskripsi maksimal 1.000 karakter.',
+            'name.required' => 'Category name is required.',
+            'name.max' => 'Category name may not be greater than 100 characters.',
+            'name.unique' => 'Category name has already been taken.',
+            'description.max' => 'Description may not be greater than 1,000 characters.',
         ]);
     }
 }

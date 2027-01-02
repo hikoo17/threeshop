@@ -812,7 +812,7 @@ class ProductController extends Controller
 
             return redirect()
                 ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'product_category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
-                ->with('success', 'Kategori barang untuk '.$products->count().' produk berhasil diperbarui.');
+                ->with('success', 'Category updated for '.$products->count().' products.');
         }
 
         if ($action === 'unit') {
@@ -830,7 +830,7 @@ class ProductController extends Controller
 
             return redirect()
                 ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'product_category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
-                ->with('success', 'Satuan barang untuk '.$products->count().' produk berhasil diperbarui.');
+                ->with('success', 'Unit updated for '.$products->count().' products.');
         }
 
         // action === sync
@@ -1154,7 +1154,7 @@ class ProductController extends Controller
         return response()->streamDownload(function () use ($products) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Kode Internal', 'Nama Produk', 'SKU', 'Kategori Barang', 'Satuan', 'Groupping', 'Harga', 'Harga Coret', 'Status', 'Status Sinkronisasi', 'Marketplace', 'Toko', 'ID Marketplace', 'Jumlah Variasi', 'Stok']);
+            fputcsv($out, ['Kode Internal', 'Nama Produk', 'SKU', 'Category', 'Unit', 'Groupping', 'Harga', 'Harga Coret', 'Status', 'Status Sinkronisasi', 'Marketplace', 'Toko', 'ID Marketplace', 'Jumlah Variasi', 'Stok']);
 
             foreach ($products as $product) {
                 $sku = $product->sku ?: $product->variations->first()?->sku;

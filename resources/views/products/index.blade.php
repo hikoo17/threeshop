@@ -54,7 +54,7 @@
     }
     if ($filters['product_category'] !== '') {
         $selectedCategory = $productCategories->firstWhere('id', (int) $filters['product_category']);
-        $chips[] = ['label' => 'Kategori Barang', 'value' => $selectedCategory?->name ?? $filters['product_category'], 'remove' => route('products.index', array_diff_key($queryBase, ['product_category' => true]))];
+        $chips[] = ['label' => 'Category', 'value' => $selectedCategory?->name ?? $filters['product_category'], 'remove' => route('products.index', array_diff_key($queryBase, ['product_category' => true]))];
     }
     if ($filters['sync'] !== '') {
         $chips[] = ['label' => 'Sinkronisasi', 'value' => $syncLabels[$filters['sync']] ?? $filters['sync'], 'remove' => route('products.index', array_diff_key($queryBase, ['sync' => true]))];
@@ -251,7 +251,7 @@
                 const submit = (value) => this.submitBulk('product_category', { product_category_id: value });
                 if (window.Swal) {
                     window.Swal.fire({
-                        title: 'Atur kategori barang',
+                        title: 'Set category',
                         input: 'select',
                         inputOptions: this.productCategoryOptions,
                         showCancelButton: true,
@@ -262,7 +262,7 @@
                         reverseButtons: true,
                     }).then((result) => { if (result.isConfirmed) submit(result.value ?? ''); });
                 } else {
-                    const value = window.prompt('ID kategori barang (kosongkan untuk menghapus):', '');
+                    const value = window.prompt('Category ID (empty to clear):', '');
                     if (value !== null) submit(value.trim());
                 }
             },
@@ -271,7 +271,7 @@
                 const submit = (value) => this.submitBulk('unit', { unit_id: value });
                 if (window.Swal) {
                     window.Swal.fire({
-                        title: 'Atur satuan barang',
+                        title: 'Set unit',
                         input: 'select',
                         inputOptions: this.unitOptions,
                         showCancelButton: true,
@@ -282,7 +282,7 @@
                         reverseButtons: true,
                     }).then((result) => { if (result.isConfirmed) submit(result.value ?? ''); });
                 } else {
-                    const value = window.prompt('ID satuan barang (kosongkan untuk menghapus):', '');
+                    const value = window.prompt('Unit ID (empty to clear):', '');
                     if (value !== null) submit(value.trim());
                 }
             },
@@ -461,9 +461,9 @@
                         </summary>
                         <div class="grid gap-2 border-t border-ink-100 px-3 py-3 sm:grid-cols-2 lg:grid-cols-3">
                             <div>
-                                <label for="filter-product-category" class="label">Kategori Barang</label>
+                                <label for="filter-product-category" class="label">Category</label>
                                 <select id="filter-product-category" name="product_category" onchange="this.form.submit()" class="input">
-                                    <option value="">Semua kategori barang</option>
+                                    <option value="">All categories</option>
                                     @foreach ($productCategories as $productCategory)
                                         <option value="{{ $productCategory->id }}" @selected((string) $filters['product_category'] === (string) $productCategory->id)>{{ $productCategory->name }}</option>
                                     @endforeach
@@ -539,11 +539,11 @@
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm" @click="openProductCategory()">
                         <i data-lucide="tags" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
-                        Kategori Barang
+                        Category
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm" @click="openUnit()">
                         <i data-lucide="ruler" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
-                        Satuan
+                        Unit
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm" @click="openCategory()">
                         <i data-lucide="folder-tree" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
@@ -633,12 +633,12 @@
                                                 <a href="{{ route('products.show', $product->id) }}" class="line-clamp-2 max-w-[260px] text-[13px] font-semibold leading-snug text-ink-900 hover:text-forest-700">{{ $product->name }}</a>
                                                 <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-ink-500">
                                                     @if ($productCategory)
-                                                        <x-ui.badge tone="info" icon="tags" :title="'Kategori Barang: '.$productCategory">
+                                                        <x-ui.badge tone="info" icon="tags" :title="'Category: '.$productCategory">
                                                             <span class="inline-block max-w-[150px] truncate align-bottom">{{ $productCategory }}</span>
                                                         </x-ui.badge>
                                                     @endif
                                                     @if ($unit)
-                                                        <x-ui.badge tone="neutral" icon="ruler" :title="'Satuan: '.$unit">{{ $unit }}</x-ui.badge>
+                                                        <x-ui.badge tone="neutral" icon="ruler" :title="'Unit: '.$unit">{{ $unit }}</x-ui.badge>
                                                     @endif
                                                     @if ($category !== '')
                                                         <x-ui.badge :tone="$categoryTone" icon="folder-tree" :title="'Groupping: '.$category">
@@ -772,12 +772,12 @@
                                             <a href="{{ route('products.show', $product->id) }}" class="line-clamp-2 text-[13px] font-semibold leading-snug text-ink-900 hover:text-forest-700">{{ $product->name }}</a>
                                             <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-ink-500">
                                                 @if ($productCategory)
-                                                    <x-ui.badge tone="info" icon="tags" :title="'Kategori Barang: '.$productCategory">
+                                                    <x-ui.badge tone="info" icon="tags" :title="'Category: '.$productCategory">
                                                         <span class="inline-block max-w-[150px] truncate align-bottom">{{ $productCategory }}</span>
                                                     </x-ui.badge>
                                                 @endif
                                                 @if ($unit)
-                                                    <x-ui.badge tone="neutral" icon="ruler" :title="'Satuan: '.$unit">{{ $unit }}</x-ui.badge>
+                                                    <x-ui.badge tone="neutral" icon="ruler" :title="'Unit: '.$unit">{{ $unit }}</x-ui.badge>
                                                 @endif
                                                 @if ($category !== '')
                                                     <x-ui.badge :tone="$categoryTone" icon="folder-tree" :title="'Groupping: '.$category">
