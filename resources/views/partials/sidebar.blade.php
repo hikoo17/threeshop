@@ -22,6 +22,10 @@
             ['label' => 'Stock Out', 'icon' => 'arrow-up-from-line', 'route' => 'stock.out', 'active' => request()->routeIs('stock.out')],
             ['label' => 'Stock History', 'icon' => 'history', 'route' => 'stock.history', 'active' => request()->routeIs('stock.history')],
         ],
+        'Master Data' => [
+            ['label' => 'Kategori Barang', 'icon' => 'tags', 'route' => 'categories.index', 'active' => request()->routeIs('categories.*')],
+            ['label' => 'Satuan Barang', 'icon' => 'ruler', 'route' => 'units.index', 'active' => request()->routeIs('units.*')],
+        ],
         'System' => [
             ['label' => 'Activity Log', 'icon' => 'scroll-text', 'route' => 'logs.index', 'active' => request()->routeIs('logs.*')],
             ['label' => 'Settings', 'icon' => 'settings', 'route' => 'settings.index', 'active' => request()->routeIs('settings.*')],

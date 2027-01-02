@@ -31,6 +31,7 @@
         'status' => $filters['status'] ?: null,
         'sort' => $filters['sort'] !== 'name_asc' ? $filters['sort'] : null,
         'category' => $filters['category'] ?: null,
+        'product_category' => $filters['product_category'] ?: null,
         'sync' => $filters['sync'] ?: null,
         'connection' => $filters['connection'] ?: null,
         'price_min' => $filters['price_min'] ?: null,
@@ -49,7 +50,11 @@
         $chips[] = ['label' => 'Status', 'value' => $statusLabels[$filters['status']] ?? $filters['status'], 'remove' => route('products.index', array_diff_key($queryBase, ['status' => true]))];
     }
     if ($filters['category'] !== '') {
-        $chips[] = ['label' => 'Kategori', 'value' => $filters['category'], 'remove' => route('products.index', array_diff_key($queryBase, ['category' => true]))];
+        $chips[] = ['label' => 'Groupping', 'value' => $filters['category'], 'remove' => route('products.index', array_diff_key($queryBase, ['category' => true]))];
+    }
+    if ($filters['product_category'] !== '') {
+        $selectedCategory = $productCategories->firstWhere('id', (int) $filters['product_category']);
+        $chips[] = ['label' => 'Kategori Barang', 'value' => $selectedCategory?->name ?? $filters['product_category'], 'remove' => route('products.index', array_diff_key($queryBase, ['product_category' => true]))];
     }
     if ($filters['sync'] !== '') {
         $chips[] = ['label' => 'Sinkronisasi', 'value' => $syncLabels[$filters['sync']] ?? $filters['sync'], 'remove' => route('products.index', array_diff_key($queryBase, ['sync' => true]))];
@@ -62,9 +67,11 @@
         $chips[] = ['label' => 'Harga', 'value' => $range, 'remove' => route('products.index', array_diff_key($queryBase, ['price_min' => true, 'price_max' => true]))];
     }
 
-    $activeAdvanced = collect([$filters['category'], $filters['sync'], $filters['connection'], $filters['price_min'], $filters['price_max']])->filter(fn ($value) => $value !== '')->count();
+    $activeAdvanced = collect([$filters['category'], $filters['product_category'], $filters['sync'], $filters['connection'], $filters['price_min'], $filters['price_max']])->filter(fn ($value) => $value !== '')->count();
     $resetUrl = route('products.index', $selectedShop ? ['shop' => 'all'] : []);
     $categoryTones = ['info', 'violet', 'orange', 'forest', 'accent'];
+    $productCategoryOptions = ['' => '— Kosongkan —'] + $productCategories->mapWithKeys(fn ($category) => [(string) $category->id => $category->name])->all();
+    $unitOptions = ['' => '— Kosongkan —'] + $units->mapWithKeys(fn ($unit) => [(string) $unit->id => ($unit->abbreviation ? $unit->abbreviation.' — ' : '').$unit->name])->all();
 
     $productRows = $products->getCollection()->mapWithKeys(function (\App\Models\Product $product) use ($categoryTones) {
         $firstVariation = $product->variations->first();
@@ -74,6 +81,8 @@
         $master = $product->masterProduct;
         $code = $product->shop?->marketplace?->code;
         $category = trim((string) $product->category_id);
+        $productCategory = $product->productCategory?->name;
+        $unitLabel = $product->unit?->abbreviation ?: $product->unit?->name;
         $extraChannelCodes = $product->extraChannels()
             ->where('status', \App\Models\ProductChannel::STATUS_ACTIVE)
             ->pluck('channel_code')
@@ -83,6 +92,8 @@
         return [$product->id => [
             'category' => $category,
             'categoryTone' => $category !== '' ? $categoryTones[abs(crc32($category)) % count($categoryTones)] : null,
+            'productCategory' => $productCategory,
+            'unit' => $unitLabel,
             'skuLabel' => $product->sku ?: ($firstVariation?->sku ?: null),
             'master' => $master,
             'listingCount' => $product->connectedListingCount(),
@@ -111,6 +122,8 @@
             pageIds: @js(array_map('strval', $pageIds)),
             products: @js($productMeta),
             capabilities: @js($capabilityMap),
+            productCategoryOptions: @js($productCategoryOptions),
+            unitOptions: @js($unitOptions),
             toggleVariations(id) {
                 this.expanded[id] = !this.expanded[id];
             },
@@ -171,6 +184,10 @@
                 form.querySelector('[name=action]').value = action;
                 const categoryInput = form.querySelector('[name=category_id]');
                 if (categoryInput) categoryInput.value = extra.category_id ?? '';
+                const productCategoryInput = form.querySelector('[name=product_category_id]');
+                if (productCategoryInput) productCategoryInput.value = extra.product_category_id ?? '';
+                const unitInput = form.querySelector('[name=unit_id]');
+                if (unitInput) unitInput.value = extra.unit_id ?? '';
                 form.requestSubmit();
             },
             confirmDeactivate() {
@@ -216,9 +233,9 @@
                 const submit = (value) => this.submitBulk('category', { category_id: value });
                 if (window.Swal) {
                     window.Swal.fire({
-                        title: 'Atur kategori',
+                        title: 'Atur groupping',
                         input: 'text',
-                        inputLabel: 'ID / nama kategori',
+                        inputLabel: 'ID / nama groupping',
                         inputPlaceholder: 'Contoh: 100012',
                         showCancelButton: true,
                         confirmButtonText: 'Terapkan',
@@ -227,6 +244,46 @@
                         cancelButtonColor: '#64748b',
                         reverseButtons: true,
                     }).then((result) => { if (result.isConfirmed) submit((result.value ?? '').trim()); });
+                }
+            },
+            openProductCategory() {
+                if (this.selected.length === 0) return;
+                const submit = (value) => this.submitBulk('product_category', { product_category_id: value });
+                if (window.Swal) {
+                    window.Swal.fire({
+                        title: 'Atur kategori barang',
+                        input: 'select',
+                        inputOptions: this.productCategoryOptions,
+                        showCancelButton: true,
+                        confirmButtonText: 'Terapkan',
+                        cancelButtonText: 'Batal',
+                        confirmButtonColor: '#1a5cf0',
+                        cancelButtonColor: '#64748b',
+                        reverseButtons: true,
+                    }).then((result) => { if (result.isConfirmed) submit(result.value ?? ''); });
+                } else {
+                    const value = window.prompt('ID kategori barang (kosongkan untuk menghapus):', '');
+                    if (value !== null) submit(value.trim());
+                }
+            },
+            openUnit() {
+                if (this.selected.length === 0) return;
+                const submit = (value) => this.submitBulk('unit', { unit_id: value });
+                if (window.Swal) {
+                    window.Swal.fire({
+                        title: 'Atur satuan barang',
+                        input: 'select',
+                        inputOptions: this.unitOptions,
+                        showCancelButton: true,
+                        confirmButtonText: 'Terapkan',
+                        cancelButtonText: 'Batal',
+                        confirmButtonColor: '#1a5cf0',
+                        cancelButtonColor: '#64748b',
+                        reverseButtons: true,
+                    }).then((result) => { if (result.isConfirmed) submit(result.value ?? ''); });
+                } else {
+                    const value = window.prompt('ID satuan barang (kosongkan untuk menghapus):', '');
+                    if (value !== null) submit(value.trim());
                 }
             },
         }"
@@ -304,6 +361,8 @@
             @csrf
             <input type="hidden" name="action" value="">
             <input type="hidden" name="category_id" value="">
+            <input type="hidden" name="product_category_id" value="">
+            <input type="hidden" name="unit_id" value="">
         </form>
 
         {{-- Workspace produk --}}
@@ -400,11 +459,20 @@
                             </span>
                             <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-ink-400 transition-transform group-open:rotate-180" aria-hidden="true"></i>
                         </summary>
-                        <div class="grid gap-2 border-t border-ink-100 px-3 py-3 sm:grid-cols-2 lg:grid-cols-5">
+                        <div class="grid gap-2 border-t border-ink-100 px-3 py-3 sm:grid-cols-2 lg:grid-cols-3">
                             <div>
-                                <label for="filter-category" class="label">Kategori</label>
+                                <label for="filter-product-category" class="label">Kategori Barang</label>
+                                <select id="filter-product-category" name="product_category" onchange="this.form.submit()" class="input">
+                                    <option value="">Semua kategori barang</option>
+                                    @foreach ($productCategories as $productCategory)
+                                        <option value="{{ $productCategory->id }}" @selected((string) $filters['product_category'] === (string) $productCategory->id)>{{ $productCategory->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="filter-category" class="label">Groupping</label>
                                 <select id="filter-category" name="category" onchange="this.form.submit()" class="input">
-                                    <option value="">Semua kategori</option>
+                                    <option value="">Semua groupping</option>
                                     @foreach ($categories as $category)
                                         <option value="{{ $category }}" @selected($filters['category'] === $category)>{{ $category }}</option>
                                     @endforeach
@@ -469,9 +537,17 @@
                         <i data-lucide="refresh-cw" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
                         Sinkronkan Katalog
                     </button>
+                    <button type="button" class="btn btn-secondary btn-sm" @click="openProductCategory()">
+                        <i data-lucide="tags" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
+                        Kategori Barang
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" @click="openUnit()">
+                        <i data-lucide="ruler" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
+                        Satuan
+                    </button>
                     <button type="button" class="btn btn-secondary btn-sm" @click="openCategory()">
                         <i data-lucide="folder-tree" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
-                        Ubah Kategori
+                        Ubah Groupping
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm" @click="submitBulk('export')">
                         <i data-lucide="file-spreadsheet" class="h-3.5 w-3.5 text-ink-400" aria-hidden="true"></i>
@@ -538,6 +614,8 @@
                                     $syncLabel = $row['syncLabel'];
                                     $category = $row['category'];
                                     $categoryTone = $row['categoryTone'];
+                                    $productCategory = $row['productCategory'];
+                                    $unit = $row['unit'];
                                 @endphp
                                 <tr class="border-b border-ink-100 transition-colors hover:bg-ink-50/40">
                                     <td class="px-3 py-3 align-middle">
@@ -554,8 +632,16 @@
                                             <div class="min-w-0">
                                                 <a href="{{ route('products.show', $product->id) }}" class="line-clamp-2 max-w-[260px] text-[13px] font-semibold leading-snug text-ink-900 hover:text-forest-700">{{ $product->name }}</a>
                                                 <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-ink-500">
+                                                    @if ($productCategory)
+                                                        <x-ui.badge tone="info" icon="tags" :title="'Kategori Barang: '.$productCategory">
+                                                            <span class="inline-block max-w-[150px] truncate align-bottom">{{ $productCategory }}</span>
+                                                        </x-ui.badge>
+                                                    @endif
+                                                    @if ($unit)
+                                                        <x-ui.badge tone="neutral" icon="ruler" :title="'Satuan: '.$unit">{{ $unit }}</x-ui.badge>
+                                                    @endif
                                                     @if ($category !== '')
-                                                        <x-ui.badge :tone="$categoryTone" icon="tag" :title="'Kategori: '.$category">
+                                                        <x-ui.badge :tone="$categoryTone" icon="folder-tree" :title="'Groupping: '.$category">
                                                             <span class="inline-block max-w-[150px] truncate align-bottom">{{ $category }}</span>
                                                         </x-ui.badge>
                                                     @endif
@@ -668,6 +754,8 @@
                             $syncLabel = $row['syncLabel'];
                             $category = $row['category'];
                             $categoryTone = $row['categoryTone'];
+                            $productCategory = $row['productCategory'];
+                            $unit = $row['unit'];
                         @endphp
                         <div>
                             <div class="flex gap-3 px-4 py-3">
@@ -683,8 +771,16 @@
                                         <div class="min-w-0">
                                             <a href="{{ route('products.show', $product->id) }}" class="line-clamp-2 text-[13px] font-semibold leading-snug text-ink-900 hover:text-forest-700">{{ $product->name }}</a>
                                             <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-ink-500">
+                                                @if ($productCategory)
+                                                    <x-ui.badge tone="info" icon="tags" :title="'Kategori Barang: '.$productCategory">
+                                                        <span class="inline-block max-w-[150px] truncate align-bottom">{{ $productCategory }}</span>
+                                                    </x-ui.badge>
+                                                @endif
+                                                @if ($unit)
+                                                    <x-ui.badge tone="neutral" icon="ruler" :title="'Satuan: '.$unit">{{ $unit }}</x-ui.badge>
+                                                @endif
                                                 @if ($category !== '')
-                                                    <x-ui.badge :tone="$categoryTone" icon="tag" :title="'Kategori: '.$category">
+                                                    <x-ui.badge :tone="$categoryTone" icon="folder-tree" :title="'Groupping: '.$category">
                                                         <span class="inline-block max-w-[150px] truncate align-bottom">{{ $category }}</span>
                                                     </x-ui.badge>
                                                 @endif

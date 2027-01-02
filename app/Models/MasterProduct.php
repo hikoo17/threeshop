@@ -19,6 +19,8 @@ class MasterProduct extends Model
         'name',
         'description',
         'category_id',
+        'product_category_id',
+        'unit_id',
         'sku',
         'currency',
         'price',
@@ -54,6 +56,16 @@ class MasterProduct extends Model
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);
+    }
+
+    public function productCategory(): BelongsTo
+    {
+        return $this->belongsTo(Category::class, 'product_category_id');
+    }
+
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
     }
 
     public function scopeOwnedBy(Builder $query, int $userId): Builder
@@ -102,6 +114,8 @@ class MasterProduct extends Model
             'name' => $product->name,
             'description' => $product->description,
             'category_id' => $product->category_id,
+            'product_category_id' => $product->product_category_id,
+            'unit_id' => $product->unit_id,
             'sku' => $product->sku,
             'currency' => $product->currency,
             'price' => $product->price,
@@ -143,6 +157,8 @@ class MasterProduct extends Model
             'name' => $product->name,
             'description' => $product->description,
             'category_id' => $product->category_id,
+            'product_category_id' => $product->product_category_id,
+            'unit_id' => $product->unit_id,
             'sku' => $product->sku,
             'currency' => $product->currency,
             'price' => $product->price,

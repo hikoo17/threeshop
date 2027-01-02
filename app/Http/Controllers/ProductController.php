@@ -7,10 +7,12 @@ use App\Http\Requests\UpdateProductPoRequest;
 use App\Http\Requests\UpdateProductRequest;
 use App\Jobs\SyncCatalogProductJob;
 use App\Models\CatalogSyncLog;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductChannel;
 use App\Models\ProductVariation;
 use App\Models\Shop;
+use App\Models\Unit;
 use App\Services\Product\CatalogImportService;
 use App\Services\Product\CatalogSyncService;
 use App\Services\Product\ProductCatalogService;
@@ -46,6 +48,7 @@ class ProductController extends Controller
             'status' => (string) $request->query('status', ''),
             'sort' => (string) $request->query('sort', 'name_asc'),
             'category' => trim((string) $request->query('category', '')),
+            'product_category' => trim((string) $request->query('product_category', '')),
             'sync' => (string) $request->query('sync', ''),
             'connection' => (string) $request->query('connection', ''),
             'price_min' => trim((string) $request->query('price_min', '')),
@@ -66,6 +69,10 @@ class ProductController extends Controller
 
         if (! in_array($filters['connection'], ['connected', 'unconnected'], true)) {
             $filters['connection'] = '';
+        }
+
+        if ($filters['product_category'] !== '' && ! ctype_digit($filters['product_category'])) {
+            $filters['product_category'] = '';
         }
 
         foreach (['price_min', 'price_max'] as $priceKey) {
@@ -153,6 +160,8 @@ class ProductController extends Controller
             ->with([
                 'shop:id,name,external_shop_id,marketplace_id,is_mock,region,currency',
                 'shop.marketplace:id,code,name',
+                'productCategory:id,name',
+                'unit:id,name,abbreviation',
                 'masterProduct' => fn ($q) => $q->withCount('products'),
                 'channels:id,product_id,shop_id,marketplace_id,channel_code,status,external_item_id',
                 'channels.shop:id,name',
@@ -176,6 +185,10 @@ class ProductController extends Controller
 
         if ($filters['category'] !== '') {
             $query->where('category_id', $filters['category']);
+        }
+
+        if ($filters['product_category'] !== '') {
+            $query->where('product_category_id', (int) $filters['product_category']);
         }
 
         if ($filters['sync'] === 'unsynced') {
@@ -222,6 +235,7 @@ class ProductController extends Controller
         $filtered = $filters['q'] !== ''
             || $filters['status'] !== ''
             || $filters['category'] !== ''
+            || $filters['product_category'] !== ''
             || $filters['sync'] !== ''
             || $filters['connection'] !== ''
             || $filters['price_min'] !== ''
@@ -264,6 +278,8 @@ class ProductController extends Controller
             'lowStockThreshold' => app(\App\Services\Shopee\ShopeeInventoryService::class)->threshold($user->id),
             'filtered' => $filtered,
             'categories' => $categories,
+            'productCategories' => Category::query()->orderBy('name')->get(['id', 'name', 'is_active']),
+            'units' => Unit::query()->orderBy('name')->get(['id', 'name', 'abbreviation', 'is_active']),
             'exportFields' => $this->exportFieldOptions(),
             'marketplaceSummary' => $marketplaceSummary,
             'capabilityMap' => $capabilityMap,
@@ -283,6 +299,8 @@ class ProductController extends Controller
             'product' => null,
             'shops' => $shops,
             'defaultShopId' => $defaultShopId,
+            'productCategories' => Category::query()->orderBy('name')->get(['id', 'name', 'is_active']),
+            'units' => Unit::query()->orderBy('name')->get(['id', 'name', 'abbreviation', 'is_active']),
             'channelOptions' => $this->channelOptions((int) $request->user()->id),
             'selectedChannels' => array_map('intval', (array) old('channels', [])),
         ]);
@@ -364,6 +382,8 @@ class ProductController extends Controller
             'product' => $productModel,
             'shops' => $this->formShops((int) $request->user()->id),
             'defaultShopId' => $productModel->shop_id,
+            'productCategories' => Category::query()->orderBy('name')->get(['id', 'name', 'is_active']),
+            'units' => Unit::query()->orderBy('name')->get(['id', 'name', 'abbreviation', 'is_active']),
             'channelOptions' => $this->channelOptions((int) $request->user()->id),
             'selectedChannels' => $productModel->channels->pluck('shop_id')->filter()->map(fn ($id) => (int) $id)->all(),
         ]);
@@ -671,7 +691,7 @@ class ProductController extends Controller
     {
         $userId = (int) $request->user()->id;
         $validated = $request->validate([
-            'action' => ['required', Rule::in(['activate', 'deactivate', 'delete', 'sync', 'export', 'category'])],
+            'action' => ['required', Rule::in(['activate', 'deactivate', 'delete', 'sync', 'export', 'category', 'product_category', 'unit'])],
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
             'fields' => ['nullable', 'array'],
@@ -679,6 +699,8 @@ class ProductController extends Controller
             'shop_ids' => ['nullable', 'array'],
             'shop_ids.*' => ['integer'],
             'category_id' => ['nullable', 'string', 'max:64'],
+            'product_category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')],
+            'unit_id' => ['nullable', 'integer', Rule::exists('units', 'id')],
         ], [
             'ids.required' => 'Pilih minimal satu produk terlebih dahulu.',
             'ids.min' => 'Pilih minimal satu produk terlebih dahulu.',
@@ -688,7 +710,7 @@ class ProductController extends Controller
         $products = Product::query()
             ->ownedBy($userId)
             ->whereIn('id', array_map('intval', (array) $validated['ids']))
-            ->with(['shop.marketplace', 'masterProduct', 'variations', 'channels'])
+            ->with(['shop.marketplace', 'productCategory', 'unit', 'masterProduct', 'variations', 'channels'])
             ->get();
 
         if ($products->isEmpty()) {
@@ -717,7 +739,7 @@ class ProductController extends Controller
             }
 
             $redirect = redirect()
-                ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'sync', 'connection', 'price_min', 'price_max', 'page']));
+                ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'product_category', 'sync', 'connection', 'price_min', 'price_max', 'page']));
 
             if ($deleted > 0) {
                 $redirect->with('success', $deleted.' produk berhasil dihapus.');
@@ -753,7 +775,7 @@ class ProductController extends Controller
             $label = $status === Product::STATUS_ACTIVE ? 'diaktifkan' : 'dinonaktifkan';
 
             return redirect()
-                ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
+                ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'product_category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
                 ->with('success', $products->count().' produk '.$label.($queued > 0 ? '; status listing dikirim ke Shopee untuk '.$queued.' produk.' : '.'));
         }
 
@@ -771,8 +793,44 @@ class ProductController extends Controller
             });
 
             return redirect()
-                ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
-                ->with('success', 'Kategori untuk '.$products->count().' produk berhasil diperbarui.');
+                ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'product_category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
+                ->with('success', 'Groupping untuk '.$products->count().' produk berhasil diperbarui.');
+        }
+
+        if ($action === 'product_category') {
+            $categoryId = isset($validated['product_category_id']) ? (int) $validated['product_category_id'] : null;
+
+            DB::transaction(function () use ($products, $categoryId) {
+                foreach ($products as $product) {
+                    $product->forceFill(['product_category_id' => $categoryId, 'item_updated_at' => now()])->save();
+
+                    if ($product->master_product_id) {
+                        $product->masterProduct?->forceFill(['product_category_id' => $categoryId])->save();
+                    }
+                }
+            });
+
+            return redirect()
+                ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'product_category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
+                ->with('success', 'Kategori barang untuk '.$products->count().' produk berhasil diperbarui.');
+        }
+
+        if ($action === 'unit') {
+            $unitId = isset($validated['unit_id']) ? (int) $validated['unit_id'] : null;
+
+            DB::transaction(function () use ($products, $unitId) {
+                foreach ($products as $product) {
+                    $product->forceFill(['unit_id' => $unitId, 'item_updated_at' => now()])->save();
+
+                    if ($product->master_product_id) {
+                        $product->masterProduct?->forceFill(['unit_id' => $unitId])->save();
+                    }
+                }
+            });
+
+            return redirect()
+                ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'product_category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
+                ->with('success', 'Satuan barang untuk '.$products->count().' produk berhasil diperbarui.');
         }
 
         // action === sync
@@ -823,7 +881,7 @@ class ProductController extends Controller
         }
 
         $response = redirect()
-            ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
+            ->route('products.index', $request->only(['q', 'shop', 'status', 'sort', 'category', 'product_category', 'sync', 'connection', 'price_min', 'price_max', 'page']))
             ->with($queued > 0 ? 'success' : 'info', $message);
 
         return $warnings !== [] ? $response->with('warning', implode(' ', $warnings)) : $response;
@@ -1077,6 +1135,8 @@ class ProductController extends Controller
                 'shop.marketplace',
                 'marketplace',
                 'masterProduct',
+                'productCategory:id,name',
+                'unit:id,name,abbreviation',
                 'channels.marketplace',
                 'channels.shop',
                 'variations' => fn ($v) => $v->orderByRaw("CASE WHEN external_model_id = '0' THEN 0 ELSE 1 END")->orderBy('id'),
@@ -1094,7 +1154,7 @@ class ProductController extends Controller
         return response()->streamDownload(function () use ($products) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Kode Internal', 'Nama Produk', 'SKU', 'Kategori', 'Harga', 'Harga Coret', 'Status', 'Status Sinkronisasi', 'Marketplace', 'Toko', 'ID Marketplace', 'Jumlah Variasi', 'Stok']);
+            fputcsv($out, ['Kode Internal', 'Nama Produk', 'SKU', 'Kategori Barang', 'Satuan', 'Groupping', 'Harga', 'Harga Coret', 'Status', 'Status Sinkronisasi', 'Marketplace', 'Toko', 'ID Marketplace', 'Jumlah Variasi', 'Stok']);
 
             foreach ($products as $product) {
                 $sku = $product->sku ?: $product->variations->first()?->sku;
@@ -1103,6 +1163,8 @@ class ProductController extends Controller
                     $product->masterProduct?->internal_code,
                     $product->name,
                     $sku,
+                    $product->productCategory?->name,
+                    $product->unit?->abbreviation ?: $product->unit?->name,
                     $product->category_id,
                     (float) $product->price,
                     (float) $product->original_price,

@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\IntegrationController as ApiIntegrationController;
 use App\Http\Controllers\Api\ShopController as ApiShopController;
 use App\Http\Controllers\Api\SyncController as ApiSyncController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\ConnectionController;
 use App\Http\Controllers\DashboardController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\StoreContextController;
 use App\Http\Controllers\SyncController;
 use App\Http\Controllers\SyncLogController;
 use App\Http\Controllers\TrackingController;
+use App\Http\Controllers\UnitController;
 use Illuminate\Support\Facades\Route;
 
 // Segmen {marketplace} hanya boleh berisi kode yang didukung.
@@ -127,6 +129,17 @@ Route::middleware('auth')->group(function () {
 
     // Logistics Command Center
     Route::get('/logistics', [LogisticsController::class, 'index'])->name('logistics.index');
+
+    // Master Data - kategori & satuan barang
+    Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+    Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
+    Route::put('/categories/{category}', [CategoryController::class, 'update'])->whereNumber('category')->name('categories.update');
+    Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->whereNumber('category')->name('categories.destroy');
+
+    Route::get('/units', [UnitController::class, 'index'])->name('units.index');
+    Route::post('/units', [UnitController::class, 'store'])->name('units.store');
+    Route::put('/units/{unit}', [UnitController::class, 'update'])->whereNumber('unit')->name('units.update');
+    Route::delete('/units/{unit}', [UnitController::class, 'destroy'])->whereNumber('unit')->name('units.destroy');
 
     // Products - katalog produk & stok
     Route::get('/products', [ProductController::class, 'index'])->name('products.index');

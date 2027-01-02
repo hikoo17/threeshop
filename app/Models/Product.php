@@ -47,6 +47,8 @@ class Product extends Model
         'name',
         'description',
         'category_id',
+        'product_category_id',
+        'unit_id',
         'sku',
         'currency',
         'price',
@@ -123,6 +125,16 @@ class Product extends Model
     public function marketplace(): BelongsTo
     {
         return $this->belongsTo(Marketplace::class);
+    }
+
+    public function productCategory(): BelongsTo
+    {
+        return $this->belongsTo(Category::class, 'product_category_id');
+    }
+
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
     }
 
     public function channels(): HasMany

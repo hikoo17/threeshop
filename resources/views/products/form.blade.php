@@ -173,8 +173,38 @@
 
                                 <div class="grid gap-4 sm:grid-cols-2">
                                     <div>
-                                        <label for="product-category" class="label">ID Kategori Shopee</label>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <label for="product-category-id" class="label">Kategori Barang</label>
+                                            <a href="{{ route('categories.index') }}" class="text-[11px] font-semibold text-forest-700 hover:text-forest-900 hover:underline">Kelola</a>
+                                        </div>
+                                        <select id="product-category-id" name="product_category_id" class="input @error('product_category_id') input-error @enderror">
+                                            <option value="">— Pilih kategori barang —</option>
+                                            @foreach (($productCategories ?? []) as $categoryOption)
+                                                <option value="{{ $categoryOption->id }}" @selected((string) old('product_category_id', $product?->product_category_id) === (string) $categoryOption->id)>{{ $categoryOption->name }}{{ $categoryOption->is_active ? '' : ' (nonaktif)' }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('product_category_id')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                    </div>
+                                    <div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <label for="product-unit-id" class="label">Satuan Barang</label>
+                                            <a href="{{ route('units.index') }}" class="text-[11px] font-semibold text-forest-700 hover:text-forest-900 hover:underline">Kelola</a>
+                                        </div>
+                                        <select id="product-unit-id" name="unit_id" class="input @error('unit_id') input-error @enderror">
+                                            <option value="">— Pilih satuan barang —</option>
+                                            @foreach (($units ?? []) as $unitOption)
+                                                <option value="{{ $unitOption->id }}" @selected((string) old('unit_id', $product?->unit_id) === (string) $unitOption->id)>{{ $unitOption->abbreviation ? $unitOption->abbreviation.' — ' : '' }}{{ $unitOption->name }}{{ $unitOption->is_active ? '' : ' (nonaktif)' }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('unit_id')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
+                                    </div>
+                                </div>
+
+                                <div class="grid gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <label for="product-category" class="label">Groupping</label>
                                         <input id="product-category" name="category_id" type="text" value="{{ old('category_id', $product?->category_id) }}" maxlength="64" placeholder="mis. 300332" class="input @error('category_id') input-error @enderror">
+                                        <p class="mt-1.5 text-[11px] leading-relaxed text-ink-500">Grup atau ID kategori marketplace untuk pengelompokan produk.</p>
                                         @error('category_id')<p class="form-error"><i data-lucide="circle-alert" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true"></i>{{ $message }}</p>@enderror
                                     </div>
                                     <div>

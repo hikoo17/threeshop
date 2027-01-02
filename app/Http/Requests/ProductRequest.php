@@ -50,6 +50,8 @@ abstract class ProductRequest extends FormRequest
             'po_days' => $isPo ? (($poDays === null || $poDays === '') ? 7 : $poDays) : null,
             'po_note' => $isPo ? $this->nullableTrim($this->input('po_note')) : null,
             'category_id' => $this->nullableTrim($this->input('category_id')),
+            'product_category_id' => $this->nullableId($this->input('product_category_id')),
+            'unit_id' => $this->nullableId($this->input('unit_id')),
             'description' => $this->nullableTrim($this->input('description')),
             'original_price' => $this->input('original_price') === '' || $this->input('original_price') === null
                 ? null
@@ -67,6 +69,8 @@ abstract class ProductRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'category_id' => ['nullable', 'string', 'max:64'],
+            'product_category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')],
+            'unit_id' => ['nullable', 'integer', Rule::exists('units', 'id')],
             'description' => ['nullable', 'string', 'max:5000'],
             'gtin_code' => ['nullable', 'string', 'max:64', 'regex:/^\d{8,14}$/'],
             'weight' => ['nullable', 'numeric', 'min:0.01', 'max:100000'],
@@ -159,7 +163,11 @@ abstract class ProductRequest extends FormRequest
         return [
             'name.required' => 'Nama produk wajib diisi.',
             'name.max' => 'Nama produk maksimal 255 karakter.',
-            'category_id.max' => 'Kategori maksimal 64 karakter.',
+            'category_id.max' => 'Groupping maksimal 64 karakter.',
+            'product_category_id.integer' => 'Kategori barang tidak valid.',
+            'product_category_id.exists' => 'Kategori barang yang dipilih tidak ditemukan.',
+            'unit_id.integer' => 'Satuan barang tidak valid.',
+            'unit_id.exists' => 'Satuan barang yang dipilih tidak ditemukan.',
             'description.max' => 'Deskripsi maksimal 5.000 karakter.',
             'original_price.numeric' => 'Harga coret harus berupa angka.',
             'original_price.min' => 'Harga coret tidak boleh negatif.',
@@ -196,6 +204,15 @@ abstract class ProductRequest extends FormRequest
             'variants.*.stock_po.integer' => 'Stok PO harus berupa angka bulat.',
             'variants.*.stock_po.min' => 'Stok PO tidak boleh negatif.',
         ];
+    }
+
+    private function nullableId(mixed $value): ?int
+    {
+        if ($value === null || $value === '' || is_array($value) || is_object($value)) {
+            return null;
+        }
+
+        return is_numeric($value) ? (int) $value : null;
     }
 
     private function nullableTrim(mixed $value): ?string

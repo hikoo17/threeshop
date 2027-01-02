@@ -9,7 +9,11 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(MarketplaceSeeder::class);
+        $this->call([
+            MarketplaceSeeder::class,
+            CategorySeeder::class,
+            UnitSeeder::class,
+        ]);
 
         // Akun demo HANYA untuk environment non-production.
         // Kredensial login: demo@tutax.test / password

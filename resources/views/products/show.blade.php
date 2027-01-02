@@ -177,8 +177,14 @@
                             SKU
                             <span class="font-semibold text-ink-800">{{ $product->sku ?: '—' }}</span>
                         </span>
+                        @if ($product->productCategory)
+                            <span>Kategori Barang <span class="font-semibold text-ink-800">{{ $product->productCategory->name }}</span></span>
+                        @endif
+                        @if ($product->unit)
+                            <span>Satuan <span class="font-semibold text-ink-800">{{ $product->unit->abbreviation ?: $product->unit->name }}</span></span>
+                        @endif
                         @if ($product->category_id)
-                            <span>Kategori <span class="font-semibold text-ink-800">{{ $product->category_id }}</span></span>
+                            <span>Groupping <span class="font-semibold text-ink-800">{{ $product->category_id }}</span></span>
                         @endif
                         @if ($shop)
                             <span class="inline-flex items-center gap-1.5">
@@ -299,7 +305,15 @@
                             <dd class="font-medium text-ink-800">{{ $fmtCount($variations->count()) }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3 py-2.5">
-                            <dt class="text-ink-500">Kategori</dt>
+                            <dt class="text-ink-500">Kategori Barang</dt>
+                            <dd class="text-right text-xs font-medium text-ink-800">{{ $product->productCategory?->name ?: '—' }}</dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-3 py-2.5">
+                            <dt class="text-ink-500">Satuan Barang</dt>
+                            <dd class="text-right text-xs font-medium text-ink-800">{{ $product->unit ? (($product->unit->abbreviation ? $product->unit->abbreviation.' — ' : '').$product->unit->name) : '—' }}</dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-3 py-2.5">
+                            <dt class="text-ink-500">Groupping</dt>
                             <dd class="text-right text-xs font-medium text-ink-800">{{ $product->category_id ?: '—' }}</dd>
                         </div>
                         <div class="flex items-center justify-between gap-3 py-2.5">
